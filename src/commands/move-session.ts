@@ -58,6 +58,7 @@ export class MoveSession {
 			readFile: this.readFile,
 			exists: this.exists,
 			getSourceFile: this.getSourceFile,
+			resolutionHost: this.resolutionHost,
 		};
 	}
 

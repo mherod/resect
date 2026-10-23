@@ -275,9 +275,19 @@ callbacks in-process. Delegate graph changes to `core/move-graph.ts`; command
 adapters must not maintain a second set of graph indexes or advance failed moves.
 Preview resolution must read the same overlay as planning, including deleted
 files and newly created directories, with a fresh resolution cache per move.
+This includes nested barrel and wildcard sibling lookups inside moved files.
+Overlay syntax alone is insufficient when the resolver still probes disk.
+An authoritative virtual deletion must never fall back to parsing the disk file;
+preserve `noResolve` when looking beyond the graph's covered source files.
 Publish path history only after graph advancement succeeds. Track original file
 identities so a reused pathname cannot redirect an earlier file; translator
 lookups must not rebuild maps or walk the full move history.
+
+Do not automatically publish a moved module through a destination barrel when
+either its source or target is under `__tests__` or has a test/spec filename.
+Use the same eligibility for destination conflicts, insertion and importer
+routing. Preserve explicit package exports and normal verification failures;
+do not add a test export merely to make a consumer resolve.
 
 ## Audit, tidy, and barrel
 

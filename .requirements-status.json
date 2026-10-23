@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "a702da9adec7a04f8e0858da9df1278df9816e9f90a286610bf08e1fa1823cab",
-  "sourceCommit": "3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e",
-  "generatedAt": "2026-10-21T23:34:24Z",
+  "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
+  "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
+  "generatedAt": "2026-10-23T01:58:36Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -13,102 +13,86 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261021-003",
+      "receiptId": "STRUCT-20261023-001",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "a702da9adec7a04f8e0858da9df1278df9816e9f90a286610bf08e1fa1823cab",
-      "sourceCommit": "3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e",
-      "generatedAt": "2026-10-21T23:34:24Z",
+      "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
+      "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
+      "generatedAt": "2026-10-23T01:58:36Z",
       "counts": {
-        "checked": 95,
+        "checked": 96,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Exact canonical assertion and validate-bdd with the supplied status log pass. No physical-line override was used.",
+        "Canonical assertion and paired validate-bdd validation pass without a physical-line override. Installed validator script SHA-256: 876249f9eaa5e6e0d74488e725e6786d19b80abfcda83ef99d76fc6663bc3577.",
         "Critical-path listed/computed sets both contain MOVE-002, TIDY-001, TIDY-002, BATCH-004; no OPEN V1 P0 blocker."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261021-002",
+      "receiptId": "QUALITY-20261023-001",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "a702da9adec7a04f8e0858da9df1278df9816e9f90a286610bf08e1fa1823cab",
-      "sourceCommit": "3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e",
-      "generatedAt": "2026-10-21T23:34:24Z",
+      "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
+      "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
+      "generatedAt": "2026-10-23T01:58:36Z",
       "counts": {
-        "checked": 95,
+        "checked": 96,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Read every scenario and linked register detail. The original 82 scenario blocks are byte-equivalent; all 13 additions have resolved product sources, named actors, one trigger and at most three related outcomes.",
-        "The four fidelity-note locator defects from pass one are repaired; owning files and symbols resolve at the audited revision.",
+        "Focused accepted-intent correction for issue 273: SRC-039 and DR-011 ground automatic test-file barrel exclusion; MOVE-006 is restricted to non-test exported modules and MOVE-008 covers the exclusion while preserving explicit package exports.",
+        "All 95 existing stable IDs remain. Semantic comparison proves 94 prior scenario blocks byte-equivalent; MOVE-006 differs only in its source reference and non-test trigger. MOVE-008 is the sole new scenario, with a resolved actor/source, one trigger and two related outcomes.",
+        "Reviewed the full staged and unstaged requirements/status word diff, new source and decision, lifecycle link, critical path, metadata ordering, physical lines and receipt separation. No existing source row, priority, delivery, decision or fidelity was changed.",
         "LATER/P2 warning accepted: three atomic parts of one optional additive metadata request share source-backed P2 priority. Do not invent priority changes solely to balance distribution.",
-        "Source-selection default/explicit alternatives express one scope-preservation boundary per invocation. Recovery state and truthful outcome belong to the same recovery transaction; pending-writer ordering is separately expressed by ROLL-004.",
-        "Generation applied only the independently proposed EXPT-002 fidelity correction and receipt status table; its ID, clauses, sources and other axes are unchanged."
+        "The prior 95-scenario document-quality review remains historical context at https://github.com/mherod/resect/blob/dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037/.requirements-status.json; this correction does not claim fresh implementation acceptance."
       ]
     },
     "implementation": {
-      "status": "FAIL",
-      "receiptId": "IMPL-20261021-002",
+      "status": "NOT_RUN",
+      "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "a702da9adec7a04f8e0858da9df1278df9816e9f90a286610bf08e1fa1823cab",
-      "sourceCommit": "3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e",
-      "generatedAt": "2026-10-21T23:34:24Z",
+      "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
+      "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
+      "generatedAt": "2026-10-23T01:58:36Z",
       "counts": {
-        "checked": 95,
-        "errors": 12,
-        "warnings": 1
+        "checked": 0,
+        "errors": 0,
+        "warnings": 0
       },
       "notes": [
-        "Independently traced all 55 clauses of 13 added scenarios at source commit 3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e: 10 DRIFTED, 2 MISSING, 1 VERIFIED.",
-        "EXPT-002 is VERIFIED because current scanExports already omits provenance for local/assignment/star cases and preserves existing membership, names, types, type-only flags, lines and order. Remove its MISSING note; the absent additive metadata in EXPT-001/003 does not make this negative contract missing.",
-        "The prior 82-scenario receipt IMPL-20261021-001 at 7b7687cacb33c5e45c7998a08e5526e40f1eae23 is retained as historical evidence. Its full suite recorded 1336 passing tests and no failures; this audit ran no application or tests.",
-        "Reviewed the complete 7b7687 to 3c4ddbe delta: lazy Bun.Glob access and a Node-import regression test, package release/packaging/dependency metadata, and the prior receipt. No old scenario semantics were changed or evidence removed.",
-        "Current source shows 12 unsatisfied additions; no regression from a previously VERIFIED stable ID and no UI-only boundary were found. This is static source evidence, not fresh runtime or remote CI acceptance.",
-        "Complete detached-checkout fingerprint and requirements/status/details hashes match before and after. No project-file delta was introduced.",
-        "Historical 82-ID receipt and per-feature locators: https://github.com/mherod/resect/blob/3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e/.requirements-status.json. No earlier test run is represented as newly executed.",
-        "MOVE-006: DRIFTED. src/core/workspace.ts:32-33; src/core/resolver.ts:660-675; src/commands/move-module-plan.ts:118,255-278,573-596; src/core/updater.ts:688-708; src/commands/move-module-plan.ts:575-595; src/core/updater.ts:119-122,155-158,208-220; src/core/resolver.ts:784-815; src/core/updater.ts:704-708,741; src/commands/move-module-plan.ts:573-595",
-        "MOVE-007: DRIFTED. src/commands/move-plan.ts:22-58; src/core/resolver.ts:436-490; src/commands/move-module-plan.ts:464-480; src/commands/move-plan.ts:22-58; src/core/resolver.ts:298-313,335-386; src/core/resolver.ts:470-489,298-313; src/commands/move-plan.ts:64-83; src/commands/move-plan.ts:85-106; src/core/updater.ts:487-530",
-        "INLN-001: DRIFTED. src/commands/inline.ts:89-100; src/commands/inline.test.ts:240-257; src/commands/inline.ts:184,552-555; src/mcp-tools/mutating.ts:600-603; src/commands/inline.ts:89-100,426-432; src/commands/alias.ts:917-955; src/commands/inline.ts:417-432; src/commands/alias.ts:941-949",
-        "INLN-002: DRIFTED. src/commands/inline.ts:508-520; src/commands/command-spec.ts:708-714; src/commands/inline.ts:508-574; src/commands/inline.ts:557-574,592-625; src/commands/inline.ts:545-550,557-574; src/cli-logger.ts:30-31",
-        "INLN-003: DRIFTED. src/commands/inline.ts:273-308,398-415; src/mcp-tools/mutating.ts:600-603; src/mcp-tools/mutating.ts:576-607; src/commands/inline.ts:583-589; src/mcp-tools/mutating.ts:606-630,636-666; src/mcp-tools/mutating.ts:606-630; src/core/mutation-pipeline.ts:198-207",
-        "ROLL-002: DRIFTED. src/commands/extract-component-apply.ts:585-611; src/core/mutation-pipeline.ts:143-167; src/core/mutation-pipeline.ts:169-174; src/core/verify.ts:158-159; src/core/mutation-pipeline.ts:169-196; src/commands/extract-component-apply.ts:606-611; src/core/mutation-pipeline.ts:169-174,209-218",
-        "ROLL-003: DRIFTED. src/core/verify.ts:208-220; src/core/mutation-pipeline.ts:169-196; src/core/verify.ts:218-220; src/core/verify.ts:220; src/core/mutation-pipeline.ts:169-196; src/core/verify.ts:218-220; src/core/mutation-pipeline.ts:209-218",
-        "ROLL-004: DRIFTED. src/commands/extract-component-apply.ts:589-611; src/core/concurrency.ts:22-48; src/core/mutation-pipeline.ts:183-193; src/commands/extract-component-apply.ts:606-611; src/core/concurrency.ts:29-35,43-48; src/core/concurrency.ts:22-48; src/commands/extract-component-apply.ts:596-598",
-        "NAM-009: DRIFTED. src/mcp-tools/register-hygiene.ts:200-233; src/mcp-tools/read-only.ts:563-575; src/mcp-tools/read-only.ts:577-601; src/commands/naming.ts:804-818; src/mcp-tools/read-only.ts:590-613; src/commands/naming.ts:703-717",
-        "FIND-001: DRIFTED. src/mcp-tools/register-analysis.ts:55-59; src/mcp-tools/register-analysis.ts:68-71; src/mcp-tools/read-only.ts:64-84; src/mcp-tools/read-only.ts:73-81; src/core/tsconfig-discovery.ts:303-320; src/mcp-tools/isolated-read-only.ts:57-76; src/mcp-tools/read-only.ts:73-84; src/mcp-tools/isolated-read-only.test.ts:34-40",
-        "EXPT-001: MISSING. src/core/scanner.ts:906-940; src/index.ts:265,328; src/core/scanner.ts:797-945; src/core/scanner.ts:916-940; src/types/analysis.ts:35-40",
-        "EXPT-002: VERIFIED. src/core/scanner.ts:802-940; src/index.ts:265; src/core/scanner.ts:797-945; src/core/scanner.ts:809-940; src/types/analysis.ts:35-40; src/core/scanner.test.ts:158-173; src/core/scanner.ts:797-945; src/core/scanner.test.ts:145-173",
-        "EXPT-003: MISSING. src/types/analysis.ts:35-40; src/core/scanner.ts:916-940; src/commands/analyze.ts:44-90; src/commands/find.ts:45-69; src/mcp-tools/read-only.ts:83; src/commands/analyze.ts:50-55,78-90; src/commands/find.ts:62-68; src/commands/analyze.ts:284-307,372-375,419-426; src/commands/find.ts:292-338"
+        "This receipt accompanies a product-contract correction before implementation. A committed-source implementation audit of the revised contract has not run; resume after the implementation is committed and record clause evidence against that source revision.",
+        "Existing scenario Fidelity values are inherited historical metadata. MOVE-008 is DRIFTED from focused static inspection of destination-barrel insertion at dcf7c9d; this does not constitute a complete current implementation audit or executed regression evidence.",
+        "Metadata-derived coverage percentages describe the retained Fidelity labels, not fresh implementation acceptance. No code implementation, runtime tests or remote CI success is claimed by this receipt.",
+        "Historical implementation FAIL receipt IMPL-20261021-002 at source 3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e is preserved at https://github.com/mherod/resect/blob/dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037/.requirements-status.json."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 95,
+    "totalScenarios": 96,
     "byDelivery": {
-      "V1": 92,
+      "V1": 93,
       "V2": 0,
       "LATER": 3,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 95,
+      "DECIDED": 96,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 48,
+      "P1": 49,
       "P2": 43,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 48,
+        "P1": 49,
         "P2": 40,
         "P3": 0
       },
@@ -133,15 +117,15 @@
     },
     "byFidelity": {
       "VERIFIED": 83,
-      "DRIFTED": 10,
+      "DRIFTED": 11,
       "MISSING": 2,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 92,
+        "eligible": 93,
         "verified": 82,
-        "percentage": 89.1
+        "percentage": 88.2
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -182,7 +166,7 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 152,
+      "linesBeforeFirstScenario": 154,
       "percentageBeforeFirstScenario": 14.5,
       "warning": false,
       "disposition": null

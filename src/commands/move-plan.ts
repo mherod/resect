@@ -6,13 +6,17 @@ import {
 	calculateRelativeSpecifier,
 	isRelativeImport,
 	normalizePath,
+	type ResolutionContext,
 } from "../core/resolver.ts";
 import {
 	scanBarrelExports,
 	scanExports,
 	type scanModuleReferences,
 } from "../core/scanner.ts";
-import { parseSourceFile } from "../core/source-file.ts";
+import {
+	createSourceFileFromText,
+	parseSourceFile,
+} from "../core/source-file.ts";
 import { applyTextChanges } from "../core/text-changes.ts";
 import { findSpecifierLocation } from "../core/updater.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
@@ -30,7 +34,8 @@ export function updateInternalImports(
 	preferRelative = false,
 	prefer?: PreferStrategy,
 	extensions?: ExtensionPolicy,
-	workspace?: WorkspaceInfo
+	workspace?: WorkspaceInfo,
+	resolutionContext?: ResolutionContext
 ): { newContent: string; updates: UpdatedReference[] } {
 	const changes: { start: number; end: number; newText: string }[] = [];
 	const updates: UpdatedReference[] = [];
@@ -72,7 +77,8 @@ export function updateInternalImports(
 				ref,
 				newPath,
 				program,
-				project
+				project,
+				resolutionContext
 			);
 			if (sibling) {
 				newSpecifier = calculateRelativeSpecifier(
@@ -124,7 +130,8 @@ function resolveBarrelSelfImportSibling(
 	ref: ReturnType<typeof scanModuleReferences>[number],
 	newPath: string,
 	program: Pick<ts.Program, "getSourceFile">,
-	project: ProjectConfig
+	project: ProjectConfig,
+	resolutionContext?: ResolutionContext
 ): string | null {
 	const barrelPath = ref.resolvedPath;
 	if (removeExtension(path.basename(barrelPath)) !== "index") {
@@ -138,14 +145,15 @@ function resolveBarrelSelfImportSibling(
 	if (!barrelAst) {
 		return null;
 	}
-	const barrels = scanBarrelExports(barrelAst, project);
+	const barrels = scanBarrelExports(barrelAst, project, resolutionContext);
 	const sources = new Set<string>();
 	for (const binding of bindings) {
 		const source = findBarrelBindingSource(
 			binding.name,
 			barrels,
 			program,
-			!project.compilerOptions.noResolve
+			!project.compilerOptions.noResolve,
+			resolutionContext
 		);
 		if (!source) {
 			return null;
@@ -171,7 +179,8 @@ function findBarrelBindingSource(
 	name: string,
 	barrels: ReturnType<typeof scanBarrelExports>,
 	program: Pick<ts.Program, "getSourceFile">,
-	allowDependencyParsing: boolean
+	allowDependencyParsing: boolean,
+	resolutionContext?: ResolutionContext
 ): string | null {
 	for (const barrel of barrels) {
 		for (const entry of barrel.exports) {
@@ -189,11 +198,24 @@ function findBarrelBindingSource(
 		const ast =
 			program.getSourceFile(barrel.resolvedPath) ??
 			(allowDependencyParsing
-				? parseSourceFile(barrel.resolvedPath)
+				? readDependencySyntax(barrel.resolvedPath, resolutionContext)
 				: undefined);
 		if (ast && scanExports(ast).some((exp) => exp.name === name)) {
 			return barrel.resolvedPath;
 		}
 	}
 	return null;
+}
+
+function readDependencySyntax(
+	file: string,
+	resolutionContext?: ResolutionContext
+): ts.SourceFile | undefined {
+	if (!resolutionContext) {
+		return parseSourceFile(file) ?? undefined;
+	}
+	const content = resolutionContext.host.readFile(file);
+	return content === undefined
+		? undefined
+		: createSourceFileFromText(file, content);
 }

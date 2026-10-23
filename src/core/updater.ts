@@ -12,11 +12,12 @@ import type { ProjectConfig } from "../types.ts";
 import { removeExtension, TS_JS_VUE_EXTENSIONS } from "./constants.ts";
 import {
 	calculateNewSpecifier,
-	findCrossPackageImport,
+	findCrossPackageMoveImport,
 	findPackageForPath,
 	findSubpathBarrelForFile,
 	isCrossPackageMove,
 	normalizePath,
+	type ResolutionContext,
 	resolveModuleSpecifier,
 } from "./resolver.ts";
 import { getDeclarationModuleSpecifier } from "./scanner.ts";
@@ -59,7 +60,8 @@ export function updateFileReferences(
 	workspace?: WorkspaceInfo,
 	movedFileExports?: ExportInfo[],
 	prefer?: PreferStrategy,
-	extensions?: ExtensionPolicy
+	extensions?: ExtensionPolicy,
+	resolutionContext?: ResolutionContext
 ): { newContent: string; updates: UpdatedReference[] } {
 	const changes: TextChange[] = [];
 	const updates: UpdatedReference[] = [];
@@ -69,6 +71,10 @@ export function updateFileReferences(
 	const crossPackage = workspace
 		? isCrossPackageMove(oldPath, newPath, workspace)
 		: false;
+	const crossPackageSpecifier =
+		crossPackage && workspace
+			? findCrossPackageMoveImport(oldPath, newPath, workspace)
+			: null;
 
 	// Get the set of export names from the moved file for binding matching
 	const movedExportNames = new Set(movedFileExports?.map((e) => e.name) ?? []);
@@ -85,7 +91,8 @@ export function updateFileReferences(
 		const specifierResolution = resolveModuleSpecifier(
 			ref.specifier,
 			ref.sourceFile,
-			project
+			project,
+			resolutionContext
 		);
 		const specifierDirectlyTargetsMovedFile =
 			specifierResolution.kind === "resolved" &&
@@ -116,9 +123,7 @@ export function updateFileReferences(
 
 			// If we have mixed bindings, split the import
 			if (movedBindings.length > 0 && remainingBindings.length > 0) {
-				const newSpecifier = workspace
-					? (findCrossPackageImport(newPath, workspace) ?? ref.specifier)
-					: ref.specifier;
+				const newSpecifier = crossPackageSpecifier ?? ref.specifier;
 
 				const splitChange =
 					createSplit(
@@ -152,9 +157,7 @@ export function updateFileReferences(
 
 			// All bindings are moved, update the whole import
 			if (movedBindings.length > 0 && remainingBindings.length === 0) {
-				const newSpecifier = workspace
-					? (findCrossPackageImport(newPath, workspace) ?? ref.specifier)
-					: ref.specifier;
+				const newSpecifier = crossPackageSpecifier ?? ref.specifier;
 
 				if (newSpecifier !== ref.specifier) {
 					const change = findSpecifierLocation(sourceFile, ref);
@@ -207,9 +210,8 @@ export function updateFileReferences(
 		// Standard case: update specifier directly
 		let newSpecifier: string;
 		if (crossPackage && workspace) {
-			const pkgImport = findCrossPackageImport(newPath, workspace);
 			newSpecifier =
-				pkgImport ??
+				crossPackageSpecifier ??
 				calculateNewSpecifier(
 					ref.specifier,
 					ref.sourceFile,
@@ -552,7 +554,8 @@ export function updateBarrelExports(
 	project: ProjectConfig,
 	workspace?: WorkspaceInfo,
 	prefer?: PreferStrategy,
-	extensions?: ExtensionPolicy
+	extensions?: ExtensionPolicy,
+	resolutionContext?: ResolutionContext
 ): { newContent: string; updates: UpdatedReference[] } {
 	const changes: TextChange[] = [];
 	const removals: { start: number; end: number }[] = [];
@@ -575,7 +578,8 @@ export function updateBarrelExports(
 			const resolved = resolveModuleSpecifier(
 				specifier,
 				sourceFile.fileName,
-				project
+				project,
+				resolutionContext
 			);
 
 			// Only process if this export points to the file being moved

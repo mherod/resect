@@ -3,7 +3,7 @@
 ## Document Contract
 
 - Contract version: 2.0
-- Last updated: 2026-10-21
+- Last updated: 2026-10-23
 - Requirements owner: Repository owner
 - Canonical artifact: `REQUIREMENTS.md`; derived review evidence: `.requirements-status.json`
 
@@ -18,8 +18,8 @@ filename-casing enforcement, framework-aware naming safety, source-focused read-
 framework-dispatched entrypoint safety, package public API protection, framework-aware barrel
 findings, quiet CLI termination when a downstream stdout consumer closes normally, and interactive
 liveness for long file scans without changing machine-readable or non-interactive output. It also
-covers exported-subpath move routing, inline binding and execution safety, exception recovery,
-explicit MCP source selection, and deferred literal re-export provenance. Other
+covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
+execution safety, exception recovery, explicit MCP source selection, and deferred literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -67,6 +67,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-036 | Repository owner issue | 2026-10-21 | https://github.com/mherod/resect/issues/262 | Valid destination-package self-imports after a move |
 | SRC-037 | Repository owner issue | 2026-10-21 | https://github.com/mherod/resect/issues/263 | Declared folder-barrel routing for cross-package moves |
 | SRC-038 | Repository owner issue | 2026-08-12 | https://github.com/mherod/resect/issues/222 | Deferred organise and mock-cleanup workspace scope |
+| SRC-039 | Repository owner issue | 2026-10-23 acceptance | https://github.com/mherod/resect/issues/273 | Test/spec exclusion from automatic barrel exports during moves |
 
 ## Delivery and Decision Register
 
@@ -82,6 +83,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-008 | [Details](docs/requirements-details.md#dr-008) | DECIDED | V1 | [Details](docs/requirements-details.md#dr-008) | The owner changes the cited safety or scope outcomes. |
 | DR-009 | Literal re-export provenance preserves export membership. | DECIDED | LATER | SRC-029 | The owner schedules or changes the metadata contract. |
 | DR-010 | [Details](docs/requirements-details.md#dr-010) | OPEN | LATER | SRC-038 | The owner decides the workspace mutation and verification boundary. |
+| DR-011 | Exclude tests from automatic move-barrel exports; retain explicit exports. | DECIDED | V1 | SRC-039 | The owner changes test-publication policy. |
 
 ## User Roles
 
@@ -124,7 +126,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Journal entry lifecycle | JOUR-001, JOUR-002, UNDO-001, UNDO-002, UNDO-005 | Entries move from recorded to retained, selected, restored, or unavailable. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
-| Inline and subpath exit | MOVE-006, MOVE-007, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
+| Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
 | Conflict and exception recovery | INLN-003, ROLL-002, ROLL-003, ROLL-004 | Refusal precedes writes; enabled restoration waits for pending writes to settle. |
 | Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Deferred metadata describes authored re-exports without changing membership. |
 
@@ -885,10 +887,10 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### MOVE-006 — Refactor Consumer — Route a moved export through its declared folder barrel
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-037
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-037, SRC-039
 
 **Given** a destination folder has a barrel targeted by a declared package subpath export
-**When** a Refactor Consumer moves an exported module into that folder
+**When** a Refactor Consumer moves a non-test exported module into that folder
 **Then** the destination folder barrel re-exports the moved symbol
 **And** affected direct and source-barrel consumers use the declared subpath
 **And** the package root gains no unrelated export
@@ -906,6 +908,17 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** its imported symbol and local binding are preserved
 
 > **Fidelity note — DRIFTED:** Expected: valid self-import. Observed: unexported index alias. Gap: destination scope. Evidence: src/commands/move-plan.ts#updateInternalImports@3c4ddbe.
+
+### MOVE-008 — Refactor Consumer — Keep moved tests out of automatic barrel exports
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-039
+
+**Given** a module's source or destination is in a `__tests__` directory or has a `*.test.*` or `*.spec.*` filename
+**When** a Refactor Consumer previews or applies a single or batch move of that module
+**Then** no new destination-barrel export for that module appears in the planned or applied changes
+**And** existing explicit package file and subpath exports are preserved
+
+> **Fidelity note — DRIFTED:** Expected: tests stay out of barrels. Observed: insertion includes tests. Gap: exclusion. Evidence: src/commands/move-module-plan.ts#planMoveModule@dcf7c9d.
 
 ## Feature: Inline Execution Safety
 
@@ -1039,9 +1052,9 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261021-003 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261021-002 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
-| Implementation | FAIL | IMPL-20261021-002 | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
+| Structure | PASS | STRUCT-20261023-001 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261023-001 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and focused implementation audit are
 independent. Counts, hashes, source commit, validator identities, timestamps, warning dispositions, and

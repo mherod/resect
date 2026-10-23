@@ -17,6 +17,7 @@ import {
 	subpathBarrelCandidates,
 } from "./package-export-targets.ts";
 import { isWithinPath } from "./path-utils.ts";
+import { shouldPublishMovedModule } from "./test-files.ts";
 import type { WorkspaceInfo, WorkspacePackage } from "./workspace.ts";
 
 export type ResolveResult =
@@ -32,6 +33,7 @@ export type ResolveResult =
 	| { kind: "unresolvable"; specifier: string; diagnostic: string };
 
 const RESOURCE_SUFFIX_START = /[?#]/u;
+const INDEX_EXPORT_TARGET_PATTERN = /\/index(?:\.[^/]+)?$/;
 
 /**
  * Build-scoped module-resolution state shared across every specifier resolved
@@ -740,6 +742,44 @@ function findExplicitSubpathExport(
 	return null;
 }
 
+/** Match authored file targets when a move cannot rely on adding barrel exports. */
+function findExplicitFileExport(
+	pkg: WorkspacePackage,
+	targetPath: string
+): string | null {
+	if (!pkg.exports) {
+		return null;
+	}
+	const entries: [string, unknown][] =
+		typeof pkg.exports === "object" &&
+		Object.keys(pkg.exports).some((key) => key.startsWith("."))
+			? Object.entries(pkg.exports)
+			: [[".", pkg.exports]];
+	const normalizedTarget = normalizePath(targetPath);
+	for (const [key, value] of entries) {
+		if (!(key === "." || key.startsWith("./")) || key.includes("*")) {
+			continue;
+		}
+		const specifiers: string[] = [];
+		collectExportSpecifiers(value, specifiers);
+		for (const specifier of specifiers) {
+			const candidates = expandEntrypointCandidates(
+				pkg.path,
+				specifier,
+				pkg.srcDir
+			);
+			if (
+				candidates.some(
+					(candidate) => normalizePath(candidate) === normalizedTarget
+				)
+			) {
+				return key === "." ? pkg.name : `${pkg.name}/${key.slice(2)}`;
+			}
+		}
+	}
+	return null;
+}
+
 /** Escape regex metacharacters so a literal string can be embedded in a RegExp. */
 function escapeRegExpChars(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -893,6 +933,31 @@ export function findCrossPackageImport(
 	workspace: WorkspaceInfo,
 	addingToBarrel = true
 ): string | null {
+	return resolveCrossPackageImport(targetPath, workspace, {
+		addingToBarrel,
+		existingRootBarrel: true,
+	});
+}
+
+/** Internal move routing keeps consumer imports aligned with barrel publication. */
+export function findCrossPackageMoveImport(
+	sourcePath: string,
+	targetPath: string,
+	workspace: WorkspaceInfo
+): string | null {
+	const publish = shouldPublishMovedModule(sourcePath, targetPath);
+	return resolveCrossPackageImport(targetPath, workspace, {
+		addingToBarrel: publish,
+		existingRootBarrel: publish,
+	});
+}
+
+function resolveCrossPackageImport(
+	targetPath: string,
+	workspace: WorkspaceInfo,
+	policy: { addingToBarrel: boolean; existingRootBarrel: boolean }
+): string | null {
+	const { addingToBarrel, existingRootBarrel } = policy;
 	const resolved = resolvePackageSubpath(targetPath, workspace);
 	if (!resolved) {
 		return null;
@@ -903,7 +968,9 @@ export function findCrossPackageImport(
 	// explicitly exposes this file (e.g. "./cn"), consumers expect
 	// "@scope/utils/cn" rather than collapsing to the package root just because
 	// index.ts re-exports it (issue #93).
-	const explicitExport = findExplicitSubpathExport(pkg, srcSubpath);
+	const explicitExport = existingRootBarrel
+		? findExplicitSubpathExport(pkg, srcSubpath)
+		: findExplicitFileExport(pkg, targetPath);
 	if (explicitExport) {
 		return explicitExport;
 	}
@@ -943,11 +1010,20 @@ export function findCrossPackageImport(
 				continue;
 			}
 
-			// Check if the export value maps src to dist
-			const valueStr = typeof exportValue === "string" ? exportValue : null;
-			if (valueStr) {
+			// Preserve legacy matching while skipped moves retain conditional routes.
+			const exportTargets: string[] = [];
+			if (!existingRootBarrel || typeof exportValue === "string") {
+				collectExportSpecifiers(exportValue, exportTargets);
+			}
+			for (const valueStr of exportTargets) {
+				if (!valueStr) {
+					continue;
+				}
 				// e.g., "./*": "./dist/*.js" and we have "src/foo" -> try "foo"
-				const srcSubpathNoExt = srcSubpath.replace(/\/index$/, "");
+				const srcSubpathNoExt =
+					existingRootBarrel || INDEX_EXPORT_TARGET_PATTERN.test(valueStr)
+						? srcSubpath.replace(/\/index$/, "")
+						: srcSubpath;
 				const pattern = buildWildcardExportPattern(exportKey);
 				if (pattern && srcSubpathNoExt.match(pattern)) {
 					return `${pkg.name}/${srcSubpathNoExt}`;
@@ -963,8 +1039,9 @@ export function findCrossPackageImport(
 		if (srcRelative === "index" || srcRelative === "") {
 			return pkg.name;
 		}
-		// Only use bare package name if barrel exists — otherwise use subpath
-		if (hasBarrel) {
+		// Legacy non-publishing callers can use an existing root re-export.
+		// Skipped test moves must not assume that this barrel exposes the new file.
+		if (existingRootBarrel && hasBarrel) {
 			return pkg.name;
 		}
 		return `${pkg.name}/${subpath}`;

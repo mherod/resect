@@ -21,9 +21,14 @@ import {
 	normalizeRestrictedDependencies,
 	serializePackageJson,
 } from "../core/package-deps.ts";
-import { isCrossPackageMove, normalizePath } from "../core/resolver.ts";
+import {
+	createResolutionContext,
+	isCrossPackageMove,
+	normalizePath,
+} from "../core/resolver.ts";
 import { scanExports, scanModuleReferences } from "../core/scanner.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
+import { shouldPublishMovedModule } from "../core/test-files.ts";
 import {
 	createStructuredEdit,
 	type StructuredEdit,
@@ -110,6 +115,8 @@ export interface MoveModuleContext {
 	readFile: (filePath: string) => Promise<string>;
 	exists: (filePath: string) => Promise<boolean>;
 	getSourceFile: (filePath: string) => Promise<ts.SourceFile | undefined>;
+	/** Synchronous view of the same session filesystem used by nested lookups. */
+	resolutionHost?: ts.ModuleResolutionHost;
 	/** Discard completed independent importer contents while retaining edits. */
 	compactWrites?: boolean;
 }
@@ -255,9 +262,10 @@ export async function planMoveModule(
 	const crossPackage = workspace
 		? isCrossPackageMove(sourcePath, targetPath, workspace)
 		: false;
-	const destinationBarrel = workspace
-		? findDestinationBarrel(targetPath, workspace)
-		: undefined;
+	const destinationBarrel =
+		workspace && shouldPublishMovedModule(sourcePath, targetPath)
+			? findDestinationBarrel(targetPath, workspace)
+			: undefined;
 	const destinationBarrelKey = destinationBarrel
 		? normalizePath(destinationBarrel)
 		: undefined;
@@ -290,8 +298,29 @@ export async function planMoveModule(
 
 	// Also need to update imports WITHIN the file being moved.
 	// Syntax and barrel export names need no repository-wide type checker.
+	const resolutionHost = context?.resolutionHost;
+	const resolutionContext = resolutionHost
+		? createResolutionContext(project, resolutionHost)
+		: undefined;
 	const program = {
-		getSourceFile: (file: string) => readSyntaxFile(graph, file),
+		getSourceFile: (file: string) => {
+			if (!resolutionHost) {
+				return readSyntaxFile(graph, file);
+			}
+			const covered =
+				graph.imports.has(normalizePath(file)) ||
+				graph.sourceMetadata?.has(normalizePath(file)) === true ||
+				graph.program?.getSourceFile(file) !== undefined ||
+				(graph.programs?.some((retained) => retained.getSourceFile(file)) ??
+					false);
+			if (!covered) {
+				return undefined;
+			}
+			const content = resolutionHost.readFile(file);
+			return content === undefined
+				? undefined
+				: createSourceFileFromText(file, content);
+		},
 	};
 	const getSourceFile =
 		context?.getSourceFile ?? ((file) => program.getSourceFile(file));
@@ -473,7 +502,8 @@ export async function planMoveModule(
 				shouldNormalizeMovedImports,
 				prefer,
 				extensions,
-				workspace
+				workspace,
+				resolutionContext
 			);
 
 			if (updates.length > 0) {
@@ -511,7 +541,8 @@ export async function planMoveModule(
 				workspace,
 				movedFileExports,
 				prefer,
-				extensions
+				extensions,
+				resolutionContext
 			);
 
 			if (updates.length > 0) {
@@ -552,7 +583,8 @@ export async function planMoveModule(
 				project,
 				workspace,
 				prefer,
-				extensions
+				extensions,
+				resolutionContext
 			);
 
 			if (updates.length > 0) {

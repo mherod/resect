@@ -193,6 +193,11 @@ alone never proves the package root exists.
 
 DON'T run the barrel short-circuit before explicit exports or use relative cross-package paths.
 
+Keep automatic move publication separate from existing-export routing.
+Extraction's `findCrossPackageImport(..., false)` can use an existing root
+export. A test move excluded from publication must not assume its destination
+barrel exports the moved file; preserve explicit file and wildcard routes.
+
 DO preserve a destination-local relative barrel import through final specifier
 selection. An `index.ts`/`index.js` filename does not declare a public `/index`
 export. For alias/shortest preferences, reuse an existing spelling or declared
