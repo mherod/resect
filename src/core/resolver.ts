@@ -33,7 +33,8 @@ export type ResolveResult =
 	| { kind: "unresolvable"; specifier: string; diagnostic: string };
 
 const RESOURCE_SUFFIX_START = /[?#]/u;
-const INDEX_EXPORT_TARGET_PATTERN = /\/index(?:\.[^/]+)?$/;
+// NUL cannot occur in file paths, so it safely marks an export target wildcard.
+const EXPORT_WILDCARD_MARKER = "\0";
 
 /**
  * Build-scoped module-resolution state shared across every specifier resolved
@@ -538,33 +539,23 @@ function isDeclaredPackageTarget(
 	}
 	const subpath = specifier.slice(pkg.name.length + 1);
 	const key = subpath ? `./${subpath}` : ".";
-	const entries = Object.entries(pkg.exports);
-	const exact = entries.find(([exportKey]) => exportKey === key);
-	const matches = exact
-		? [{ value: exact[1], replacement: "" }]
-		: entries.flatMap(([exportKey, value]) => {
-				const match = buildWildcardExportPattern(exportKey)?.exec(subpath);
-				return match?.[1] ? [{ value, replacement: match[1] }] : [];
-			});
+	const match = selectPackageExport(pkg, key);
+	if (!match) {
+		return false;
+	}
+	const targets: string[] = [];
+	collectExportSpecifiers(match.value, targets);
 	return (
-		matches.length > 0 &&
-		matches.every(({ value, replacement }) => {
-			const targets: string[] = [];
-			collectExportSpecifiers(value, targets);
-			return (
-				targets.length > 0 &&
-				targets.every((target) =>
-					expandEntrypointCandidates(
-						pkg.path,
-						target.replaceAll("*", replacement),
-						pkg.srcDir
-					).some(
-						(candidate) =>
-							normalizePath(candidate) === normalizePath(targetPath)
-					)
-				)
-			);
-		})
+		targets.length > 0 &&
+		targets.every((target) =>
+			expandEntrypointCandidates(
+				pkg.path,
+				target.replaceAll("*", () => match.replacement),
+				pkg.srcDir
+			).some(
+				(candidate) => normalizePath(candidate) === normalizePath(targetPath)
+			)
+		)
 	);
 }
 
@@ -804,6 +795,79 @@ function buildWildcardExportPattern(exportKey: string): RegExp | null {
 	);
 }
 
+/** Exact entries, including null exclusions, win before the most specific pattern. */
+function selectPackageExport(
+	pkg: WorkspacePackage,
+	key: string
+): { key: string; value: unknown; replacement: string } | null {
+	const entries = Object.entries(pkg.exports ?? {});
+	const exact = entries.find(([exportKey]) => exportKey === key);
+	if (exact) {
+		return { key, value: exact[1], replacement: "" };
+	}
+	let selected: { key: string; value: unknown; replacement: string } | null =
+		null;
+	for (const [exportKey, value] of entries) {
+		const replacement = buildWildcardExportPattern(exportKey)?.exec(
+			key.slice(2)
+		)?.[1];
+		if (!replacement) {
+			continue;
+		}
+		if (
+			!selected ||
+			exportKey.indexOf("*") > selected.key.indexOf("*") ||
+			(exportKey.indexOf("*") === selected.key.indexOf("*") &&
+				exportKey.length > selected.key.length)
+		) {
+			selected = { key: exportKey, value, replacement };
+		}
+	}
+	return selected;
+}
+
+/** Invert authored targets instead of assuming public keys mirror source paths. */
+function findWildcardFileExport(
+	pkg: WorkspacePackage,
+	targetPath: string
+): string | null {
+	const normalizedTarget = normalizePath(targetPath);
+	for (const [key, value] of Object.entries(pkg.exports ?? {})) {
+		if (!(key.startsWith("./") && buildWildcardExportPattern(key))) {
+			continue;
+		}
+		const targets: string[] = [];
+		collectExportSpecifiers(value, targets);
+		for (const target of targets) {
+			const candidates = expandEntrypointCandidates(
+				pkg.path,
+				target.replaceAll("*", EXPORT_WILDCARD_MARKER),
+				pkg.srcDir
+			);
+			for (const candidate of candidates) {
+				const [prefix = "", ...suffixes] = normalizePath(candidate).split(
+					EXPORT_WILDCARD_MARKER
+				);
+				if (suffixes.length === 0) {
+					continue;
+				}
+				const pattern = new RegExp(
+					`^${escapeRegExpChars(prefix)}(?<subpath>.+)${suffixes.map(escapeRegExpChars).join("\\k<subpath>")}$`
+				);
+				const replacement = pattern.exec(normalizedTarget)?.groups?.subpath;
+				if (!replacement) {
+					continue;
+				}
+				const specifier = `${pkg.name}/${key.slice(2).replace("*", () => replacement)}`;
+				if (isDeclaredPackageTarget(specifier, targetPath, pkg)) {
+					return specifier;
+				}
+			}
+		}
+	}
+	return null;
+}
+
 /**
  * Resolve the package that owns `targetPath` and the file's package-relative
  * subpaths. `subpath` is the path within the package (extension stripped);
@@ -970,7 +1034,8 @@ function resolveCrossPackageImport(
 	// index.ts re-exports it (issue #93).
 	const explicitExport = existingRootBarrel
 		? findExplicitSubpathExport(pkg, srcSubpath)
-		: findExplicitFileExport(pkg, targetPath);
+		: (findExplicitFileExport(pkg, targetPath) ??
+			findWildcardFileExport(pkg, targetPath));
 	if (explicitExport) {
 		return explicitExport;
 	}
@@ -1004,30 +1069,19 @@ function resolveCrossPackageImport(
 
 	// Handle wildcard exports (lowest-priority "exports" match): a "./*" entry
 	// maps any sub-path, but only after the explicit and barrel preferences above.
-	if (pkg.exports && typeof pkg.exports === "object") {
+	if (existingRootBarrel && pkg.exports && typeof pkg.exports === "object") {
 		for (const [exportKey, exportValue] of Object.entries(pkg.exports)) {
 			if (!exportKey.includes("*")) {
 				continue;
 			}
 
-			// Preserve legacy matching while skipped moves retain conditional routes.
-			const exportTargets: string[] = [];
-			if (!existingRootBarrel || typeof exportValue === "string") {
-				collectExportSpecifiers(exportValue, exportTargets);
+			if (typeof exportValue !== "string" || !exportValue) {
+				continue;
 			}
-			for (const valueStr of exportTargets) {
-				if (!valueStr) {
-					continue;
-				}
-				// e.g., "./*": "./dist/*.js" and we have "src/foo" -> try "foo"
-				const srcSubpathNoExt =
-					existingRootBarrel || INDEX_EXPORT_TARGET_PATTERN.test(valueStr)
-						? srcSubpath.replace(/\/index$/, "")
-						: srcSubpath;
-				const pattern = buildWildcardExportPattern(exportKey);
-				if (pattern && srcSubpathNoExt.match(pattern)) {
-					return `${pkg.name}/${srcSubpathNoExt}`;
-				}
+			const srcSubpathNoExt = srcSubpath.replace(/\/index$/, "");
+			const pattern = buildWildcardExportPattern(exportKey);
+			if (pattern && srcSubpathNoExt.match(pattern)) {
+				return `${pkg.name}/${srcSubpathNoExt}`;
 			}
 		}
 	}

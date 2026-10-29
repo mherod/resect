@@ -273,6 +273,35 @@ test.each([
 		success: true,
 	},
 	{
+		name: "remapped wildcard preserves a declared file route",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/testing/helper.test",
+		exports: { "./testing/*": "./src/unit/*.ts" },
+		success: true,
+	},
+	{
+		name: "remapped conditional wildcard retains the public suffix",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/testing/helper.test.js",
+		exports: {
+			"./testing/*.js": {
+				types: "./src/unit/*.ts",
+				default: "./src/unit/*.ts",
+			},
+		},
+		success: true,
+	},
+	{
+		name: "matching public key cannot route to a different target",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/src/unit/helper.test",
+		exports: { "./unit/*": "./src/other/*.ts" },
+		success: false,
+	},
+	{
 		name: "nested conditional wildcard preserves an index file route",
 		source: "helper.test.ts",
 		target: "__tests__/index.ts",
@@ -284,6 +313,65 @@ test.each([
 			},
 		},
 		success: true,
+	},
+	{
+		name: "exact null export blocks a broad wildcard route",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/src/unit/helper.test",
+		exports: {
+			"./testing/*": "./src/unit/*.ts",
+			"./testing/helper.test": null,
+		},
+		success: false,
+	},
+	{
+		name: "narrow null pattern blocks a broad wildcard route",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/src/unit/helper.test",
+		exports: { "./testing/*": "./src/*.ts", "./testing/unit/*": null },
+		success: false,
+	},
+	{
+		name: "narrow mapping wins over a divergent broad wildcard",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/testing/unit/helper.test",
+		exports: {
+			"./testing/*": "./src/other/*.ts",
+			"./testing/unit/*": "./src/unit/*.ts",
+		},
+		success: true,
+	},
+	{
+		name: "suffix mapping wins over a wildcard with the same prefix",
+		source: "helper.test.ts",
+		target: "unit/helper.test.ts",
+		specifier: "@scope/lib/testing/helper.test.js",
+		exports: {
+			"./testing/*": "./src/other/*.ts",
+			"./testing/*.js": "./src/unit/*.ts",
+		},
+		success: true,
+	},
+	{
+		name: "repeated target stars share one public capture",
+		source: "helper.test.ts",
+		target: "unit/helper.test/helper.test.ts",
+		specifier: "@scope/lib/testing/helper.test",
+		exports: { "./testing/*": "./src/unit/*/*.ts" },
+		success: true,
+	},
+	{
+		name: "literal captures survive rewriting when TypeScript rejects them",
+		source: "helper.test.ts",
+		target: "unit/helper$&.test.ts",
+		specifier: "@scope/lib/testing/helper$&.test",
+		exports: { "./testing/*": "./src/unit/*.ts" },
+		// TypeScript substitutes this capture as a replacement string itself.
+		// Preserve the intended import while reporting its TS2307 verification error.
+		success: false,
 	},
 ])("strict package verification without automatic publication: $name", async (scenario) => {
 	const fixture = await publicationFixture(scenario, true);
