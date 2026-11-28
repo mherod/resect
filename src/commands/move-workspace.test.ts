@@ -88,7 +88,16 @@ test("single CLI workspace move previews and applies both sibling imports", asyn
 			"--verify",
 			"--json",
 		];
-		const preview = await runCli([...args, "--dry-run"], { cwd: dir });
+		const cliOptions = {
+			cwd: dir,
+			env: {
+				PATH: [
+					path.resolve(import.meta.dir, "../../node_modules/.bin"),
+					process.env.PATH ?? "",
+				].join(path.delimiter),
+			},
+		};
+		const preview = await runCli([...args, "--dry-run"], cliOptions);
 		expect(preview.exitCode).toBe(0);
 		for (const file of consumerFiles) {
 			expect(preview.stdout).toContain(path.relative("packages/source", file));
@@ -98,8 +107,8 @@ test("single CLI workspace move previews and applies both sibling imports", asyn
 			await Bun.file(path.join(dir, destinationPath)).exists()
 		).toBeFalse();
 
-		const applied = await runCli(args, { cwd: dir });
-		expect(applied.exitCode).toBe(0);
+		const applied = await runCli(args, cliOptions);
+		expect(applied.exitCode, `${applied.stderr}\n${applied.stdout}`).toBe(0);
 		expect(JSON.parse(applied.stdout)).toMatchObject({
 			success: true,
 			typecheck: { success: true },
