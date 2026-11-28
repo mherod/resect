@@ -446,6 +446,20 @@ resect deps . --json             # Structured report and planned edits
 
 Conflicts and malformed policies block all writes. Lockfiles refresh through the detected package manager, and a failed refresh or non-idempotent repair restores every touched file.
 
+### `package-audit <directory>`
+
+Trace the packages listed in `package.json#restrictedDependencies` from each public export through authored workspace modules. The report preserves subpaths and export conditions, shows the shortest eager, lazy, and type-only import chains with file and line numbers, and flags gaps in static coverage. It covers declared branches, including fallbacks. Use `--strict` to fail on restricted runtime imports or incomplete analysis.
+
+```bash
+resect package-audit packages/ui --strict
+resect package-audit packages/ui --move-source apps/web/widget.ts --move-target packages/ui/src/widget.ts
+resect package-audit packages/ui --node --json
+```
+
+Pass both move paths to preview the existing move planner's edits in memory. The report compares the current and proposed dependency paths. It records a planner refusal when the proposed move is blocked.
+
+Build the package before passing `--node`. This option executes trusted package code in fresh Node processes through the applicable public `import` and `require` entrypoints. The report identifies checked, failed, and skipped targets. It checks the current build if you also request a move preview.
+
 ### `similar <directory>`
 
 Find similar or duplicate functions across your codebase for consolidation.

@@ -227,6 +227,9 @@ describe("command option descriptors", () => {
 			"batch",
 			"extensions",
 			"include-ignored",
+			"move-source",
+			"move-target",
+			"node",
 		]);
 	});
 });

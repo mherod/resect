@@ -39,6 +39,11 @@ import {
 	moveBatchWithDependencies,
 	serializeMoveBatchResult,
 } from "../commands/move-batch.ts";
+import {
+	moveVerificationDependencies,
+	moveWorkspaceBoundaryError,
+	setupMoveContext,
+} from "../commands/move-workspace.ts";
 import type {
 	ExtensionPolicy,
 	PreferStrategy,
@@ -58,7 +63,6 @@ import {
 import { loadProject, resolveTsConfig } from "../core/project.ts";
 import { serializeStructuredEdits } from "../core/text-changes.ts";
 import { loadTransformConfig } from "../core/transform-config.ts";
-import { discoverWorkspace } from "../core/workspace.ts";
 import type { InlineConflict, InlineRewrite } from "../types/inline.ts";
 import type { MoveResult } from "../types/move.ts";
 import type { TransformRule } from "../types/transform.ts";
@@ -72,6 +76,7 @@ import {
 export async function moveBatchTool(args: {
 	batch: MoveBatchEntry[];
 	project?: string;
+	workspace?: boolean;
 	dryRun: boolean;
 	force: boolean;
 	journal?: boolean;
@@ -86,6 +91,7 @@ export async function moveBatchTool(args: {
 			{
 				moves: args.batch,
 				project: args.project,
+				workspace: args.workspace,
 				dryRun: args.dryRun,
 				force: args.force,
 				journal: args.journal ?? false,
@@ -119,6 +125,7 @@ export async function moveTool(args: {
 	source: string;
 	target: string;
 	project?: string;
+	workspace?: boolean;
 	dryRun: boolean;
 	force: boolean;
 	journal?: boolean;
@@ -130,15 +137,23 @@ export async function moveTool(args: {
 }): Promise<CallToolResult> {
 	const absoluteSource = path.resolve(args.source);
 	const absoluteTarget = path.resolve(args.target);
-	const tsconfigPath = resolveTsConfig(
+	const context = await setupMoveContext(
+		absoluteSource,
 		args.project,
-		path.dirname(absoluteSource)
+		args.workspace
 	);
-	if (!tsconfigPath) {
+	if (!context) {
 		return tsconfigNotFound(absoluteSource);
 	}
-	const project = loadProject(tsconfigPath, absoluteSource);
-	const workspace = (await discoverWorkspace(project.rootDir)) ?? undefined;
+	const { extraProjects, project, workspace } = context;
+	const boundaryError = moveWorkspaceBoundaryError(
+		absoluteSource,
+		absoluteTarget,
+		workspace
+	);
+	if (boundaryError) {
+		return errorText(boundaryError);
+	}
 
 	// Load the declarative transform config (epic #103, slice A) before the move
 	// runs so a missing/malformed config fails fast and writes nothing.
@@ -174,40 +189,44 @@ export async function moveTool(args: {
 			undefined,
 			(result) => {
 				appliedMove = result;
-			}
+			},
+			extraProjects
 		);
 
-	const outcome = await runMutation<MoveResult>({
-		apply: runMove,
-		blockDirtyDryRun: true,
-		dryRun: args.dryRun,
-		force: args.force,
-		guardDir: project.rootDir,
-		isApplySuccessful: (moveResult) => moveResult.success,
-		journalDetails: {
-			args: {
-				prefer: args.prefer ?? null,
-				source: path.relative(project.rootDir, absoluteSource),
-				target: path.relative(project.rootDir, absoluteTarget),
-				transform: args.transform ?? null,
+	const outcome = await runMutation<MoveResult>(
+		{
+			apply: runMove,
+			blockDirtyDryRun: true,
+			dryRun: args.dryRun,
+			force: args.force,
+			guardDir: project.rootDir,
+			isApplySuccessful: (moveResult) => moveResult.success,
+			journalDetails: {
+				args: {
+					prefer: args.prefer ?? null,
+					source: path.relative(project.rootDir, absoluteSource),
+					target: path.relative(project.rootDir, absoluteTarget),
+					transform: args.transform ?? null,
+				},
+				command: "move",
+				movedFiles: [{ from: absoluteSource, to: absoluteTarget }],
 			},
-			command: "move",
-			movedFiles: [{ from: absoluteSource, to: absoluteTarget }],
+			journalEnabled: args.journal ?? false,
+			operation: "move",
+			project,
+			// #103 C: a transform move whose post-move verify introduced new type
+			// errors is rolled back, mirroring the CLI. Plain moves keep the
+			// report-only delta (leave-applied), expressed here as a no-op strategy.
+			rollbackStrategy:
+				transformRules.length === 0
+					? null
+					: async (moveResult) =>
+							rollbackTransformMove(project, moveResult ?? appliedMove),
+			translateBeforeFile: translateMovedFile(absoluteSource, absoluteTarget),
+			verify: args.verify ? "rollback" : "none",
 		},
-		journalEnabled: args.journal ?? false,
-		operation: "move",
-		project,
-		// #103 C: a transform move whose post-move verify introduced new type
-		// errors is rolled back, mirroring the CLI. Plain moves keep the
-		// report-only delta (leave-applied), expressed here as a no-op strategy.
-		rollbackStrategy:
-			transformRules.length === 0
-				? null
-				: async (moveResult) =>
-						rollbackTransformMove(project, moveResult ?? appliedMove),
-		translateBeforeFile: translateMovedFile(absoluteSource, absoluteTarget),
-		verify: args.verify ? "rollback" : "none",
-	});
+		moveVerificationDependencies(extraProjects)
+	);
 	if (outcome.blocked || !outcome.result) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}

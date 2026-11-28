@@ -167,6 +167,14 @@ export {
 	buildOrganiseReport,
 	organiseCommand,
 } from "./commands/organise.ts";
+// ── Commands: package-audit ────────────────────────────────────────
+export type {
+	PackageAuditFinding,
+	PackageAuditMove,
+	PackageAuditOptions,
+	PackageAuditReport,
+} from "./commands/package-audit.ts";
+export { auditPackage, packageAuditCommand } from "./commands/package-audit.ts";
 // ── Commands: rename ────────────────────────────────────────────────
 export type { RenameOptions, RenameResult } from "./commands/rename.ts";
 export {

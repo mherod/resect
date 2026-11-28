@@ -25,6 +25,11 @@ import { setupCommandContext } from "./command-context.ts";
 import { runPackageBuilds } from "./move.ts";
 import { moveModuleWithRecovery as moveModule } from "./move-apply.ts";
 import { MoveSession } from "./move-session.ts";
+import {
+	buildMoveGraph,
+	moveVerificationDependencies,
+	setupMoveContext,
+} from "./move-workspace.ts";
 import type { ExtensionPolicy, PreferStrategy } from "./option-domains.ts";
 
 export interface MoveBatchEntry {
@@ -148,27 +153,29 @@ export async function moveBatchWithDependencies(
 		throw new Error("Move batch must contain at least one move.");
 	}
 
-	const context = await dependencies.setupCommandContext({
-		project: options.project,
-		searchPath: path.dirname(firstMove.source),
-		targetFile: firstMove.source,
-		workspace: "discover",
-		workspaceFromProjectRoot: true,
-	});
+	const context = await setupMoveContext(
+		firstMove.source,
+		options.project,
+		options.workspace,
+		dependencies.setupCommandContext
+	);
 	if (!context) {
 		throw new Error(`Could not find tsconfig.json for ${firstMove.source}`);
 	}
-	const { project, workspace } = context;
+	const { extraProjects, project, workspace } = context;
 	validateWorkspaceBoundaries(moves, workspace?.root);
 
-	const graph = await dependencies.buildDependencyGraph(project, {
-		retainProgram: false,
-	});
+	const graph = await buildMoveGraph(
+		project,
+		extraProjects,
+		dependencies.buildDependencyGraph
+	);
 	const session = new MoveSession(
 		project,
 		graph,
 		dryRun,
-		dependencies.moveModule
+		dependencies.moveModule,
+		extraProjects
 	);
 	const transformRules = options.transform
 		? await loadTransformConfig(project.rootDir, options.transform)
@@ -261,7 +268,7 @@ export async function moveBatchWithDependencies(
 			translateBeforeFile: session.translateBeforeFile,
 			verify: verify ? "rollback" : "none",
 		},
-		dependencies.pipeline
+		{ ...moveVerificationDependencies(extraProjects), ...dependencies.pipeline }
 	);
 	if (outcome.blocked) {
 		throw new MoveBatchWorktreeBlockedError();

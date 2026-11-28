@@ -42,6 +42,8 @@ import type { CliValues, OptionName } from "./option-flags.ts";
 export type { CliValues } from "./option-flags.ts";
 
 import { organiseCommand } from "./organise.ts";
+import { packageAuditCommand } from "./package-audit.ts";
+import { PACKAGE_AUDIT_OPTIONS } from "./package-audit-descriptors.ts";
 import {
 	AFFECTED_OPTION_DESCRIPTORS,
 	ANALYZE_IMPACT_OPTION_DESCRIPTORS,
@@ -302,6 +304,18 @@ export const COMMANDS: CommandDef[] = [
 		},
 	},
 
+	{
+		name: "package-audit",
+		helpText: cliHelp("package-audit"),
+		options: PACKAGE_AUDIT_OPTIONS.map(({ name }) => name),
+		run: async ([directory], values) => {
+			requireArg("package-audit", "<directory>", directory);
+			await packageAuditCommand({
+				directory,
+				...parseDeclaredOptions(PACKAGE_AUDIT_OPTIONS, values),
+			});
+		},
+	},
 	{
 		name: "find",
 		helpText: cliHelp("find"),

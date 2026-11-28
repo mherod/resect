@@ -6,19 +6,20 @@ import { isCrossPackageMove } from "../core/resolver.ts";
 import { serializeStructuredEdits } from "../core/text-changes.ts";
 import { loadTransformConfig } from "../core/transform-config.ts";
 import { printVerificationResults } from "../core/verify.ts";
-import { filterToWorkspaceBoundary } from "../core/workspace.ts";
 import type { MoveResult } from "../types/move.ts";
 import type { TransformRule } from "../types/transform.ts";
 import type { MutatingCommandOptions } from "../types.ts";
-import {
-	setupCommandContext,
-	warnIfExplicitExtensionsUnsupported,
-} from "./command-context.ts";
+import { warnIfExplicitExtensionsUnsupported } from "./command-context.ts";
 import {
 	moveModuleWithRecovery as executeMoveModule,
 	rollbackTransformMove as rollbackFailedMove,
 } from "./move-apply.ts";
 import { runPackageBuilds as rebuildMovedPackages } from "./move-cross-package.ts";
+import {
+	moveVerificationDependencies,
+	moveWorkspaceBoundaryError,
+	setupMoveContext,
+} from "./move-workspace.ts";
 import type { ExtensionPolicy, PreferStrategy } from "./option-domains.ts";
 
 export interface MoveOptions extends MutatingCommandOptions {
@@ -70,18 +71,16 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 	const absoluteSource = path.resolve(source);
 	const absoluteTarget = path.resolve(target);
 
-	const context = await setupCommandContext({
-		project: projectArg,
-		searchPath: path.dirname(absoluteSource),
-		targetFile: absoluteSource,
-		workspace: "discover",
-		workspaceFromProjectRoot: true,
-	});
+	const context = await setupMoveContext(
+		absoluteSource,
+		projectArg,
+		options.workspace
+	);
 	if (!context) {
 		logger.error("Could not find tsconfig.json");
 		process.exit(1);
 	}
-	const { project, workspace } = context;
+	const { extraProjects, project, workspace } = context;
 	warnIfExplicitExtensionsUnsupported(project, extensions);
 	if (!json && verbose && workspace) {
 		logger.info(
@@ -89,24 +88,14 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 		);
 	}
 
-	// Enforce workspace boundary: reject moves outside the workspace root
-	if (workspace) {
-		const [sourceInBounds] = filterToWorkspaceBoundary(
-			[absoluteSource],
-			workspace.root
-		);
-		const [targetInBounds] = filterToWorkspaceBoundary(
-			[absoluteTarget],
-			workspace.root
-		);
-		if (!sourceInBounds) {
-			logger.error(`Source file is outside workspace root: ${workspace.root}`);
-			process.exit(1);
-		}
-		if (!targetInBounds) {
-			logger.error(`Target path is outside workspace root: ${workspace.root}`);
-			process.exit(1);
-		}
+	const boundaryError = moveWorkspaceBoundaryError(
+		absoluteSource,
+		absoluteTarget,
+		workspace
+	);
+	if (boundaryError) {
+		logger.error(boundaryError);
+		process.exit(1);
 	}
 
 	// Load the declarative transform config (epic #103, slice A) before any file
@@ -140,74 +129,78 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 	}
 
 	let appliedMove: MoveResult | undefined;
-	const outcome = await runMutation({
-		apply: async () => {
-			const moveResult = await executeMoveModule(
-				absoluteSource,
-				absoluteTarget,
-				project,
-				dryRun,
-				json ? false : verbose,
-				workspace ?? undefined,
-				force,
-				transformRules,
-				prefer,
-				extensions,
-				undefined,
-				(result) => {
-					appliedMove = result;
-				}
-			);
-			appliedMove = moveResult;
-
-			// For cross-package moves, run build scripts to update dist/. Keep this
-			// inside the verification guard so the after-check sees the final state.
-			if (!dryRun && moveResult.success && workspace) {
-				const isCrossPackage = isCrossPackageMove(
+	const outcome = await runMutation(
+		{
+			apply: async () => {
+				const moveResult = await executeMoveModule(
 					absoluteSource,
 					absoluteTarget,
-					workspace
+					project,
+					dryRun,
+					json ? false : verbose,
+					workspace ?? undefined,
+					force,
+					transformRules,
+					prefer,
+					extensions,
+					undefined,
+					(result) => {
+						appliedMove = result;
+					},
+					extraProjects
 				);
-				if (isCrossPackage) {
-					await rebuildMovedPackages(
+				appliedMove = moveResult;
+
+				// For cross-package moves, run build scripts to update dist/. Keep this
+				// inside the verification guard so the after-check sees the final state.
+				if (!dryRun && moveResult.success && workspace) {
+					const isCrossPackage = isCrossPackageMove(
 						absoluteSource,
 						absoluteTarget,
-						workspace,
-						json ? false : verbose
+						workspace
 					);
+					if (isCrossPackage) {
+						await rebuildMovedPackages(
+							absoluteSource,
+							absoluteTarget,
+							workspace,
+							json ? false : verbose
+						);
+					}
 				}
-			}
 
-			return moveResult;
-		},
-		dryRun,
-		force,
-		guardDir: path.dirname(absoluteSource),
-		isApplySuccessful: (moveResult) => moveResult.success,
-		journalDetails: {
-			args: {
-				prefer: prefer ?? null,
-				source: path.relative(project.rootDir, absoluteSource),
-				target: path.relative(project.rootDir, absoluteTarget),
-				transform: options.transform ?? null,
+				return moveResult;
 			},
-			command: "move",
-			movedFiles: [{ from: absoluteSource, to: absoluteTarget }],
+			dryRun,
+			force,
+			guardDir: path.dirname(absoluteSource),
+			isApplySuccessful: (moveResult) => moveResult.success,
+			journalDetails: {
+				args: {
+					prefer: prefer ?? null,
+					source: path.relative(project.rootDir, absoluteSource),
+					target: path.relative(project.rootDir, absoluteTarget),
+					transform: options.transform ?? null,
+				},
+				command: "move",
+				movedFiles: [{ from: absoluteSource, to: absoluteTarget }],
+			},
+			journalEnabled: journal,
+			operation: "move",
+			project,
+			// Transform moves roll back on verification failure; plain moves are a
+			// deliberate leave-applied policy so the user can inspect or revert them
+			// explicitly (move.ts historical behaviour, now pipeline config).
+			rollbackStrategy:
+				transformRules.length === 0
+					? null
+					: async (moveResult) =>
+							rollbackFailedMove(project, moveResult ?? appliedMove),
+			translateBeforeFile: translateMovedFile(absoluteSource, absoluteTarget),
+			verify: verify ? "rollback" : "none",
 		},
-		journalEnabled: journal,
-		operation: "move",
-		project,
-		// Transform moves roll back on verification failure; plain moves are a
-		// deliberate leave-applied policy so the user can inspect or revert them
-		// explicitly (move.ts historical behaviour, now pipeline config).
-		rollbackStrategy:
-			transformRules.length === 0
-				? null
-				: async (moveResult) =>
-						rollbackFailedMove(project, moveResult ?? appliedMove),
-		translateBeforeFile: translateMovedFile(absoluteSource, absoluteTarget),
-		verify: verify ? "rollback" : "none",
-	});
+		moveVerificationDependencies(extraProjects)
+	);
 	if (outcome.blocked || !outcome.result) {
 		logger.error(
 			"Error: working tree has uncommitted changes. " +

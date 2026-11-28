@@ -54,6 +54,10 @@ import {
 } from "./move-descriptors.ts";
 import { toCliHelpOptions } from "./option-descriptor-help.ts";
 import {
+	PACKAGE_AUDIT_OPTIONS,
+	PACKAGE_AUDIT_POSITIONALS,
+} from "./package-audit-descriptors.ts";
+import {
 	AFFECTED_OPTION_DESCRIPTORS,
 	AFFECTED_POSITIONAL_DESCRIPTORS,
 	ANALYZE_IMPACT_OPTION_DESCRIPTORS,
@@ -319,6 +323,29 @@ Examples:
 `,
 		mcpDescription:
 			"Analyze and optionally repair workspace consumer dependency contracts. Packages declare `resect.consumerDependencies` in package.json; each contract can inherit the provider's dependency section/version, select an explicit section/specifier, and opt into recursive INTERNAL workspace closure. Reports policies, requirements, reason chains, manifest changes, conflicts, policy issues, and missing Turbo build edges. Read-only unless `fix:true` and `dryRun:false`; MCP defaults `dryRun:true`. Repairs require a clean worktree unless `force:true`, refresh the detected package-manager lockfile, verify idempotence, and roll back every touched file on failure.",
+	},
+	{
+		name: "package-audit",
+		options: PACKAGE_AUDIT_OPTIONS,
+		positionals: PACKAGE_AUDIT_POSITIONALS,
+		usage: "<directory>",
+		summary: "Trace restricted dependencies from public exports",
+		cliHelp: `
+Usage: ${CLI_NAME} package-audit <directory> [options]
+
+Trace restrictedDependencies from each public package export. Pass both move
+paths to compare the current package with a Resect move plan without writing it.
+
+Options:
+${toCliHelpOptions(PACKAGE_AUDIT_OPTIONS)}
+
+Examples:
+  ${CLI_NAME} package-audit packages/ui --strict
+  ${CLI_NAME} package-audit packages/ui --move-source apps/web/widget.ts --move-target packages/ui/src/widget.ts
+  ${CLI_NAME} package-audit packages/ui --node --json
+`,
+		mcpDescription:
+			"Trace restrictedDependencies from each public package export through authored code. Returns import chains, export conditions, and incomplete coverage. Pass moveSource and moveTarget together to compare a proposed move without writes. Static by default. node:true runs built exports in real Node processes and executes package code. Enable it only when explicitly asked to test trusted code.",
 	},
 	{
 		name: "alias",

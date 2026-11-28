@@ -25,6 +25,11 @@ import {
 	WORKSPACE_POSITIONAL_DESCRIPTORS,
 } from "../commands/directory-descriptors.ts";
 import { toZodShape } from "../commands/option-descriptor-zod.ts";
+import { auditPackage } from "../commands/package-audit.ts";
+import {
+	PACKAGE_AUDIT_OPTIONS,
+	PACKAGE_AUDIT_POSITIONALS,
+} from "../commands/package-audit-descriptors.ts";
 import {
 	AFFECTED_OPTION_DESCRIPTORS,
 	AFFECTED_POSITIONAL_DESCRIPTORS,
@@ -166,6 +171,23 @@ export function registerAnalysisTools(server: McpServer): void {
 		async ({ directory, fix, dryRun, force, strict }) => {
 			return withErrorHandling(async () => {
 				return depsTool(directory, { fix, dryRun, force, strict });
+			});
+		}
+	);
+
+	server.registerTool(
+		"package-audit",
+		{
+			description: mcpDescription("package-audit"),
+			inputSchema: toZodShape([
+				...PACKAGE_AUDIT_POSITIONALS,
+				...PACKAGE_AUDIT_OPTIONS,
+			]),
+		},
+		async (options) => {
+			return withErrorHandling(async () => {
+				const report = await auditPackage(options);
+				return { ...jsonText(report), isError: !report.success };
 			});
 		}
 	);

@@ -74,7 +74,8 @@ export async function moveModuleWithRecovery(
 	prefer?: PreferStrategy,
 	extensions?: ExtensionPolicy,
 	context?: MoveModuleContext,
-	retainApplyResult?: (result: MoveResult) => void
+	retainApplyResult?: (result: MoveResult) => void,
+	extraProjects: readonly ProjectConfig[] = []
 ): Promise<MoveResult> {
 	const args: Parameters<typeof planMoveModule> = [
 		sourcePath,
@@ -87,9 +88,11 @@ export async function moveModuleWithRecovery(
 		prefer,
 		extensions,
 		context,
+		undefined,
+		extraProjects,
 	];
 	const plan =
-		!context && shouldUsePlanningWorker([project])
+		!context && shouldUsePlanningWorker([project, ...extraProjects])
 			? await runMutationPlanning({
 					kind: "move",
 					args,

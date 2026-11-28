@@ -64,6 +64,9 @@ const EXPECTED_FLAGS = [
 	"batch",
 	"extensions",
 	"include-ignored",
+	"move-source",
+	"move-target",
+	"node",
 ] as const;
 
 describe("option-flags", () => {
@@ -97,6 +100,7 @@ describe("option-flags", () => {
 			"experimental",
 			"include-tests",
 			"include-ignored",
+			"node",
 		] as const;
 
 		for (const flag of booleanFlags) {
@@ -107,6 +111,8 @@ describe("option-flags", () => {
 	test("string flags have correct type", () => {
 		const stringFlags = [
 			"project",
+			"move-source",
+			"move-target",
 			"type",
 			"prefer",
 			"alias-prefer",
