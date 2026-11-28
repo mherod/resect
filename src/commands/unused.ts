@@ -8,19 +8,14 @@ import {
 	type ExportLivenessCandidate,
 	evaluateExportLiveness,
 } from "../core/export-liveness.ts";
-import {
-	createFrameworkGeneratedArtifactClassifier,
-	excludeClassifiedFiles,
-	excludeFrameworkGeneratedArtifacts,
-	generatedArtifactWarning,
-} from "../core/generated-artifacts.ts";
+import { generatedArtifactWarning } from "../core/generated-artifacts.ts";
 import { filterGitignored } from "../core/git.ts";
-import type { DependencyGraph } from "../core/graph.ts";
-import { mergeDependencyGraphs, withGraphSourceFile } from "../core/graph.ts";
+import { type DependencyGraph, withGraphSourceFile } from "../core/graph.ts";
+import { nonSourceWarning } from "../core/non-source-files.ts";
 import {
-	createNonSourceClassifier,
-	nonSourceWarning,
-} from "../core/non-source-files.ts";
+	createSourceGraphClassifiers,
+	prepareSourceGraphs,
+} from "../core/prepared-source-graphs.ts";
 import { resolveTsConfig } from "../core/project.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { withSourceFile } from "../core/source-file.ts";
@@ -236,38 +231,23 @@ export async function findUnusedExportsFromGraphs(
 	options?: UnusedGraphOptions
 ): Promise<UnusedReport> {
 	const absoluteDir = path.resolve(directory);
-	const frameworkClassifier = await createFrameworkGeneratedArtifactClassifier(
-		graphs.map(({ tsconfigPath }) => tsconfigPath)
-	);
 	// Prune non-source files from the graph, not just from the reported
 	// candidates (#202). A gitignored build file that imports a source export
 	// makes that export look consumed, so filtering only the report would leave
 	// a genuinely dead export hidden behind a file nobody edits.
-	const nonSourceClassifier = options?.includeIgnored
-		? undefined
-		: await createNonSourceClassifier(
-				graphs.flatMap((result) => [...result.graph.imports.keys()]),
-				absoluteDir
-			);
-	const excludedNonSourceFiles = nonSourceClassifier?.excluded ?? [];
-	const excludedGeneratedFiles = new Set<string>();
-	const filteredGraphs = graphs.map((result) => {
-		const sourceOnly = nonSourceClassifier
-			? excludeClassifiedFiles(result.graph, nonSourceClassifier).graph
-			: result.graph;
-		const filtered = excludeFrameworkGeneratedArtifacts(
-			sourceOnly,
-			frameworkClassifier
-		);
-		for (const artifact of filtered.excludedGeneratedFiles) {
-			excludedGeneratedFiles.add(artifact.file);
+	const classifiers = await createSourceGraphClassifiers(
+		{ pairs: graphs },
+		{
+			directory: absoluteDir,
+			includeIgnored: options?.includeIgnored,
+			frameworkConfigs: graphs.map(({ tsconfigPath }) => tsconfigPath),
 		}
-		return { ...result, graph: filtered.graph };
-	});
-	const graph =
-		filteredGraphs.length > 1
-			? mergeDependencyGraphs(filteredGraphs.map((result) => result.graph))
-			: filteredGraphs[0]?.graph;
+	);
+	const prepared = prepareSourceGraphs(
+		{ pairs: graphs, nonSourceCoverage: "classified" },
+		classifiers
+	);
+	const { graph, excludedNonSourceFiles } = prepared;
 	if (!graph) {
 		return {
 			schemaVersion: UNUSED_SCHEMA_VERSION,
@@ -297,21 +277,26 @@ export async function findUnusedExportsFromGraphs(
 		};
 	}
 
-	const scannedConfigs = filteredGraphs.map(({ tsconfigPath }) => tsconfigPath);
+	const scannedConfigs = prepared.sourcePairs.map(
+		({ tsconfigPath }) => tsconfigPath
+	);
+	const excludedGeneratedFiles = prepared.excludedFrameworkGeneratedFiles
+		.map((artifact) => artifact.file)
+		.sort();
 
 	// Candidate files: those under the target directory, across all configs.
 	let candidateFiles = Array.from(graph.imports.keys()).filter((f) =>
 		f.startsWith(absoluteDir)
 	);
 
-	// Exclude gitignored files by default
+	// --include-ignored restores usage edges. Git-ignored files stay out of the candidate list.
 	candidateFiles = await filterGitignored(candidateFiles, absoluteDir);
 
 	// Build ignore pattern. The ignore glob suppresses files as REPORTED
 	// CANDIDATES only — ignored files (e.g. tests) still contribute to the usage
 	// graph above, so a test-only export is not falsely reported dead.
 	const ignorePattern = options?.ignore ? new Bun.Glob(options.ignore) : null;
-	const skippedFiles = new Set(graph.skippedFiles);
+	const skippedFiles = new Set(prepared.skippedFiles);
 	const prepareCandidates = function* (): Generator<ExportLivenessCandidate> {
 		let visited = 0;
 		for (const file of candidateFiles) {
@@ -408,8 +393,8 @@ export async function findUnusedExportsFromGraphs(
 	return {
 		schemaVersion: UNUSED_SCHEMA_VERSION,
 		warnings: [
-			...(excludedGeneratedFiles.size > 0
-				? [generatedArtifactWarning(excludedGeneratedFiles.size)]
+			...(excludedGeneratedFiles.length > 0
+				? [generatedArtifactWarning(excludedGeneratedFiles.length)]
 				: []),
 			...(excludedNonSourceFiles.length > 0
 				? [nonSourceWarning(excludedNonSourceFiles)]
@@ -421,8 +406,8 @@ export async function findUnusedExportsFromGraphs(
 				: []),
 			...liveness.traceWarnings,
 		],
-		excludedGeneratedFiles: [...excludedGeneratedFiles].sort(),
-		excludedGeneratedFileCount: excludedGeneratedFiles.size,
+		excludedGeneratedFiles,
+		excludedGeneratedFileCount: excludedGeneratedFiles.length,
 		excludedNonSourceFileCount: excludedNonSourceFiles.length,
 		excludedEntrypointFiles: liveness.excludedEntrypointFiles,
 		excludedEntrypointFileCount: liveness.excludedEntrypointFiles.length,

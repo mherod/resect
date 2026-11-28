@@ -1,14 +1,17 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
 import { isFrameworkConventionFile } from "../core/framework-conventions.ts";
-import { excludeClassifiedFiles } from "../core/generated-artifacts.ts";
-import { type DependencyGraph, withGraphSourceFile } from "../core/graph.ts";
+import { withGraphSourceFile } from "../core/graph.ts";
 import {
-	createNonSourceClassifier,
 	type NonSourceFile,
 	nonSourceWarning,
 } from "../core/non-source-files.ts";
+import {
+	createSourceGraphClassifiers,
+	prepareSourceGraphs,
+} from "../core/prepared-source-graphs.ts";
 import { loadProject } from "../core/project.ts";
+import type { ProjectGraphResult } from "../core/project-context.ts";
 import { findSubpathExportForFile, normalizePath } from "../core/resolver.ts";
 import { scanBarrelExports } from "../core/scanner.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
@@ -137,7 +140,7 @@ export function buildBarrelReport(
  * Uses the graph's in-memory program (zero disk I/O).
  */
 function collectBarrelScans(
-	pairs: { tsconfigPath: string; graph: DependencyGraph }[]
+	pairs: readonly ProjectGraphResult[]
 ): BarrelScan[] {
 	const byBarrel = new Map<string, BarrelScan>();
 
@@ -201,31 +204,27 @@ export async function analyzeBarrels(
 	// Prune non-source files before barrels are collected (#202): an emitted
 	// bundle re-exporting its chunks is structurally a barrel, but not one the
 	// operator maintains, and its consumers inflate real barrels' counts.
-	const nonSourceClassifier = options.includeIgnored
-		? undefined
-		: await createNonSourceClassifier(
-				[...merged.imports.keys()],
-				absoluteDir,
-				context.project
-			);
-	const sourceGraph = nonSourceClassifier
-		? excludeClassifiedFiles(merged, nonSourceClassifier).graph
-		: merged;
-	const sourcePairs = nonSourceClassifier
-		? pairs.map((pair) => ({
-				...pair,
-				graph: excludeClassifiedFiles(pair.graph, nonSourceClassifier).graph,
-			}))
-		: pairs;
-	const scans = collectBarrelScans(sourcePairs);
+	const classifiers = await createSourceGraphClassifiers(
+		{ graph: merged },
+		{
+			directory: absoluteDir,
+			includeIgnored: options.includeIgnored,
+			nonSourceProject: context.project,
+		}
+	);
+	const prepared = prepareSourceGraphs(
+		{ graph: merged, pairs, nonSourceCoverage: "classified" },
+		classifiers
+	);
+	const scans = collectBarrelScans(prepared.sourcePairs);
 
 	const report = buildBarrelReport(scans, {
-		barrelFiles: sourceGraph.barrelFiles,
-		skippedFiles: sourceGraph.skippedFiles,
+		barrelFiles: prepared.graph.barrelFiles,
+		skippedFiles: prepared.skippedFiles,
 		consumersOf: (file) =>
-			(sourceGraph.importedBy.get(normalizePath(file)) ?? []).length,
+			(prepared.graph.importedBy.get(normalizePath(file)) ?? []).length,
 		subpathExportOf: (file) => subpathExportOf(file, workspaceInfo ?? null),
-		excludedNonSourceFiles: nonSourceClassifier?.excluded ?? [],
+		excludedNonSourceFiles: prepared.excludedNonSourceFiles,
 	});
 
 	return { report, baseDir: absoluteDir };

@@ -1,30 +1,23 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
-import { removeExtension } from "../core/constants.ts";
 import {
-	createFrameworkGeneratedArtifactClassifier,
-	excludeClassifiedFiles,
-	excludeFrameworkGeneratedArtifacts,
 	type FrameworkGeneratedArtifact,
 	type FrameworkGeneratedArtifactClassifier,
 	generatedArtifactWarning,
 } from "../core/generated-artifacts.ts";
+import { type DependencyGraph, withGraphSourceFile } from "../core/graph.ts";
 import {
-	type DependencyGraph,
-	mergeDependencyGraphs,
-	withGraphSourceFile,
-} from "../core/graph.ts";
-import {
-	createNonSourceClassifier,
 	type NonSourceClassifier,
 	type NonSourceFile,
 	nonSourceWarning,
 } from "../core/non-source-files.ts";
-import { isWithinPath } from "../core/path-utils.ts";
+import {
+	createSourceGraphClassifiers,
+	prepareSourceGraphs,
+} from "../core/prepared-source-graphs.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { scanExports } from "../core/scanner.ts";
 import type { ReadOnlyCommandOptions } from "../types/commands.ts";
-import type { ModuleReference } from "../types/graph.ts";
 import type { ProgressCallback } from "../types/progress.ts";
 import type { ProjectConfig } from "../types.ts";
 import { setupCommandContext } from "./command-context.ts";
@@ -113,223 +106,6 @@ export interface AuditAnalysis {
 		exportThreshold: number;
 	};
 }
-
-interface AuditProjectBoundary {
-	outDir?: string;
-	project: ProjectConfig;
-	sourceFiles: Set<string>;
-	sourceFilesByStem: Map<string, string[]>;
-	sourceRoot: string;
-}
-
-const moduleStem = (file: string): string =>
-	removeExtension(file.endsWith(".map") ? file.slice(0, -4) : file);
-
-const projectBoundary = (project: ProjectConfig): AuditProjectBoundary => {
-	const outDir = project.compilerOptions.outDir
-		? normalizePath(
-				path.resolve(project.rootDir, project.compilerOptions.outDir)
-			)
-		: undefined;
-	const sourceRoot = normalizePath(
-		project.compilerOptions.rootDir
-			? path.resolve(project.rootDir, project.compilerOptions.rootDir)
-			: project.rootDir
-	);
-	const sourceFiles = new Set(project.files.map(normalizePath));
-	const sourceFilesByStem = new Map<string, string[]>();
-	for (const file of sourceFiles) {
-		if (outDir && isWithinPath(outDir, file)) {
-			continue;
-		}
-		const stem = moduleStem(normalizePath(path.relative(sourceRoot, file)));
-		const matches = sourceFilesByStem.get(stem) ?? [];
-		matches.push(file);
-		sourceFilesByStem.set(stem, matches);
-	}
-	return {
-		outDir,
-		project,
-		sourceFiles,
-		sourceFilesByStem,
-		sourceRoot,
-	};
-};
-
-const sourceFileForGenerated = (
-	file: string,
-	boundary: AuditProjectBoundary
-): string | undefined => {
-	if (!boundary.outDir) {
-		return undefined;
-	}
-	const relativeOutput = normalizePath(path.relative(boundary.outDir, file));
-	const candidates = boundary.sourceFilesByStem.get(moduleStem(relativeOutput));
-	return candidates?.length === 1 ? candidates[0] : undefined;
-};
-
-const generatedFileMetadata = (
-	file: string,
-	boundaries: AuditProjectBoundary[]
-): ExcludedGeneratedFile | undefined => {
-	const authoredOwner = boundaries.find(
-		(boundary) =>
-			boundary.sourceFiles.has(file) &&
-			!(boundary.outDir && isWithinPath(boundary.outDir, file))
-	);
-	if (authoredOwner) {
-		return undefined;
-	}
-	const boundary = boundaries
-		.filter(
-			(candidate) => candidate.outDir && isWithinPath(candidate.outDir, file)
-		)
-		.sort((a, b) => (b.outDir?.length ?? 0) - (a.outDir?.length ?? 0))
-		.at(0);
-	if (!boundary?.outDir) {
-		return undefined;
-	}
-	return {
-		file,
-		outDir: boundary.outDir,
-		sourceFile: sourceFileForGenerated(file, boundary),
-		tsconfigPath: boundary.project.tsconfigPath,
-	};
-};
-
-const projectAuditGraph = (
-	input: AuditProjectGraph,
-	boundaries: AuditProjectBoundary[]
-): { excluded: ExcludedGeneratedFile[]; graph: DependencyGraph } => {
-	const excludedByFile = new Map<string, ExcludedGeneratedFile>();
-	const imports = new Map<string, ModuleReference[]>();
-	const importedBy = new Map<string, ModuleReference[]>();
-
-	for (const [file, refs] of input.graph.imports) {
-		const normalizedFile = normalizePath(file);
-		const generatedSource = generatedFileMetadata(normalizedFile, boundaries);
-		if (generatedSource) {
-			excludedByFile.set(normalizedFile, generatedSource);
-			continue;
-		}
-
-		const projectedRefs: ModuleReference[] = [];
-		for (const ref of refs) {
-			const normalizedTarget = normalizePath(ref.resolvedPath);
-			const generatedTarget = generatedFileMetadata(
-				normalizedTarget,
-				boundaries
-			);
-			if (generatedTarget) {
-				excludedByFile.set(normalizedTarget, generatedTarget);
-				if (!generatedTarget.sourceFile) {
-					continue;
-				}
-				projectedRefs.push({
-					...ref,
-					resolvedPath: generatedTarget.sourceFile,
-				});
-				continue;
-			}
-			projectedRefs.push(ref);
-		}
-		imports.set(normalizedFile, projectedRefs);
-	}
-
-	for (const [file] of input.graph.importedBy) {
-		const normalizedFile = normalizePath(file);
-		const generatedTarget = generatedFileMetadata(normalizedFile, boundaries);
-		if (generatedTarget) {
-			excludedByFile.set(normalizedFile, generatedTarget);
-		}
-	}
-
-	for (const refs of imports.values()) {
-		for (const ref of refs) {
-			const target = normalizePath(ref.resolvedPath);
-			const existing = importedBy.get(target) ?? [];
-			existing.push(ref);
-			importedBy.set(target, existing);
-		}
-	}
-
-	return {
-		excluded: [...excludedByFile.values()].sort((a, b) =>
-			a.file.localeCompare(b.file)
-		),
-		graph: {
-			...input.graph,
-			imports,
-			importedBy,
-			skippedFiles: input.graph.skippedFiles.filter(
-				(file) => !generatedFileMetadata(normalizePath(file), boundaries)
-			),
-			barrelFiles: new Set(
-				[...input.graph.barrelFiles].filter(
-					(file) => !generatedFileMetadata(normalizePath(file), boundaries)
-				)
-			),
-		},
-	};
-};
-
-const prepareAuditGraph = (
-	graph: DependencyGraph,
-	projectGraphs: AuditProjectGraph[],
-	frameworkClassifier?: FrameworkGeneratedArtifactClassifier,
-	nonSourceClassifier?: NonSourceClassifier
-): {
-	excludedGeneratedFiles: ExcludedGeneratedFile[];
-	excludedFrameworkGeneratedFiles: FrameworkGeneratedArtifact[];
-	excludedNonSourceFiles: NonSourceFile[];
-	graph: DependencyGraph;
-} => {
-	const boundaries = projectGraphs.map(({ project }) =>
-		projectBoundary(project)
-	);
-	const projected = projectGraphs.map((item) =>
-		projectAuditGraph(item, boundaries)
-	);
-	const excludedByFile = new Map<string, ExcludedGeneratedFile>();
-	for (const item of projected) {
-		for (const excluded of item.excluded) {
-			excludedByFile.set(excluded.file, excluded);
-		}
-	}
-	const compilerFilteredGraph =
-		projected.length > 0
-			? mergeDependencyGraphs(projected.map((item) => item.graph))
-			: graph;
-	// Non-source files are pruned before framework classification: a build
-	// artifact is not source at all, so it should never reach the framework
-	// heuristics or contribute an edge to a real module's fan-in (#202).
-	const sourceFiltered = nonSourceClassifier
-		? excludeClassifiedFiles(compilerFilteredGraph, nonSourceClassifier)
-		: { graph: compilerFilteredGraph, excludedFiles: [] as NonSourceFile[] };
-	const frameworkFiltered = frameworkClassifier
-		? excludeFrameworkGeneratedArtifacts(
-				sourceFiltered.graph,
-				frameworkClassifier
-			)
-		: { graph: sourceFiltered.graph, excludedGeneratedFiles: [] };
-	for (const artifact of frameworkFiltered.excludedGeneratedFiles) {
-		if (!excludedByFile.has(artifact.file)) {
-			excludedByFile.set(artifact.file, {
-				file: artifact.file,
-				outDir: artifact.generatedDirectory,
-				tsconfigPath: artifact.tsconfigPath,
-			});
-		}
-	}
-	return {
-		excludedGeneratedFiles: [...excludedByFile.values()].sort((a, b) =>
-			a.file.localeCompare(b.file)
-		),
-		excludedFrameworkGeneratedFiles: frameworkFiltered.excludedGeneratedFiles,
-		excludedNonSourceFiles: sourceFiltered.excludedFiles,
-		graph: frameworkFiltered.graph,
-	};
-};
 
 /**
  * Compute fan-out and fan-in for every file in the graph.
@@ -481,12 +257,22 @@ export function buildAuditReport(
 	frameworkClassifier?: FrameworkGeneratedArtifactClassifier,
 	nonSourceClassifier?: NonSourceClassifier
 ): AuditReport {
-	const prepared = prepareAuditGraph(
-		graph,
-		projectGraphs,
-		frameworkClassifier,
-		nonSourceClassifier
+	const prepared = prepareSourceGraphs(
+		{ graph, compilerProjects: projectGraphs, nonSourceCoverage: "pruned" },
+		{ framework: frameworkClassifier, nonSource: nonSourceClassifier }
 	);
+	const generatedByFile = new Map<string, ExcludedGeneratedFile>(
+		prepared.excludedCompilerGeneratedFiles.map((file) => [file.file, file])
+	);
+	for (const artifact of prepared.excludedFrameworkGeneratedFiles) {
+		if (!generatedByFile.has(artifact.file)) {
+			generatedByFile.set(artifact.file, {
+				file: artifact.file,
+				outDir: artifact.generatedDirectory,
+				tsconfigPath: artifact.tsconfigPath,
+			});
+		}
+	}
 	const metrics = computeMetrics(prepared.graph);
 	const cycles = detectCycles(prepared.graph);
 
@@ -498,10 +284,12 @@ export function buildAuditReport(
 
 	return {
 		totalFiles: metrics.length,
-		skippedFiles: prepared.graph.skippedFiles,
-		excludedGeneratedFiles: prepared.excludedGeneratedFiles,
+		skippedFiles: prepared.skippedFiles,
+		excludedGeneratedFiles: [...generatedByFile.values()].sort((a, b) =>
+			a.file.localeCompare(b.file)
+		),
 		excludedFrameworkGeneratedFiles: prepared.excludedFrameworkGeneratedFiles,
-		excludedNonSourceFiles: prepared.excludedNonSourceFiles,
+		excludedNonSourceFiles: [...prepared.excludedNonSourceFiles],
 		metrics,
 		cycles,
 		highFanOut,
@@ -596,16 +384,15 @@ export async function analyzeAudit(
 		const project = projectsByConfig.get(normalizePath(item.tsconfigPath));
 		return project ? [{ graph: item.graph, project }] : [];
 	});
-	const frameworkClassifier = await createFrameworkGeneratedArtifactClassifier(
-		context.graphs.map(({ tsconfigPath }) => tsconfigPath)
+	const classifiers = await createSourceGraphClassifiers(
+		{ graph: context.graph },
+		{
+			directory: absoluteDir,
+			includeIgnored,
+			nonSourceProject: context.project,
+			frameworkConfigs: context.graphs.map(({ tsconfigPath }) => tsconfigPath),
+		}
 	);
-	const nonSourceClassifier = includeIgnored
-		? undefined
-		: await createNonSourceClassifier(
-				[...context.graph.imports.keys()],
-				absoluteDir,
-				context.project
-			);
 	const thresholds = {
 		fanOutThreshold,
 		fanInThreshold,
@@ -617,8 +404,8 @@ export async function analyzeAudit(
 			context.graph,
 			thresholds,
 			projectGraphs,
-			frameworkClassifier,
-			nonSourceClassifier
+			classifiers.framework,
+			classifiers.nonSource
 		),
 		thresholds,
 	};

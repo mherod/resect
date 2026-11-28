@@ -304,6 +304,10 @@ candidates. Audit reads cached export counts, including imported files outside
 the config's include set. Preserve config settings for package-bin resolution.
 When a generated/non-source classifier excludes nothing, reuse the input graph;
 copying every edge for every overlapping config defeats the memory savings.
+Use `prepareSourceGraphs()` for audit, barrel, and unused coverage after project
+context builds the graphs. Each caller chooses the classifiers and whether to
+filter the merged graph or its per-config inputs. Keep report mapping and unused
+candidate filtering in the commands.
 
 ### Workspace and graph caches
 
