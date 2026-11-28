@@ -1,15 +1,21 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import ts from "typescript";
 import { MutationExecutionError } from "../core/mutation-pipeline.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
+import {
+	analyzeExtractComponentFreeVariables,
+	buildExtractComponentModule,
+	type ExtractComponentApplyResult,
+	executeExtractComponent,
+} from "../index.ts";
 import { bunRuntime, setRuntime } from "../runtime/index.ts";
-import { cleanup, makeFixture } from "./__test-helpers";
+import { captureOutput, cleanup, makeFixture, runCli } from "./__test-helpers";
 import {
 	classifyFreeVariables,
 	componentNamesFromNewFile,
-	executeExtractComponent,
+	extractComponentCommand,
 	generateComponentModule,
 	type LocatedJsxNode,
 	locateExtractComponentTarget,
@@ -18,6 +24,8 @@ import {
 	resolveJsxTsNode,
 	toPascalCase,
 } from "./extract-component.ts";
+import { prepareExtractComponent } from "./extract-component-analyze.ts";
+import { executePreparedExtractComponent } from "./extract-component-apply.ts";
 
 const SAMPLE = `export function App() {
 	const title = "hi";
@@ -448,6 +456,119 @@ async function makeEcFixture(
 	);
 }
 
+describe("extract-component — project preparation", () => {
+	test("shares one project and Program per preview or prepared apply", async () => {
+		const dir = await makeEcFixture("prepared", { "App.tsx": SAMPLE });
+		const options = {
+			file: path.join(dir, "App.tsx"),
+			selector: "Card",
+			newFile: path.join(dir, "AppCard.tsx"),
+			dryRun: true,
+			json: true,
+		};
+		const projectContext = await import("../core/project-context.ts");
+		const project = await import("../core/project.ts");
+		const resolve = spyOn(projectContext, "resolveProjectContext");
+		const create = spyOn(project, "createProgram");
+		try {
+			const { stdout } = await captureOutput(async () =>
+				extractComponentCommand(options)
+			);
+			expect(resolve).toHaveBeenCalledTimes(1);
+			expect(create).toHaveBeenCalledTimes(1);
+
+			const prepared = prepareExtractComponent(options);
+			const planned = await executePreparedExtractComponent(prepared, options);
+			expect(planned).toMatchObject({ success: true, dryRun: true });
+			expect(resolve).toHaveBeenCalledTimes(2);
+			expect(create).toHaveBeenCalledTimes(2);
+
+			const classification = analyzeExtractComponentFreeVariables(options);
+			const codegen = buildExtractComponentModule(options);
+			expect(JSON.parse(stdout)).toEqual({
+				...locateExtractComponentTarget(
+					options.file,
+					options.selector,
+					options.newFile
+				),
+				classification,
+				generatedModule: codegen.moduleText,
+			});
+			expect(planned.writes).toContainEqual({
+				file: options.newFile,
+				kind: "create",
+				content: codegen.moduleText,
+			});
+			expect(resolve).toHaveBeenCalledTimes(4);
+			expect(create).toHaveBeenCalledTimes(4);
+			expect(await Bun.file(options.newFile).exists()).toBe(false);
+
+			const missingFile = path.join(dir, "missing.tsx");
+			expect(() =>
+				buildExtractComponentModule({ ...options, file: missingFile })
+			).toThrow(`Could not parse file: ${missingFile}`);
+			expect(() =>
+				analyzeExtractComponentFreeVariables({
+					...options,
+					selector: "MissingTag",
+				})
+			).toThrow('No JSX element named "MissingTag" found');
+		} finally {
+			resolve.mockRestore();
+			create.mockRestore();
+			await cleanup(dir);
+		}
+	});
+
+	test("keeps the locate-only CLI report without a project and fails for an invalid target", async () => {
+		const dir = await makeFixture(
+			"extract-without-project",
+			{ "App.tsx": SAMPLE },
+			{ outsideRepo: true }
+		);
+		const file = path.join(dir, "App.tsx");
+		const newFile = path.join(dir, "AppCard.tsx");
+		try {
+			const runPreview = async (source: string, selector: string) =>
+				runCli([
+					"extract-component",
+					source,
+					selector,
+					newFile,
+					"--dry-run",
+					"--json",
+				]);
+			const preview = await runPreview(file, "Card");
+			expect(preview.exitCode).toBe(0);
+			expect(JSON.parse(preview.stdout)).toEqual({
+				...locateExtractComponentTarget(file, "Card", newFile),
+				classification: null,
+				generatedModule: null,
+			});
+			const missingSelector = await runPreview(file, "MissingTag");
+			expect(missingSelector.exitCode).toBe(1);
+			expect(missingSelector.stderr).toContain(
+				'No JSX element named "MissingTag" found'
+			);
+			const missingFile = path.join(dir, "missing.tsx");
+			const unreadable = await runPreview(missingFile, "Card");
+			expect(unreadable.exitCode).toBe(1);
+			expect(unreadable.stderr).toContain(
+				`Could not parse file: ${missingFile}`
+			);
+			expect(() =>
+				analyzeExtractComponentFreeVariables({
+					file,
+					selector: "Card",
+					newFile,
+				})
+			).toThrow("Could not find tsconfig.json");
+		} finally {
+			await cleanup(dir);
+		}
+	});
+});
+
 describe("executeExtractComponent — apply", () => {
 	test("restores non-Git contents after a partial write failure and a delayed source writer", async () => {
 		const original =
@@ -571,11 +692,24 @@ export function Counter() {
 `,
 		});
 		try {
-			const result = await executeExtractComponent({
+			const options = {
 				file: path.join(dir, "Counter.tsx"),
 				selector: "div",
 				newFile: path.join(dir, "CounterBody.tsx"),
+			};
+			const { stdout } = await captureOutput(async () =>
+				extractComponentCommand({ ...options, dryRun: true, json: true })
+			);
+			expect(JSON.parse(stdout)).toMatchObject({
+				classification: { blocked: true },
+				generatedModule: null,
 			});
+			expect(buildExtractComponentModule(options).moduleText).toContain(
+				"export function CounterBody()"
+			);
+			const operation: Promise<ExtractComponentApplyResult> =
+				executeExtractComponent(options);
+			const result = await operation;
 
 			expect(result.blocked).toBe(true);
 			expect(result.success).toBe(false);
