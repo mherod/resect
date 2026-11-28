@@ -1,11 +1,7 @@
 import path from "node:path";
 import ts from "typescript";
 import type { ProjectConfig, ProjectReference } from "../types.ts";
-import {
-	enforceCacheLimit,
-	setCacheEntry,
-	touchCacheEntry,
-} from "./bounded-cache.ts";
+import { WeightedLruCache } from "./bounded-cache.ts";
 import {
 	fileMtimeMs,
 	mtimesUnchanged,
@@ -62,23 +58,42 @@ export interface ProjectDiscovery {
 	rootConfig?: TsConfigInfo;
 }
 
-/** Bounded per-process LRU for discoverProject results, keyed by resolved path. */
-const discoveryCache = new Map<string, ProjectDiscovery>();
-/**
- * Per-directory snapshot of each discovered tsconfig's mtime at discovery time.
- * Lets the cache invalidate when a tsconfig is edited in place or removed —
- * matters for the long-lived MCP server, where tsconfigs change between calls.
- * A brand-new tsconfig is caught separately by the throttled re-glob below.
- */
-const discoveryCacheMtimes = new Map<string, Map<string, number>>();
-/**
- * Discovered tsconfig paths per directory. Kept separate from the mtime
- * snapshot, which also watches ignore files, so the cache-hit re-glob compares
- * tsconfig sets and nothing else.
- */
-const discoveryCacheTsconfigSets = new Map<string, Set<string>>();
-/** Last re-glob timestamp per directory, to throttle add detection. */
-const discoveryCacheReglobAt = new Map<string, number>();
+interface DiscoveryCacheEntry {
+	discovery: ProjectDiscovery;
+	/** Includes config, ignore and directory membership inputs. */
+	mtimes: Map<string, number>;
+	/** A re-glob checks for added configs separately from the mtime snapshot. */
+	tsconfigPaths: Set<string>;
+	lastReglobAt: number;
+}
+
+const MAX_DISCOVERY_CACHE_RECORDS = 30_000;
+const discoveryCache = new WeightedLruCache<string, DiscoveryCacheEntry>(
+	MAX_DISCOVERY_CACHE_RECORDS
+);
+
+function discoveryCacheWeight({
+	discovery,
+	mtimes,
+	tsconfigPaths,
+}: DiscoveryCacheEntry): number {
+	let weight = discovery.fileOwnership.size + mtimes.size + tsconfigPaths.size;
+	for (const config of discovery.configs) {
+		// Count overlapping config membership and allow for the scoped ownership
+		// map that discoverProjectInput may create for each config.
+		weight +=
+			1 +
+			config.files.length * 2 +
+			config.include.length +
+			config.exclude.length +
+			config.references.length +
+			config.pathAliases.size;
+		for (const targets of config.pathAliases.values()) {
+			weight += targets.length;
+		}
+	}
+	return weight;
+}
 /**
  * Throttle window (ms) for the cache-hit re-glob that detects newly-added
  * tsconfigs. Bounds the hot-path cost: within the window a cache-hit skips the
@@ -98,23 +113,23 @@ export function setDiscoveryReglobThrottleMs(ms: number): void {
  */
 export function discoverProject(projectDir: string): ProjectDiscovery {
 	const absoluteDir = path.resolve(projectDir);
-	const cached = touchCacheEntry(discoveryCache, absoluteDir);
-	const cachedMtimes = discoveryCacheMtimes.get(absoluteDir);
-	if (cached && cachedMtimes && mtimesUnchanged(cachedMtimes)) {
+	const cached = discoveryCache.get(absoluteDir);
+	if (cached && mtimesUnchanged(cached.mtimes)) {
 		// Content edits + removals are caught by mtimesUnchanged above. A
 		// brand-new tsconfig needs a directory re-glob; throttle it so tight
 		// discoverProject loops (unused/audit) don't pay a tree walk per call.
-		const lastReglob = discoveryCacheReglobAt.get(absoluteDir) ?? 0;
-		if (Date.now() - lastReglob < reglobThrottleMs) {
-			return cached;
+		const now = Date.now();
+		if (now - cached.lastReglobAt < reglobThrottleMs) {
+			return cached.discovery;
 		}
-		discoveryCacheReglobAt.set(absoluteDir, Date.now());
-		const cachedSet = discoveryCacheTsconfigSets.get(absoluteDir);
+		cached.lastReglobAt = now;
 		if (
-			cachedSet &&
-			samePathSet(findAllTsConfigs(absoluteDir).tsconfigPaths, cachedSet)
+			samePathSet(
+				findAllTsConfigs(absoluteDir).tsconfigPaths,
+				cached.tsconfigPaths
+			)
 		) {
-			return cached;
+			return cached.discovery;
 		}
 		// tsconfig set changed (addition) — fall through to rebuild.
 	}
@@ -173,16 +188,13 @@ export function discoverProject(projectDir: string): ProjectDiscovery {
 		configs.find((c) => c.path === path.join(absoluteDir, "tsconfig.json"));
 
 	const result: ProjectDiscovery = { configs, fileOwnership, rootConfig };
-	setCacheEntry(discoveryCache, absoluteDir, result);
-	discoveryCacheMtimes.set(absoluteDir, mtimes);
-	discoveryCacheTsconfigSets.set(absoluteDir, new Set(tsconfigPaths));
-	discoveryCacheReglobAt.set(absoluteDir, Date.now());
-	enforceCacheLimit(discoveryCache, [
-		discoveryCache,
-		discoveryCacheMtimes,
-		discoveryCacheTsconfigSets,
-		discoveryCacheReglobAt,
-	]);
+	const entry = {
+		discovery: result,
+		mtimes,
+		tsconfigPaths: new Set(tsconfigPaths),
+		lastReglobAt: Date.now(),
+	};
+	discoveryCache.set(absoluteDir, entry, discoveryCacheWeight(entry));
 	return result;
 }
 

@@ -7,12 +7,7 @@ import type { ProjectConfig } from "../types.ts";
 import { isAnalysisWorkerContext } from "./analysis-context.ts";
 import type { GraphScanJob } from "./analysis-worker.ts";
 import { ANALYSIS_BATCH_SIZE, runAnalysisJobs } from "./analysis-workers.ts";
-import {
-	createCacheResetter,
-	enforceCacheLimit,
-	setCacheEntry,
-	touchCacheEntry,
-} from "./bounded-cache.ts";
+import { WeightedLruCache } from "./bounded-cache.ts";
 import { mapConcurrent } from "./concurrency.ts";
 import {
 	resolutionInputsUnchanged,
@@ -178,43 +173,69 @@ function supportsProjectFile(
 	);
 }
 
-/** Bounded per-process LRU for dependency graphs, keyed by tsconfig path. */
-const graphCache = new Map<string, DependencyGraph>();
-/**
- * Per-tsconfig snapshot of each project file's mtime at the moment its graph
- * was built. Lets the cache invalidate when a file's content changes even
- * though the file set is unchanged — critical for the long-lived MCP server
- * process, where files are edited between tool calls.
- */
-const graphCacheMtimes = new Map<string, Map<string, number>>();
-/**
- * Per-tsconfig fingerprint of the effective resolution/program configuration
- * the cached graph was built under (#244). The cache key is the tsconfig
- * path, so a refreshed ProjectConfig with different paths, baseUrl,
- * moduleResolution, references, or inherited settings must not receive a
- * graph and ts.Program built under the old resolution rules even when no
- * source file changed.
- */
-const graphCacheFingerprints = new Map<string, string>();
+interface GraphCacheEntry {
+	graph: DependencyGraph;
+	/** Invalidate edits even when project membership is unchanged. */
+	mtimes: Map<string, number>;
+	/** Includes effective resolution options and whether the Program was retained. */
+	fingerprint: string;
+}
+
+const MAX_GRAPH_CACHE_RECORDS = 150_000;
+const PROGRAM_CHARS_PER_RECORD = 64;
+const graphCache = new WeightedLruCache<string, GraphCacheEntry>(
+	MAX_GRAPH_CACHE_RECORDS
+);
+
+/** Estimate retention from graph records and the text backing any retained ASTs. */
+function graphCacheWeight({ graph, mtimes }: GraphCacheEntry): number {
+	let weight =
+		graph.imports.size +
+		graph.importedBy.size +
+		graph.skippedFiles.length +
+		graph.barrelFiles.size +
+		graph.barrelReExports.size +
+		mtimes.size +
+		(graph.sourceMetadata?.size ?? 0) +
+		(graph.inputs?.files.length ?? 0) +
+		(graph.inputs?.resolution.size ?? 0);
+	for (const refs of graph.imports.values()) {
+		// Each reference is held in both the forward and reverse index.
+		weight += refs.length * 2;
+		for (const ref of refs) {
+			weight += (ref.bindings?.length ?? 0) + (ref.factoryEntries?.length ?? 0);
+		}
+	}
+	for (const targets of graph.barrelReExports.values()) {
+		weight += targets.length;
+	}
+	for (const { exports } of graph.sourceMetadata?.values() ?? []) {
+		weight += exports.length;
+	}
+	if (graph.program) {
+		for (const file of graph.program.getSourceFiles()) {
+			weight += 1;
+			if (!graph.program.isSourceFileDefaultLibrary(file)) {
+				weight += Math.ceil(file.text.length / PROGRAM_CHARS_PER_RECORD);
+			}
+		}
+	}
+	return weight;
+}
 
 /** Release plain cached records when a dedicated analysis VM has finished. */
-export const clearGraphCache = createCacheResetter(
-	graphCache,
-	graphCacheMtimes,
-	graphCacheFingerprints
-);
+export function clearGraphCache(): void {
+	graphCache.clear();
+}
 
 /** A mutable session must not publish virtual state through the filesystem cache. */
 export function detachGraphFromCache(
 	project: ProjectConfig,
 	graph: DependencyGraph
 ): void {
-	if (graphCache.get(project.tsconfigPath) !== graph) {
-		return;
+	if (graphCache.peek(project.tsconfigPath)?.graph === graph) {
+		graphCache.delete(project.tsconfigPath);
 	}
-	graphCache.delete(project.tsconfigPath);
-	graphCacheMtimes.delete(project.tsconfigPath);
-	graphCacheFingerprints.delete(project.tsconfigPath);
 }
 
 /**
@@ -326,29 +347,26 @@ export async function buildDependencyGraph(
 	const files = getProjectFiles(project).map(normalizePath);
 	const retainProgram = options.retainProgram ?? true;
 	const fingerprint = `${computeConfigFingerprint(project)}:${retainProgram}`;
-	const cached = touchCacheEntry(graphCache, project.tsconfigPath);
-	const cachedMtimes = graphCacheMtimes.get(project.tsconfigPath);
+	const cached = graphCache.get(project.tsconfigPath);
 	const reusable =
-		cached &&
-		cachedMtimes &&
-		graphCacheFingerprints.get(project.tsconfigPath) === fingerprint &&
-		hasSameGraphFiles(cached, files) &&
-		cached.inputs &&
-		resolutionInputsUnchanged(cached.inputs.resolution);
-	if (reusable && mtimesUnchanged(cachedMtimes)) {
+		cached?.fingerprint === fingerprint &&
+		hasSameGraphFiles(cached.graph, files) &&
+		cached.graph.inputs &&
+		resolutionInputsUnchanged(cached.graph.inputs.resolution);
+	if (reusable && mtimesUnchanged(cached.mtimes)) {
 		options.onProgress?.(files.length, files.length);
-		return cached;
+		return cached.graph;
 	}
 	// Small edits reuse plain records in the caller. Larger rebuilds keep their
 	// ASTs in the bounded worker; never clone a whole old graph just to reuse it.
 	const previous =
 		!retainProgram &&
 		reusable &&
-		(cached.inputs?.incrementalBuilds ?? MAX_INCREMENTAL_GRAPH_BUILDS) <
+		(cached.graph.inputs?.incrementalBuilds ?? MAX_INCREMENTAL_GRAPH_BUILDS) <
 			MAX_INCREMENTAL_GRAPH_BUILDS &&
-		[...cachedMtimes].filter(([file, mtime]) => fileMtimeMs(file) !== mtime)
+		[...cached.mtimes].filter(([file, mtime]) => fileMtimeMs(file) !== mtime)
 			.length < MIN_GRAPH_WORKER_FILES
-			? cached
+			? cached.graph
 			: undefined;
 	let result: DependencyGraph;
 	if (
@@ -366,17 +384,12 @@ export async function buildDependencyGraph(
 	} else {
 		result = await scanDependencyGraph(project, files, options, previous);
 	}
-	setCacheEntry(graphCache, project.tsconfigPath, result);
-	graphCacheMtimes.set(
-		project.tsconfigPath,
-		result.inputs?.sources ?? snapshotMtimes(files)
-	);
-	graphCacheFingerprints.set(project.tsconfigPath, fingerprint);
-	enforceCacheLimit(graphCache, [
-		graphCache,
-		graphCacheMtimes,
-		graphCacheFingerprints,
-	]);
+	const entry = {
+		graph: result,
+		mtimes: result.inputs?.sources ?? snapshotMtimes(files),
+		fingerprint,
+	};
+	graphCache.set(project.tsconfigPath, entry, graphCacheWeight(entry));
 	return result;
 }
 
