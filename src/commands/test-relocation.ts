@@ -1,7 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
-import { mapConcurrent } from "../core/concurrency.ts";
 import { TS_JS_VUE_EXTENSIONS } from "../core/constants.ts";
 import {
 	checkRollbackSafeWorktree,
@@ -32,12 +31,10 @@ import type {
 	TestRelocationReport,
 } from "../types/test-relocation.ts";
 import type { ProjectConfig } from "../types.ts";
-import { moveModule } from "./move.ts";
-import { moveModuleWithRecovery } from "./move-apply.ts";
+import { MoveSession } from "./move-session.ts";
 
 const TEST_RELOCATION_SCHEMA_VERSION = "1" as const;
 const DEFAULT_CONVENTION_THRESHOLD = 0.7;
-const FIX_CONCURRENCY = 4;
 const TEST_SUFFIX_PATTERN = /\.(?:test|spec)(\.[cm]?[tj]sx?|\.vue)$/;
 const TEST_HELPER_PATTERN =
 	/(^|\/)(?:__helpers__|__test-helpers__|test-helpers)(?:\/|\.|$)/;
@@ -395,20 +392,25 @@ export async function applyRelocations(
 	const relocationPairs = report.findings.map((relocation) =>
 		absoluteRelocation(relocation, options.reportDirectory)
 	);
+	const moveInOrder = async (
+		session: MoveSession,
+		retainApplyResult?: (move: MoveResult) => void
+	): Promise<MoveResult[]> => {
+		const moves: MoveResult[] = [];
+		for (const { source, target } of relocationPairs) {
+			const move = await session.move(source, target, {
+				workspace,
+				verbose: options.verbose,
+				retainApplyResult,
+			});
+			moves.push(move);
+		}
+		return moves;
+	};
 
 	if (options.dryRun) {
-		const moves = await mapConcurrent(
-			relocationPairs,
-			async ({ source, target }) =>
-				moveModule(
-					source,
-					target,
-					options.project,
-					true,
-					options.verbose ?? false,
-					workspace
-				),
-			{ concurrency: FIX_CONCURRENCY }
+		const moves = await moveInOrder(
+			await MoveSession.create(options.project, true)
 		);
 		const errors = relocationErrors(moves);
 		return {
@@ -445,45 +447,14 @@ export async function applyRelocations(
 
 	await ensureTargetDirectories(options.reportDirectory, report.findings);
 
-	// Compare by normalized diagnostic identity, not raw string equality (#128).
-	// Relocated test files re-report their pre-existing errors at the new path,
-	// so translate each before-side path to its relocation target.
-	const relocationTargets = new Map(
-		relocationPairs.map(({ source, target }) => [
-			normalizePath(source),
-			normalizePath(target),
-		])
-	);
-
-	const startedRelocations: typeof relocationPairs = [];
-	const appliedMoves: MoveResult[] = [];
+	const session = await MoveSession.create(options.project, false);
+	const attemptedMoves: MoveResult[] = [];
 	const outcome = await runMutation<MoveResult[]>(
 		{
 			apply: async () =>
-				mapConcurrent(
-					relocationPairs,
-					async ({ source, target }) => {
-						const result = await moveModuleWithRecovery(
-							source,
-							target,
-							options.project,
-							false,
-							options.verbose ?? false,
-							workspace,
-							false,
-							[],
-							undefined,
-							undefined,
-							undefined,
-							(plannedResult) => {
-								startedRelocations.push({ source, target });
-								appliedMoves.push(plannedResult);
-							}
-						);
-						return result;
-					},
-					{ concurrency: FIX_CONCURRENCY }
-				),
+				moveInOrder(session, (move) => {
+					attemptedMoves.push(move);
+				}),
 			dryRun: false,
 			force: options.force ?? false,
 			guardDir: options.reportDirectory,
@@ -496,15 +467,12 @@ export async function applyRelocations(
 			// move-batch, #225) — the currently-shipped behavior leaves it
 			// unverified instead, which this migration corrects.
 			rollbackRequiresApplySuccess: false,
-			rollbackStrategy: async (moves) => {
+			rollbackStrategy: async () => {
 				const checkpoint = await createRollbackCheckpoint(
 					createMoveRollbackStrategy(
 						options.project.rootDir,
-						startedRelocations.map(({ source, target }) => ({
-							from: source,
-							to: target,
-						})),
-						(moves ?? appliedMoves).flatMap((move) =>
+						attemptedMoves.map((move) => move.movedFile),
+						attemptedMoves.flatMap((move) =>
 							move.updatedReferences.map((reference) => reference.file)
 						)
 					)
@@ -512,8 +480,7 @@ export async function applyRelocations(
 				await checkpoint.restore();
 				return true;
 			},
-			translateBeforeFile: (file) =>
-				relocationTargets.get(normalizePath(file)) ?? file,
+			translateBeforeFile: session.translateBeforeFile,
 			verify: "rollback",
 		},
 		{ checkRollbackSafeWorktree: async () => Promise.resolve(guard) }
@@ -539,7 +506,9 @@ export async function applyRelocations(
 			...report,
 			summary: {
 				...report.summary,
-				filesTouched: outcome.rolledBack ? 0 : relocationFilesTouched(moves),
+				filesTouched: outcome.rolledBack
+					? 0
+					: relocationFilesTouched(attemptedMoves),
 			},
 		},
 		moves,

@@ -15,7 +15,7 @@ import type { TransformRule } from "../types/transform.ts";
 import type { ProjectConfig } from "../types.ts";
 import { moveModuleWithRecovery } from "./move-apply.ts";
 import type { MoveModuleContext } from "./move-module-plan.ts";
-import { createMoveProjectLookup } from "./move-workspace.ts";
+import { buildMoveGraph, createMoveProjectLookup } from "./move-workspace.ts";
 import type { ExtensionPolicy, PreferStrategy } from "./option-domains.ts";
 
 interface SessionMoveOptions {
@@ -39,6 +39,13 @@ export class MoveSession {
 	private readonly originalPaths = new Map<string, { currentPath: string }>();
 	private readonly activePaths = new Map<string, { currentPath: string }>();
 	private readonly graphUpdater: MoveGraphUpdater;
+
+	static async create(
+		project: ProjectConfig,
+		dryRun: boolean
+	): Promise<MoveSession> {
+		return new MoveSession(project, await buildMoveGraph(project, []), dryRun);
+	}
 
 	constructor(
 		project: ProjectConfig,

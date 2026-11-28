@@ -1,13 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
+import { loadProject } from "../core/project.ts";
+import { applyStructuredEdits } from "../core/text-changes.ts";
 import { readRegistrationSource } from "../mcp-tools/registration-test-helpers.ts";
 import {
 	captureOutput,
 	cleanup,
 	makeExternalStrictFixture as makeFixture,
 } from "./__test-helpers";
-import { testRelocationCommand } from "./test-relocation.ts";
+import {
+	applyRelocations,
+	buildTestRelocationReport,
+	testRelocationCommand,
+} from "./test-relocation.ts";
 
 async function exists(filePath: string): Promise<boolean> {
 	try {
@@ -157,6 +163,88 @@ describe("test-relocation command", () => {
 		expect(await exists(path.join(dir, "src/tests/foo.test.ts"))).toBe(false);
 
 		await cleanup(dir);
+	});
+
+	test.each([
+		false,
+		true,
+	])("preview and apply agree for a shared importer (conflict=%s)", async (conflict) => {
+		const original = [
+			'export { alphaResult } from "./tests/alpha.test";',
+			'export { betaResult } from "./tests/beta.test";',
+			"",
+		].join("\n");
+		const dir = await makeFixture("fix-shared-importer", {
+			"src/domain/alpha.ts": "export const alpha = 1;\n",
+			"src/domain/beta.ts": "export const beta = 2;\n",
+			"src/tests/alpha.test.ts":
+				'import { alpha } from "../domain/alpha"; export const alphaResult = alpha;\n',
+			"src/tests/beta.test.ts":
+				'import { beta } from "../domain/beta"; export const betaResult = beta;\n',
+			"src/observer.ts": original,
+			...(conflict
+				? {
+						"src/domain/__tests__/alpha.test.ts":
+							"export const existing = 0;\n",
+					}
+				: {}),
+		});
+		try {
+			const reportDirectory = path.join(dir, "src");
+			const project = loadProject(path.join(dir, "tsconfig.json"));
+			const report = await buildTestRelocationReport({
+				directory: reportDirectory,
+			});
+			expect(report.findings).toHaveLength(2);
+			const options = { project, reportDirectory };
+			const preview = await applyRelocations(report, {
+				...options,
+				dryRun: true,
+			});
+			expect(preview.success).toBe(!conflict);
+			expect(
+				await readFile(path.join(reportDirectory, "observer.ts"), "utf8")
+			).toBe(original);
+
+			let previewText = original;
+			for (const move of preview.moves) {
+				const edits = move.edits.filter(
+					(edit) => path.basename(edit.file) === "observer.ts"
+				);
+				expect(edits).toHaveLength(move.success ? 1 : 0);
+				previewText = applyStructuredEdits(previewText, edits);
+			}
+			const expected = original.replace(
+				"./tests/beta.test",
+				"./domain/__tests__/beta.test"
+			);
+			expect(previewText).toBe(
+				conflict
+					? expected
+					: expected.replace(
+							"./tests/alpha.test",
+							"./domain/__tests__/alpha.test"
+						)
+			);
+			const applied = await applyRelocations(report, {
+				...options,
+				dryRun: false,
+			});
+			expect(applied.success).toBe(!conflict);
+			expect(applied.report.summary.filesTouched).toBe(conflict ? 3 : 5);
+			expect(applied.moves.map((move) => move.success)).toEqual([
+				!conflict,
+				true,
+			]);
+			expect(applied.moves.map((move) => move.movedFile)).toEqual(
+				preview.moves.map((move) => move.movedFile)
+			);
+			expect(
+				await readFile(path.join(reportDirectory, "observer.ts"), "utf8")
+			).toBe(previewText);
+		} finally {
+			await cleanup(dir);
+		}
 	});
 
 	test("registers the MCP tool", async () => {

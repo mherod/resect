@@ -18,6 +18,7 @@ import type {
 	TypecheckDelta,
 } from "../types/tidy.ts";
 import type { ProjectConfig } from "../types.ts";
+import { MoveSession } from "./move-session.ts";
 import {
 	DEFAULT_MAX_CHANGES,
 	FIX_WRITE_CONCURRENCY,
@@ -80,6 +81,8 @@ function mutationKindForCategory(
 
 interface AppliedTidyChanges {
 	applied: TidyAppliedFix[];
+	errors: string[];
+	moveSession?: MoveSession;
 	/** Renames performed via the move pipeline (for move-aware rollback). */
 	moveRenames: MoveRename[];
 	/** Importer files whose specifiers were rewritten by the moves. */
@@ -123,11 +126,8 @@ async function applyTextTidyChanges(
 }
 
 /**
- * Apply move-variant changes via the `move` pipeline. Runs sequentially —
- * each `moveModule` rebuilds the dependency graph and rewrites importers, so
- * concurrent moves would race on a shared file set (mirrors `applyNamingFix`).
- * Collects the renames and importer files so a failed closing typecheck can be
- * rolled back move-aware via {@link rollbackMoves}.
+ * Apply the moves in order so each one sees earlier importer rewrites. Retain
+ * attempted writes before application so rollback can restore a partial move.
  */
 async function applyMoveTidyChanges(
 	moveChanges: PlannedMoveChange[],
@@ -135,31 +135,32 @@ async function applyMoveTidyChanges(
 	project: ProjectConfig,
 	progress: AppliedTidyChanges
 ): Promise<void> {
-	const { moveModuleWithRecovery } = await import("./move-apply.ts");
-	const { applied, moveRenames, importerFiles } = progress;
+	if (moveChanges.length === 0) {
+		return;
+	}
+	const session = await MoveSession.create(project, false);
+	progress.moveSession = session;
+	const { applied, moveRenames, importerFiles, errors } = progress;
 
 	for (const move of moveChanges) {
-		await moveModuleWithRecovery(
-			move.source,
-			move.target,
-			project,
-			false,
-			false,
-			undefined,
-			false,
-			[],
-			undefined,
-			undefined,
-			undefined,
-			(plannedResult) => {
+		const result = await session.move(move.source, move.target, {
+			retainApplyResult: (plannedResult) => {
 				moveRenames.push({ from: move.source, to: move.target });
 				for (const ref of plannedResult.updatedReferences) {
 					if (ref.file !== move.source && ref.file !== move.target) {
 						importerFiles.add(ref.file);
 					}
 				}
+			},
+		});
+		if (!result.success) {
+			for (const error of result.errors) {
+				errors.push(
+					`${toRelativePath(reportDirectory, error.file)}: ${error.message}`
+				);
 			}
-		);
+			continue;
+		}
 		applied.push({
 			category: move.category,
 			file: toRelativePath(reportDirectory, move.target),
@@ -295,6 +296,7 @@ export async function applyTidyFixes(
 
 	const progress: AppliedTidyChanges = {
 		applied: [],
+		errors: [],
 		moveRenames: [],
 		importerFiles: new Set(),
 	};
@@ -310,6 +312,7 @@ export async function applyTidyFixes(
 			dryRun: false,
 			force: options.force ?? false,
 			guardDir: context.project.rootDir,
+			isApplySuccessful: (result) => result.errors.length === 0,
 			journalDetails: (applyResult) => ({
 				args: {
 					directory: path.relative(
@@ -324,6 +327,7 @@ export async function applyTidyFixes(
 			journalEnabled: options.journal ?? false,
 			operation: "tidy",
 			project: context.project,
+			rollbackRequiresApplySuccess: false,
 			rollbackStrategy: async (applyResult) => {
 				await rollbackAppliedTidyChanges({
 					applyResult: applyResult ?? progress,
@@ -332,6 +336,8 @@ export async function applyTidyFixes(
 				});
 				return true;
 			},
+			translateBeforeFile: (file) =>
+				progress.moveSession?.translateBeforeFile(file) ?? file,
 			verify: "rollback",
 		},
 		{ checkRollbackSafeWorktree: async () => Promise.resolve(guard) }
@@ -361,7 +367,7 @@ export async function applyTidyFixes(
 				typecheckDeltaFromVerification(delta)
 			),
 			success: false,
-			errors: [error],
+			errors: [error, ...applyResult.errors],
 			worktreeDirtyRollbackDisabled: outcome.worktreeDirtyRollbackDisabled,
 		};
 	}
@@ -377,8 +383,8 @@ export async function applyTidyFixes(
 				? { journalEntryId: outcome.journalEntry.id }
 				: {}),
 		},
-		success: true,
-		errors: [],
+		success: outcome.success,
+		errors: applyResult.errors,
 		worktreeDirtyRollbackDisabled: outcome.worktreeDirtyRollbackDisabled,
 	};
 }
