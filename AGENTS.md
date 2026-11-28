@@ -263,9 +263,9 @@ DON'T split one logical fix into offset, documentation, and comment commits. DON
 
 ## Commit and hook flow
 
-This is a solo trunk-based repository: commit scoped work directly to `main` unless the user requests another branch. Always create/update tasks before implementation and keep the task list synchronized through commit.
+Commit scoped work directly to `main` in this solo trunk workflow unless the user requests another branch. Track work in parent tasks from before implementation through commit.
 
-While this solo workflow remains, `main` intentionally has no required status check. Keep force-push and branch-deletion protection enabled, verify locally before pushing, and require complete post-push CI before reporting delivery. If collaboration, PR-only delivery, or pre-merge CI enforcement becomes required, enforce checks for administrators and update this workflow together.
+Solo `main` has no required status check. Keep force-push and branch-deletion protection, verify locally before pushing, and require complete post-push CI. If collaboration, PR-only delivery, or pre-merge CI becomes necessary, enforce checks for administrators and update this guide.
 
 Before committing:
 
@@ -276,11 +276,15 @@ git diff --check
 git diff --cached --check
 ```
 
-The configured hook path is authoritative. A path such as `/Library/Application Support/OpenAI/Tools/PushPatrol/git-hooks` means repository-local `.husky/pre-commit` is not active.
+Use the configured hook path. `/Library/Application Support/OpenAI/Tools/PushPatrol/git-hooks` indicates that repository-local `.husky/pre-commit` is inactive.
 
-Stage only intended files, review the staged diff, run proportionate validation, and create a conventional commit. Follow any hook block literally; do not bypass it or investigate it as a bug. If formatting changes a staged file, revalidate, restage, and retry.
+Stage intended paths in a separate call. Review the index, run proportionate checks, and commit conventionally. Address hook feedback without bypassing or debugging the hook. Revalidate and restage formatter changes before retrying.
 
-DON'T repeat an identical blocked `git commit -m "..."`; the retry guard can reject it. Use a commit message file or another non-identical safe invocation after fixing the stated condition.
+**DON'T** repeat a blocked `git commit -m "..."` verbatim. After resolving the hook condition, use a message file or revised invocation.
+
+**DO** Record pre-existing paths with `git status --short` and verify ownership. Report a recurring stop-hook conflict once. Retry after authorized work changes Git status or the user changes direction. Require new user direction before staging previously excluded paths.
+
+**DO** For local Git ignore requests, confirm paths are untracked with `git ls-files -- <paths>`. Resolve the exclude file with `git rev-parse --git-path info/exclude`, add anchored rules, and verify with `git check-ignore -v -- <paths>` and `git status --short`. Use `.gitignore` for requested shared rules.
 
 Before pushing:
 
@@ -291,9 +295,9 @@ git rev-list --left-right --count origin/main...HEAD
 
 Push only when authorized, then run the full CI gate. Keep hooks enabled.
 
-Memory and workflow guides are codebase behavior, not diaries. Add durable DO/DON'T rules to the nearest `CLAUDE.md`, use direct file patches, preserve commands/IDs/paths, run the configured size preflight, and commit the result.
+Keep prescriptive DO/DON'T guidance in the nearest `CLAUDE.md`. Check for tracked documents with `git ls-files -- <path>` before replacing them. Patch directly, preserve commands/IDs/paths, run the configured size preflight, and commit.
 
-DON'T write scratch files under hidden home directories. Use `/tmp` or a repository-local path. Prefer recoverable cleanup; never destroy user stashes, branches, or unrelated work.
+Use `/tmp` or repository-local scratch paths. Prefer recoverable cleanup. Never destroy user stashes, branches, or unrelated work.
 
 # Ultracite Code Standards
 
