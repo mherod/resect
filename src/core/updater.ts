@@ -384,9 +384,14 @@ function createSplit(
 		return null;
 	}
 
-	const bindingStr = (bindings: ImportBinding[]) =>
+	const bindingStr = (bindings: ImportBinding[], typeOnly: boolean) =>
 		bindings
-			.map((b) => (b.alias ? `${b.name} as ${b.alias}` : b.name))
+			.map((binding) => {
+				const name = binding.alias
+					? `${binding.name} as ${binding.alias}`
+					: binding.name;
+				return binding.isType && !typeOnly ? `type ${name}` : name;
+			})
 			.join(", ");
 
 	const movedTypeOnly = movedBindings.every((b) => b.isType);
@@ -394,12 +399,12 @@ function createSplit(
 	const kw = kind;
 
 	const movedStmt = movedTypeOnly
-		? `${kw} type { ${bindingStr(movedBindings)} } from "${newSpecifier}";`
-		: `${kw} { ${bindingStr(movedBindings)} } from "${newSpecifier}";`;
+		? `${kw} type { ${bindingStr(movedBindings, movedTypeOnly)} } from "${newSpecifier}";`
+		: `${kw} { ${bindingStr(movedBindings, movedTypeOnly)} } from "${newSpecifier}";`;
 
 	const remainingStmt = remainingTypeOnly
-		? `${kw} type { ${bindingStr(remainingBindings)} } from "${ref.specifier}";`
-		: `${kw} { ${bindingStr(remainingBindings)} } from "${ref.specifier}";`;
+		? `${kw} type { ${bindingStr(remainingBindings, remainingTypeOnly)} } from "${ref.specifier}";`
+		: `${kw} { ${bindingStr(remainingBindings, remainingTypeOnly)} } from "${ref.specifier}";`;
 
 	const { start, end } = nodePosition;
 	const lineStart = sourceFile.getLineAndCharacterOfPosition(start);
