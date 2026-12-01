@@ -135,10 +135,11 @@ function isReferencePosition(node: ts.Identifier, parent: ts.Node): boolean {
  * Collect and classify the free variables of `jsxNode` using the type-checker
  * (symbol identity, never name matching — so shadowing resolves correctly).
  *
- * A free identifier is one whose declaring symbol lives in the *owning
- * component function* but *outside* the extracted subtree:
+ * A free identifier is declared outside the extracted subtree and belongs to
+ * the owning component, or is a callable helper in the same source module:
  * - declared inside the subtree → bound (e.g. a `.map` callback param), skipped.
- * - declared at module scope / via import → available in the new module, skipped.
+ * - imported → recreated by codegen, skipped here.
+ * - local callable helper → passed by reference as a typed prop.
  * - declared in the owner but outside the subtree → free local → classified as a
  *   prop candidate, or an unliftable hook when its value derives from a hook call.
  */
@@ -159,9 +160,15 @@ export function classifyFreeVariables(
 
 	const visit = (node: ts.Node, parent: ts.Node): void => {
 		if (ts.isIdentifier(node) && isReferencePosition(node, parent)) {
-			const symbol = checker.getSymbolAtLocation(node);
+			const symbol = ts.isShorthandPropertyAssignment(parent)
+				? checker.getShorthandAssignmentValueSymbol(parent)
+				: checker.getSymbolAtLocation(node);
 			const declaration = symbol?.getDeclarations()?.[0];
-			if (symbol && declaration && !seen.has(symbol)) {
+			if (
+				symbol &&
+				declaration?.getSourceFile() === sourceFile &&
+				!seen.has(symbol)
+			) {
 				const declInSubtree = isWithinSpan(
 					declaration,
 					sourceFile,
@@ -171,7 +178,13 @@ export function classifyFreeVariables(
 				const declInOwner =
 					owner !== undefined &&
 					isWithinSpan(declaration, sourceFile, ownerStart, ownerEnd);
-				if (!declInSubtree && declInOwner) {
+				const localHelper =
+					(ts.isFunctionDeclaration(declaration) ||
+						ts.isVariableDeclaration(declaration) ||
+						ts.isBindingElement(declaration)) &&
+					checker.getTypeOfSymbolAtLocation(symbol, node).getCallSignatures()
+						.length > 0;
+				if (!declInSubtree && (declInOwner || localHelper)) {
 					seen.add(symbol);
 					const hook = hookOrigin(declaration);
 					if (hook) {
