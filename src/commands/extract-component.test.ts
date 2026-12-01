@@ -5,11 +5,13 @@ import ts from "typescript";
 import { MutationExecutionError } from "../core/mutation-pipeline.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
 import { bunRuntime, setRuntime } from "../runtime/index.ts";
-import { cleanup, makeFixture } from "./__test-helpers";
+import { captureOutput, cleanup, makeFixture } from "./__test-helpers";
 import {
+	buildExtractComponentModule,
 	classifyFreeVariables,
 	componentNamesFromNewFile,
 	executeExtractComponent,
+	extractComponentCommand,
 	generateComponentModule,
 	type LocatedJsxNode,
 	locateExtractComponentTarget,
@@ -448,7 +450,204 @@ async function makeEcFixture(
 	);
 }
 
+const IMPORTED_PROP_CASES = [
+	{
+		name: "named alias",
+		imports: 'import type { ReactNode as Content } from "./LocalReactTypes";',
+		props: "footer: Content",
+		jsx: "{footer}",
+		expected: [
+			'import type { ReactNode as Content } from "../../LocalReactTypes";',
+			"footer: Content;",
+		],
+	},
+	{
+		name: "composed annotations",
+		imports:
+			'import { type ReactNode as Content, type Box } from "./LocalReactTypes";',
+		props:
+			'footer: Box<Content[]> & { render: (node: Content) => Content; label: "Content" }',
+		jsx: "{footer.render(footer.value[0])}",
+		expected: [
+			'import type { Box, ReactNode as Content } from "../../LocalReactTypes";',
+			"footer: Box<Content[]>",
+			"(node: Content) => Content",
+		],
+	},
+	{
+		name: "namespace import",
+		imports: 'import type * as ViewTypes from "./LocalReactTypes";',
+		props: "footer: ViewTypes.Box<ViewTypes.ReactNode>",
+		jsx: "{footer.value}",
+		expected: [
+			'import type * as ViewTypes from "../../LocalReactTypes";',
+			"footer: ViewTypes.Box<ViewTypes.ReactNode>;",
+		],
+	},
+	{
+		name: "default and named type imports",
+		imports: `import type Data from "./LocalReactTypes";
+import type { ReactNode as Content } from "./LocalReactTypes";`,
+		props: "footer: Data & { child: Content }",
+		jsx: "{footer.label}{footer.child}",
+		expected: [
+			'import type Data from "../../LocalReactTypes";',
+			'import type { ReactNode as Content } from "../../LocalReactTypes";',
+			"footer: Data &",
+			"child: Content",
+		],
+	},
+	{
+		name: "mixed value and type dependencies",
+		imports: `import { Model, render, type ReactNode as Content } from "./LocalReactTypes";
+export { render };`,
+		props: "footer: Content; model: Model",
+		jsx: "{render(footer)}{model.label}{new Model().label}",
+		expected: [
+			'import { Model, render } from "../../LocalReactTypes";',
+			'import type { ReactNode as Content } from "../../LocalReactTypes";',
+			"footer: Content;",
+			"model: Model;",
+		],
+	},
+	{
+		name: "annotation-local generics",
+		imports: `import type { ReactNode as T, Box } from "./LocalReactTypes";
+export type Other = T;`,
+		props: 'footer: { render: <T>(value: T) => T; value: Box<string>; T: "T" }',
+		jsx: "{footer.render(footer.value.value)}",
+		expected: [
+			'import type { Box } from "../../LocalReactTypes";',
+			"<T>(value: T) => T",
+		],
+	},
+	{
+		name: "type query",
+		imports: 'import { Model } from "./LocalReactTypes";',
+		props: "footer: typeof Model",
+		jsx: "{new footer().label}",
+		expected: [
+			'import type { Model } from "../../LocalReactTypes";',
+			"footer: typeof Model;",
+		],
+	},
+];
+
+describe("extract-component — imported prop types", () => {
+	for (const fixture of IMPORTED_PROP_CASES) {
+		test(`preserves ${fixture.name} in a new destination directory`, async () => {
+			const original = `${fixture.imports}
+export function Card({ ${fixture.props.includes("model:") ? "footer, model" : "footer"} }: { ${fixture.props} }) {
+	return <aside>${fixture.jsx}</aside>;
+}
+`;
+			const dir = await makeEcFixture("prop-imports", {
+				"tsconfig.json": JSON.stringify({
+					compilerOptions: {
+						jsx: "preserve",
+						strict: true,
+						noUnusedLocals: true,
+						noEmit: true,
+						verbatimModuleSyntax: true,
+						module: "esnext",
+						moduleResolution: "bundler",
+						target: "esnext",
+					},
+					include: ["**/*.ts", "**/*.tsx"],
+				}),
+				"LocalReactTypes.ts": `export type ReactNode = string | number | null;
+export interface Box<T> { value: T; }
+export default interface Data { label: string; }
+export class Model { label = "content"; }
+export function render(value: ReactNode): string { return String(value); }
+`,
+				"Card.tsx": original,
+			});
+			try {
+				const options = {
+					file: path.join(dir, "Card.tsx"),
+					selector: "aside",
+					newFile: path.join(dir, "components/parts/Footer.tsx"),
+				};
+				const { stdout } = await captureOutput(async () =>
+					extractComponentCommand({ ...options, dryRun: true, json: true })
+				);
+				const preview = JSON.parse(stdout);
+				expect(preview.classification.blocked).toBe(false);
+				expect(await Bun.file(options.file).text()).toBe(original);
+				expect(await Bun.file(options.newFile).exists()).toBe(false);
+				const result = await executeExtractComponent(options);
+				expect(result.errors).toEqual([]);
+				expect(result.success).toBe(true);
+				expect(result.rolledBack).toBe(false);
+				expect(result.typecheck).toEqual({
+					errorsBefore: [],
+					errorsAfter: [],
+					newErrors: [],
+					verificationIncomplete: false,
+				});
+				const generated = await Bun.file(options.newFile).text();
+				expect(generated).toBe(preview.generatedModule);
+				for (const expected of fixture.expected) {
+					expect(generated).toContain(expected);
+				}
+				const imports = createSourceFileFromText(
+					options.newFile,
+					generated
+				).statements.filter(ts.isImportDeclaration);
+				expect(imports).toHaveLength(
+					fixture.expected.filter((value) => value.startsWith("import ")).length
+				);
+			} finally {
+				await cleanup(dir);
+			}
+		});
+	}
+});
 describe("executeExtractComponent — apply", () => {
+	test("imports a source-imported prop type in the generated component", async () => {
+		const dir = await makeEcFixture("imported-prop-type", {
+			"LocalReactTypes.ts": "export type ReactNode = string | number | null;\n",
+			"Card.tsx": `import type { ReactNode } from "./LocalReactTypes";
+export function Card({ footer }: { footer: ReactNode }) {
+	return <aside>{footer}</aside>;
+}
+`,
+		});
+		try {
+			const options = {
+				file: path.join(dir, "Card.tsx"),
+				selector: "aside",
+				newFile: path.join(dir, "Footer.tsx"),
+			};
+			const preview = await executeExtractComponent({
+				...options,
+				dryRun: true,
+			});
+			expect(preview.success).toBe(true);
+			expect(await Bun.file(options.newFile).exists()).toBe(false);
+			const result = await executeExtractComponent(options);
+			expect(result.errors).toEqual([]);
+			expect(result.success).toBe(true);
+			expect(result.rolledBack).toBe(false);
+			expect(result.typecheck).toMatchObject({
+				errorsBefore: [],
+				errorsAfter: [],
+				newErrors: [],
+				verificationIncomplete: false,
+			});
+			expect(result.writes).toEqual(preview.writes);
+			const generated = await Bun.file(options.newFile).text();
+			expect(preview.writes[0]?.content).toBe(generated);
+			expect(generated).toContain(
+				'import type { ReactNode } from "./LocalReactTypes";'
+			);
+			expect(generated).toContain("footer: ReactNode;");
+		} finally {
+			await cleanup(dir);
+		}
+	});
+
 	test("restores non-Git contents after a partial write failure and a delayed source writer", async () => {
 		const original =
 			"export function App() { return <section>Hello</section>; }\n";
@@ -595,9 +794,12 @@ export function Counter() {
 		}
 	});
 
-	test("rollback: restores originals when extraction introduces a type error", async () => {
+	test("rollback: restores originals when a local type shadows an imported type", async () => {
 		const dir = await makeEcFixture("rollback", {
-			"Panel.tsx": `export function Panel() {
+			"Types.ts": "export interface Local { label: string; }\n",
+			"Panel.tsx": `import type { Local } from "./Types";
+export type ModuleLocal = Local;
+export function Panel() {
 	interface Local {
 		label: string;
 	}
@@ -613,11 +815,15 @@ export function Counter() {
 		const panelPath = path.join(dir, "Panel.tsx");
 		const before = await Bun.file(panelPath).text();
 		try {
-			const result = await executeExtractComponent({
+			const options = {
 				file: panelPath,
 				selector: "div",
 				newFile: path.join(dir, "PanelBody.tsx"),
-			});
+			};
+			const preview = buildExtractComponentModule(options);
+			expect(preview.moduleText).toContain("data: Local;");
+			expect(preview.moduleText).not.toContain('from "./Types"');
+			const result = await executeExtractComponent(options);
 
 			// The lifted prop's type references a function-local interface that the
 			// child module cannot see → a new tsc error → automatic rollback.

@@ -191,7 +191,10 @@ export function classifyFreeVariables(
 						unliftableHooks.push({ name: node.text, derivedFrom: hook });
 					} else {
 						const type = checker.typeToString(
-							checker.getTypeOfSymbolAtLocation(symbol, node)
+							checker.getTypeOfSymbolAtLocation(symbol, node),
+							node,
+							ts.TypeFormatFlags.NoTruncation +
+								ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope
 						);
 						propCandidates.push({ name: node.text, type });
 					}

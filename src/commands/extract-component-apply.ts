@@ -9,7 +9,10 @@ import {
 	loadProject,
 	resolveTsConfig,
 } from "../core/project.ts";
-import { calculateRelativeSpecifier } from "../core/resolver.ts";
+import {
+	calculateRelativeSpecifier,
+	isRelativeImport,
+} from "../core/resolver.ts";
 import {
 	createFileContentsRollbackStrategy,
 	createRollbackCheckpoint,
@@ -27,6 +30,7 @@ import {
 	type ExtractComponentOptions,
 	resolveJsxTsNode,
 } from "./extract-component-locate.ts";
+import { collectPropTypeSymbols } from "./extract-component-type-imports.ts";
 
 /** Names derived deterministically from the destination module's basename. */
 export interface ComponentNames {
@@ -124,56 +128,116 @@ function emptyModuleImports(): ModuleImports {
 	return { defaults: new Set(), namespaces: new Set(), named: new Map() };
 }
 
+function renderModuleImports(
+	moduleName: string,
+	entry: ModuleImports,
+	typeOnly: boolean
+): string[] {
+	const prefix = typeOnly ? "import type" : "import";
+	const from = `from ${JSON.stringify(moduleName)};`;
+	const statements = [...entry.namespaces]
+		.sort()
+		.map((namespace) => `${prefix} * as ${namespace} ${from}`);
+	for (const name of [...entry.defaults].sort()) {
+		statements.push(`${prefix} ${name} ${from}`);
+	}
+	if (entry.named.size > 0) {
+		const names = [...entry.named.entries()]
+			.sort(([a], [b]) => a.localeCompare(b))
+			.map(([local, imported]) =>
+				imported === local ? imported : `${imported} as ${local}`
+			)
+			.join(", ");
+		statements.push(`${prefix} { ${names} } ${from}`);
+	}
+	return statements;
+}
+
 /**
- * Re-emit the module-level imports the extracted JSX still needs. Walks the
- * subtree, resolves each identifier by symbol, and reconstructs the import
- * statement(s) for any binding that resolves to an `import` in the source file
- * (components, helpers, React). Grouped per module, deterministically ordered.
+ * Re-emit imports used by the JSX and generated prop annotations. Resolve
+ * bindings by symbol, keep annotation-only dependencies type-only, and rebase
+ * relative specifiers when a destination is supplied. Value uses take priority
+ * over type uses of the same binding. Grouped and ordered deterministically.
  */
 export function collectJsxImports(
 	jsxNode: ts.Node,
-	checker: ts.TypeChecker
+	checker: ts.TypeChecker,
+	options: { newFile?: string; props?: PropCandidate[] } = {}
 ): string[] {
-	const byModule = new Map<string, ModuleImports>();
+	const byModule = new Map<
+		string,
+		{ values: ModuleImports; types: ModuleImports }
+	>();
 	const seen = new Set<ts.Symbol>();
 
-	const record = (declaration: ts.Node, localName: string): void => {
+	const record = (symbol: ts.Symbol, typeOnly: boolean): void => {
+		const declaration = symbol.getDeclarations()?.[0];
+		if (
+			!declaration ||
+			seen.has(symbol) ||
+			!(
+				ts.isImportSpecifier(declaration) ||
+				ts.isImportClause(declaration) ||
+				ts.isNamespaceImport(declaration)
+			)
+		) {
+			return;
+		}
 		const importDecl = importDeclarationOf(declaration);
 		if (!(importDecl && ts.isStringLiteral(importDecl.moduleSpecifier))) {
 			return;
 		}
-		const moduleName = importDecl.moduleSpecifier.text;
-		const entry = byModule.get(moduleName) ?? emptyModuleImports();
+		seen.add(symbol);
+		const localName = symbol.name;
+		const originalModule = importDecl.moduleSpecifier.text;
+		const moduleName =
+			options.newFile && isRelativeImport(originalModule)
+				? calculateRelativeSpecifier(
+						options.newFile,
+						path.resolve(
+							path.dirname(importDecl.getSourceFile().fileName),
+							originalModule
+						),
+						originalModule
+					)
+				: originalModule;
+		const imports = byModule.get(moduleName) ?? {
+			values: emptyModuleImports(),
+			types: emptyModuleImports(),
+		};
+		const importIsTypeOnly =
+			typeOnly ||
+			(importDecl.importClause?.isTypeOnly ?? false) ||
+			(ts.isImportSpecifier(declaration) && declaration.isTypeOnly);
+		const entry = importIsTypeOnly ? imports.types : imports.values;
 		if (ts.isNamespaceImport(declaration)) {
 			entry.namespaces.add(localName);
 		} else if (ts.isImportClause(declaration)) {
 			entry.defaults.add(localName);
 		} else if (ts.isImportSpecifier(declaration)) {
 			const imported = declaration.propertyName?.text ?? declaration.name.text;
-			entry.named.set(imported, localName);
+			entry.named.set(localName, imported);
 		}
-		byModule.set(moduleName, entry);
+		byModule.set(moduleName, imports);
 	};
 
 	const visit = (node: ts.Node): void => {
 		if (ts.isIdentifier(node)) {
 			const symbol = checker.getSymbolAtLocation(node);
-			const declaration = symbol?.getDeclarations()?.[0];
-			if (
-				symbol &&
-				declaration &&
-				!seen.has(symbol) &&
-				(ts.isImportSpecifier(declaration) ||
-					ts.isImportClause(declaration) ||
-					ts.isNamespaceImport(declaration))
-			) {
-				seen.add(symbol);
-				record(declaration, node.text);
+			if (symbol) {
+				record(symbol, false);
 			}
 		}
 		ts.forEachChild(node, visit);
 	};
 	visit(jsxNode);
+	for (const symbol of collectPropTypeSymbols(
+		options.props ?? [],
+		jsxNode,
+		checker
+	)) {
+		record(symbol, true);
+	}
 
 	const statements: string[] = [];
 	for (const moduleName of [...byModule.keys()].sort()) {
@@ -181,25 +245,8 @@ export function collectJsxImports(
 		if (!entry) {
 			continue;
 		}
-		for (const namespace of [...entry.namespaces].sort()) {
-			statements.push(`import * as ${namespace} from "${moduleName}";`);
-		}
-		const clauses: string[] = [];
-		for (const def of [...entry.defaults].sort()) {
-			clauses.push(def);
-		}
-		if (entry.named.size > 0) {
-			const named = [...entry.named.entries()]
-				.sort(([a], [b]) => a.localeCompare(b))
-				.map(([imported, local]) =>
-					imported === local ? imported : `${imported} as ${local}`
-				)
-				.join(", ");
-			clauses.push(`{ ${named} }`);
-		}
-		if (clauses.length > 0) {
-			statements.push(`import ${clauses.join(", ")} from "${moduleName}";`);
-		}
+		statements.push(...renderModuleImports(moduleName, entry.values, false));
+		statements.push(...renderModuleImports(moduleName, entry.types, true));
 	}
 	return statements;
 }
@@ -221,7 +268,7 @@ export function generateComponentModule(params: {
 	const { componentName, interfaceName } = componentNamesFromNewFile(newFile);
 	const props = classification.propCandidates;
 
-	const imports = collectJsxImports(jsxNode, checker);
+	const imports = collectJsxImports(jsxNode, checker, { newFile, props });
 	const propsInterface = renderPropsInterface(interfaceName, props);
 	const jsxText = sourceFile.text.slice(
 		jsxNode.getStart(sourceFile),
