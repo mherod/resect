@@ -384,7 +384,7 @@ function returnedObjectLiteralFromStatements(
 	return ts.isObjectLiteralExpression(returned) ? returned : null;
 }
 
-function unwrapParentheses(expression: ts.Expression): ts.Expression {
+export function unwrapParentheses(expression: ts.Expression): ts.Expression {
 	let current = expression;
 	while (ts.isParenthesizedExpression(current)) {
 		current = current.expression;

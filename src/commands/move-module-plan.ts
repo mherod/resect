@@ -2,6 +2,7 @@ import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
 import type ts from "../core/ast-utils.ts";
+import { movedBarrelExports } from "../core/barrel-call-usage.ts";
 import { checkAllConflicts } from "../core/conflict-detection.ts";
 import {
 	compareDeclarations,
@@ -542,6 +543,17 @@ export async function planMoveModule(
 	}
 
 	const finalizedMovedContent = finalizeMovedContent(movedContent);
+	const barrelExports = crossPackage
+		? movedBarrelExports(
+				graph,
+				sourcePath,
+				new Set(
+					movedFileExports.map((exp) =>
+						exp.type === "default" ? "default" : exp.name
+					)
+				)
+			)
+		: undefined;
 	// Update all referencing files
 	for (const [filePath, refs] of refsByFile) {
 		// Skip the source file itself (we handled it above)
@@ -561,7 +573,11 @@ export async function planMoveModule(
 			}
 
 			const importerProject = projectForFile(filePath);
-			const { newContent, updates } = updateFileReferences(
+			const {
+				newContent,
+				updates,
+				errors: referenceErrors,
+			} = updateFileReferences(
 				fileAst,
 				refs,
 				sourcePath,
@@ -571,8 +587,10 @@ export async function planMoveModule(
 				movedFileExports,
 				prefer,
 				extensions,
-				resolutionFor(importerProject)
+				resolutionFor(importerProject),
+				barrelExports
 			);
+			errors.push(...referenceErrors);
 
 			if (updates.length > 0) {
 				queueWrite(filePath, fileAst.text, newContent, "reference");

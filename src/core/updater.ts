@@ -7,8 +7,9 @@ import type {
 } from "../commands/option-domains.ts";
 import type { ExportInfo } from "../types/analysis.ts";
 import type { ImportBinding, ModuleReference } from "../types/graph.ts";
-import type { UpdatedReference } from "../types/move.ts";
+import type { MoveError, UpdatedReference } from "../types/move.ts";
 import type { ProjectConfig } from "../types.ts";
+import { classifyBarrelCallUsage } from "./barrel-call-usage.ts";
 import { removeExtension, TS_JS_VUE_EXTENSIONS } from "./constants.ts";
 import {
 	calculateNewSpecifier,
@@ -62,10 +63,12 @@ export function updateFileReferences(
 	movedFileExports?: ExportInfo[],
 	prefer?: PreferStrategy,
 	extensions?: ExtensionPolicy,
-	resolutionContext?: ResolutionContext
-): { newContent: string; updates: UpdatedReference[] } {
+	resolutionContext?: ResolutionContext,
+	barrelExports?: ReadonlyMap<string, ReadonlyMap<string, string | null>>
+): { newContent: string; updates: UpdatedReference[]; errors: MoveError[] } {
 	const changes: TextChange[] = [];
 	const updates: UpdatedReference[] = [];
+	const errors: MoveError[] = [];
 	const importSplits: ImportSplitChange[] = [];
 
 	// Check if this is a cross-package move
@@ -103,13 +106,32 @@ export function updateFileReferences(
 			crossPackage &&
 			movedFileExports &&
 			movedFileExports.length > 0 &&
-			ref.bindings &&
-			ref.bindings.length > 0 &&
 			effectiveTargetsMovedFile &&
 			!specifierDirectlyTargetsMovedFile;
 
+		if (isBarrelReference) {
+			const usage = classifyBarrelCallUsage(
+				sourceFile,
+				ref,
+				specifierResolution.kind === "resolved"
+					? barrelExports?.get(normalizePath(specifierResolution.path))
+					: undefined
+			);
+			if (usage === "remaining") {
+				continue;
+			}
+			if (usage === "mixed" || usage === "unknown") {
+				errors.push({
+					file: ref.sourceFile,
+					message: `Cannot safely move across packages: ${ref.type} of "${ref.specifier}" at ${ref.line}:${ref.column} has ${usage === "mixed" ? "both moved and remaining exports" : "unknown export usage"}. Use explicit references to the moved module or split the reference before moving.`,
+					recoverable: false,
+				});
+				continue;
+			}
+		}
+
 		// For barrel references with mixed bindings, we need to split the import
-		if (isBarrelReference && ref.bindings) {
+		if (isBarrelReference && ref.bindings?.length) {
 			const movedBindings: ImportBinding[] = [];
 			const remainingBindings: ImportBinding[] = [];
 
@@ -311,7 +333,7 @@ export function updateFileReferences(
 			newContent.slice(change.end);
 	}
 
-	return { newContent, updates };
+	return { newContent, updates, errors };
 }
 
 interface ImportSplitChange {
@@ -509,10 +531,13 @@ export function findSpecifierLocation(
 		// Check import, import-equals, and export declarations.
 		const declarationSpecifier = getDeclarationModuleSpecifier(node);
 		if (declarationSpecifier?.text === ref.specifier) {
-			const { line } = sourceFile.getLineAndCharacterOfPosition(
+			const { line, character } = sourceFile.getLineAndCharacterOfPosition(
 				node.getStart(sourceFile)
 			);
-			if (line + 1 === ref.line) {
+			if (
+				line + 1 === ref.line &&
+				(ref.column === 0 || character + 1 === ref.column)
+			) {
 				// +1 to skip opening quote, -1 to skip closing quote
 				result = {
 					start: declarationSpecifier.getStart(sourceFile) + 1,
@@ -525,10 +550,13 @@ export function findSpecifierLocation(
 		if (ts.isCallExpression(node)) {
 			const arg = node.arguments[0];
 			if (arg && ts.isStringLiteral(arg) && arg.text === ref.specifier) {
-				const { line } = sourceFile.getLineAndCharacterOfPosition(
+				const { line, character } = sourceFile.getLineAndCharacterOfPosition(
 					node.getStart(sourceFile)
 				);
-				if (line + 1 === ref.line) {
+				if (
+					line + 1 === ref.line &&
+					(ref.column === 0 || character + 1 === ref.column)
+				) {
 					result = {
 						start: arg.getStart(sourceFile) + 1,
 						end: arg.getEnd() - 1,

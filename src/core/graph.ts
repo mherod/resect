@@ -629,8 +629,8 @@ export function findAllReferences(
 		const consumers = graph.importedBy.get(exportedFile) ?? [];
 
 		for (const ref of consumers) {
-			// Create unique key for deduping (file + specifier + line)
-			const key = `${ref.sourceFile}:${ref.specifier}:${ref.line}`;
+			// Distinct calls on one line can use different exports of the same barrel.
+			const key = `${ref.sourceFile}:${ref.specifier}:${ref.line}:${ref.column}`;
 			if (seenRefs.has(key)) {
 				continue;
 			}

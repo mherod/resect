@@ -54,6 +54,14 @@ const { line, character } = sourceFile.getLineAndCharacterOfPosition(
 
 DON'T modify arbitrary string literals passed to `Bun.file` or filesystem APIs; they are not resolvable module paths.
 
+For cross-package moves through a barrel, route dynamic imports, `require()` and
+mock factories only when their complete export usage is explicit. Preserve
+unmoved-only calls and barrel `require.resolve()` paths; refuse mixed or unknown
+usage before any writes, including with `--force`. Direct references to the
+moved file still follow the file. Refuse renamed/namespace barrel surfaces
+that the destination does not recreate. Keep call identities and edits column-aware
+so two calls to the same specifier on one line cannot overwrite each other.
+
 ## tsconfig discovery
 
 `tsconfig-discovery.ts` recursively skips `node_modules`, `dist`, `build`, and `.git`; tracks `extends`; and maps files to the most specific config. Call `loadProject(tsconfigPath, targetFile)` when a target file is known.
