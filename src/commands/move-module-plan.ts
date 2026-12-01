@@ -22,10 +22,13 @@ import {
 	serializePackageJson,
 } from "../core/package-deps.ts";
 import { isWithinPath } from "../core/path-utils.ts";
+import { loadProject } from "../core/project.ts";
 import {
 	createResolutionContext,
+	findPackageForPath,
 	isCrossPackageMove,
 	normalizePath,
+	packageNameFromSpecifier,
 } from "../core/resolver.ts";
 import { scanExports, scanModuleReferences } from "../core/scanner.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
@@ -452,6 +455,56 @@ export async function planMoveModule(
 		}
 	}
 
+	let movedContent = originalSourceContent;
+	if (sourceAst) {
+		const internalRefs = context
+			? (graph.imports.get(normalizePath(sourcePath)) ?? [])
+			: scanModuleReferences(sourceAst, sourceProject);
+		const destinationPackage = workspace
+			? findPackageForPath(targetPath, workspace)
+			: null;
+		const destinationConfig = workspace?.packages.find(
+			(pkg) => pkg.name === destinationPackage?.packageName
+		)?.tsconfigPath;
+		const destinationProject =
+			crossPackage && destinationConfig
+				? loadProject(destinationConfig, targetPath)
+				: projectForFile(targetPath);
+		const internal = updateInternalImports(
+			sourceAst,
+			internalRefs,
+			sourcePath,
+			targetPath,
+			sourceProject,
+			program,
+			shouldNormalizeMovedImports,
+			prefer,
+			extensions,
+			workspace,
+			resolutionFor(sourceProject),
+			crossPackage
+				? {
+						project: destinationProject,
+						resolution: resolutionFor(destinationProject),
+					}
+				: undefined
+		);
+		if (internal.errors.length > 0) {
+			return {
+				writes: [],
+				result: {
+					success: false,
+					movedFile: { from: sourcePath, to: targetPath },
+					edits: [],
+					updatedReferences: [],
+					errors: internal.errors,
+				},
+			};
+		}
+		updatedReferences.push(...internal.updates);
+		movedContent = internal.newContent;
+	}
+
 	// Restricted-dependency guardrail (issue #120): compute — read-only — the
 	// dependency entries this move WOULD add to the destination (#118/#119),
 	// then halt BEFORE any file move/write if one is forbidden by the
@@ -466,7 +519,13 @@ export async function planMoveModule(
 				sourcePath,
 				targetPath,
 				sourceProject,
-				workspace
+				workspace,
+				updatedReferences.flatMap(({ newSpecifier }) => {
+					const name = packageNameFromSpecifier(newSpecifier);
+					return name && workspace.packages.some((pkg) => pkg.name === name)
+						? [name]
+						: [];
+				})
 			);
 		} catch {
 			dependencyPlan = null;
@@ -510,34 +569,6 @@ export async function planMoveModule(
 						},
 					};
 				}
-			}
-		}
-	}
-
-	let movedContent = originalSourceContent;
-	if (sourceAst) {
-		const internalRefs = context
-			? (graph.imports.get(normalizePath(sourcePath)) ?? [])
-			: scanModuleReferences(sourceAst, sourceProject);
-		if (internalRefs.length > 0) {
-			// Calculate updated internal imports
-			const { newContent, updates } = updateInternalImports(
-				sourceAst,
-				internalRefs,
-				sourcePath,
-				targetPath,
-				sourceProject,
-				program,
-				shouldNormalizeMovedImports,
-				prefer,
-				extensions,
-				workspace,
-				resolutionFor(sourceProject)
-			);
-
-			if (updates.length > 0) {
-				updatedReferences.push(...updates);
-				movedContent = newContent;
 			}
 		}
 	}

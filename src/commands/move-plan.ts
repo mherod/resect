@@ -5,13 +5,16 @@ import {
 	calculateNewSpecifier,
 	calculateRelativeSpecifier,
 	isRelativeImport,
+	matchPathAlias,
 	normalizePath,
 	type ResolutionContext,
+	resolveMovedAliasSpecifier,
 } from "../core/resolver.ts";
 import {
 	scanBarrelExports,
 	scanExports,
 	type scanModuleReferences,
+	scanModuleSpecifiers,
 } from "../core/scanner.ts";
 import {
 	createSourceFileFromText,
@@ -20,7 +23,7 @@ import {
 import { applyTextChanges } from "../core/text-changes.ts";
 import { findSpecifierLocation } from "../core/updater.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
-import type { UpdatedReference } from "../types/move.ts";
+import type { MoveError, UpdatedReference } from "../types/move.ts";
 import type { ProjectConfig } from "../types.ts";
 import type { ExtensionPolicy, PreferStrategy } from "./option-domains.ts";
 
@@ -35,13 +38,34 @@ export function updateInternalImports(
 	prefer?: PreferStrategy,
 	extensions?: ExtensionPolicy,
 	workspace?: WorkspaceInfo,
-	resolutionContext?: ResolutionContext
-): { newContent: string; updates: UpdatedReference[] } {
+	resolutionContext?: ResolutionContext,
+	destination?: { project: ProjectConfig; resolution?: ResolutionContext }
+): { newContent: string; updates: UpdatedReference[]; errors: MoveError[] } {
 	const changes: { start: number; end: number; newText: string }[] = [];
 	const updates: UpdatedReference[] = [];
+	const errors: MoveError[] = [];
+	const unresolvedAlias = (specifier: string): void => {
+		errors.push({
+			file: sourceFile.fileName,
+			message: `Cannot preserve path alias "${specifier}" from ${newPath}: no supported destination specifier resolves to the original dependency.`,
+			recoverable: false,
+		});
+	};
+	if (destination) {
+		const resolvedSpecifiers = new Set(refs.map((ref) => ref.specifier));
+		for (const specifier of scanModuleSpecifiers(sourceFile)) {
+			if (
+				matchPathAlias(specifier, project) &&
+				!resolvedSpecifiers.has(specifier)
+			) {
+				unresolvedAlias(specifier);
+			}
+		}
+	}
 	const useTransformRelativeDefault = preferRelative && prefer === undefined;
 
 	for (const ref of refs) {
+		let resolvedTarget = ref.resolvedPath;
 		// Calculate what the import should be from the new location.
 		// `preferRelative` is the transform-gated default (#103 C);
 		// `prefer` is the user's explicit `--prefer` strategy (#173), which must
@@ -81,6 +105,7 @@ export function updateInternalImports(
 				resolutionContext
 			);
 			if (sibling) {
+				resolvedTarget = sibling;
 				newSpecifier = calculateRelativeSpecifier(
 					newPath,
 					sibling,
@@ -88,6 +113,24 @@ export function updateInternalImports(
 					extensions
 				);
 			}
+		}
+
+		if (destination && workspace && matchPathAlias(ref.specifier, project)) {
+			const preserved = resolveMovedAliasSpecifier(
+				ref.specifier,
+				newSpecifier,
+				newPath,
+				resolvedTarget,
+				destination.project,
+				workspace,
+				extensions,
+				destination.resolution
+			);
+			if (!preserved) {
+				unresolvedAlias(ref.specifier);
+				continue;
+			}
+			newSpecifier = preserved;
 		}
 
 		if (newSpecifier !== ref.specifier) {
@@ -112,7 +155,7 @@ export function updateInternalImports(
 	// Apply changes using shared utility
 	const newContent = applyTextChanges(sourceFile.text, changes);
 
-	return { newContent, updates };
+	return { newContent, updates, errors };
 }
 
 /**

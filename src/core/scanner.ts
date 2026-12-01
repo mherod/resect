@@ -85,6 +85,25 @@ export function scanModuleReferences(
 	return references;
 }
 
+/** Literal module specifiers, including ones resolution cannot put in the graph. */
+export function scanModuleSpecifiers(sourceFile: ts.SourceFile): string[] {
+	const specifiers = new Set<string>();
+	function visit(node: ts.Node) {
+		const declaration = getDeclarationModuleSpecifier(node);
+		if (declaration) {
+			specifiers.add(declaration.text);
+		} else if (ts.isCallExpression(node) && getCallReferenceType(node)) {
+			const argument = node.arguments[0];
+			if (argument && ts.isStringLiteral(argument)) {
+				specifiers.add(argument.text);
+			}
+		}
+		ts.forEachChild(node, visit);
+	}
+	visit(sourceFile);
+	return [...specifiers];
+}
+
 export interface UnresolvableDiagnostic {
 	specifier: string;
 	line: number;
@@ -216,61 +235,46 @@ function extractReference(
 		return extractExportDeclaration(node, sourceFile, project, context);
 	}
 
-	// Dynamic import: import('...')
 	if (ts.isCallExpression(node)) {
-		if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-			return resolveCallArgument(
-				node,
-				sourceFile,
-				project,
-				"import-dynamic",
-				context
-			);
+		const type = getCallReferenceType(node);
+		if (type === "jest-mock") {
+			return extractMockCallReference(node, sourceFile, project, context);
 		}
-
-		// require('...') or require.resolve('...')
-		if (
-			ts.isIdentifier(node.expression) &&
-			node.expression.text === "require"
-		) {
-			return resolveCallArgument(node, sourceFile, project, "require", context);
-		}
-
-		if (
-			ts.isPropertyAccessExpression(node.expression) &&
-			ts.isIdentifier(node.expression.expression) &&
-			node.expression.expression.text === "require" &&
-			node.expression.name.text === "resolve"
-		) {
-			return resolveCallArgument(
-				node,
-				sourceFile,
-				project,
-				"require-resolve",
-				context
-			);
-		}
-
-		// jest.mock('...'), vi.mock('...'), or bun:test mock.module('...')
-		if (
-			ts.isPropertyAccessExpression(node.expression) &&
-			ts.isIdentifier(node.expression.expression) &&
-			ts.isIdentifier(node.expression.name)
-		) {
-			const obj = node.expression.expression.text;
-			const prop = node.expression.name.text;
-			if (
-				(obj === "jest" || obj === "vi" || obj === "vitest") &&
-				(prop === "mock" || prop === "doMock" || prop === "unmock")
-			) {
-				return extractMockCallReference(node, sourceFile, project, context);
-			}
-			if (obj === "mock" && prop === "module") {
-				return extractMockCallReference(node, sourceFile, project, context);
-			}
+		if (type) {
+			return resolveCallArgument(node, sourceFile, project, type, context);
 		}
 	}
 
+	return null;
+}
+
+function getCallReferenceType(
+	node: ts.CallExpression
+): "import-dynamic" | "require" | "require-resolve" | "jest-mock" | null {
+	if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+		return "import-dynamic";
+	}
+	if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
+		return "require";
+	}
+	if (
+		ts.isPropertyAccessExpression(node.expression) &&
+		ts.isIdentifier(node.expression.expression) &&
+		ts.isIdentifier(node.expression.name)
+	) {
+		const object = node.expression.expression.text;
+		const property = node.expression.name.text;
+		if (object === "require" && property === "resolve") {
+			return "require-resolve";
+		}
+		if (
+			(["jest", "vi", "vitest"].includes(object) &&
+				["mock", "doMock", "unmock"].includes(property)) ||
+			(object === "mock" && property === "module")
+		) {
+			return "jest-mock";
+		}
+	}
 	return null;
 }
 

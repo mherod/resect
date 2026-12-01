@@ -132,7 +132,8 @@ export async function planCrossPackageDependencies(
 	sourcePath: string,
 	targetPath: string,
 	project: ProjectConfig,
-	workspace: WorkspaceInfo
+	workspace: WorkspaceInfo,
+	additionalInternalNames: string[] = []
 ): Promise<CrossPackageDependencyPlan | null> {
 	const sourcePkgRef = findPackageForPath(sourcePath, workspace);
 	const targetPkgRef = findPackageForPath(targetPath, workspace);
@@ -150,7 +151,7 @@ export async function planCrossPackageDependencies(
 	}
 
 	const externalImports = scanExternalImports(sourceAst, project);
-	if (externalImports.length === 0) {
+	if (externalImports.length === 0 && additionalInternalNames.length === 0) {
 		return null;
 	}
 
@@ -160,7 +161,9 @@ export async function planCrossPackageDependencies(
 	// package name is internal; the destination's own package is never a
 	// self-dependency (a barrel self-import is rewritten relative by #121).
 	const workspaceNames = new Set(workspace.packages.map((pkg) => pkg.name));
-	const internalNames: string[] = [];
+	const internalNames = additionalInternalNames.filter(
+		(name) => name !== targetPkg.name
+	);
 	const externalNames: string[] = [];
 	for (const imp of externalImports) {
 		if (imp.packageName === targetPkg.name) {

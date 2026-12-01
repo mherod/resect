@@ -340,6 +340,80 @@ export function calculateNewSpecifier(
 	return oldSpecifier;
 }
 
+/** Preserve an aliased dependency's identity under the moved file's config. */
+export function resolveMovedAliasSpecifier(
+	oldSpecifier: string,
+	proposedSpecifier: string,
+	fromFile: string,
+	targetPath: string,
+	project: ProjectConfig,
+	workspace: WorkspaceInfo,
+	extensions?: ExtensionPolicy,
+	context?: ResolutionContext
+): string | null {
+	const targetPackage = resolvePackageSubpath(targetPath, workspace)?.pkg;
+	const host = context?.host ?? ts.sys;
+	const canonicalPath = (file: string) =>
+		normalizePath(host.realpath?.(file) ?? file);
+	const canonicalTarget = canonicalPath(targetPath);
+	const canonicalPackage = targetPackage
+		? { ...targetPackage, path: canonicalPath(targetPackage.path) }
+		: undefined;
+	const importingPackage = findPackageForPath(fromFile, workspace);
+	const crossesPackage = !(
+		importingPackage && isWithinPath(importingPackage.packagePath, targetPath)
+	);
+	const candidates = [
+		proposedSpecifier,
+		oldSpecifier,
+		findAliasForPath(targetPath, project),
+		targetPackage ? findExplicitFileExport(targetPackage, targetPath) : null,
+		targetPackage ? findWildcardFileExport(targetPackage, targetPath) : null,
+		crossesPackage
+			? null
+			: calculateRelativeSpecifier(
+					fromFile,
+					targetPath,
+					oldSpecifier,
+					extensions
+				),
+	];
+	for (const candidate of candidates) {
+		if (!candidate || (crossesPackage && isRelativeImport(candidate))) {
+			continue;
+		}
+		const resolved = ts.resolveModuleName(
+			candidate,
+			fromFile,
+			project.compilerOptions,
+			host,
+			context?.cache
+		).resolvedModule;
+		if (!resolved) {
+			continue;
+		}
+		if (canonicalPath(resolved.resolvedFileName) === canonicalTarget) {
+			return candidate;
+		}
+		// A public entry can resolve to its built declaration rather than source.
+		// Both files must belong to the same declared target; merely finding a
+		// same-spelled alias or same-named export does not establish identity.
+		if (
+			canonicalPackage &&
+			isDeclaredPackageTarget(candidate, canonicalTarget, canonicalPackage) &&
+			isDeclaredPackageTarget(
+				candidate,
+				canonicalPath(resolved.resolvedFileName),
+				canonicalPackage,
+				false
+			)
+		) {
+			return candidate;
+		}
+	}
+	return null;
+}
+
 /**
  * Find a path alias that can be used to import the given absolute file path
  */
@@ -529,7 +603,8 @@ function updateAliasedSpecifier(
 function isDeclaredPackageTarget(
 	specifier: string,
 	targetPath: string,
-	pkg: WorkspacePackage
+	pkg: WorkspacePackage,
+	everyCondition = true
 ): boolean {
 	if (packageNameFromSpecifier(specifier) !== pkg.name) {
 		return false;
@@ -545,17 +620,19 @@ function isDeclaredPackageTarget(
 	}
 	const targets: string[] = [];
 	collectExportSpecifiers(match.value, targets);
+	const matchesTarget = (target: string) =>
+		expandEntrypointCandidates(
+			pkg.path,
+			target.replaceAll("*", () => match.replacement),
+			pkg.srcDir
+		).some(
+			(candidate) => normalizePath(candidate) === normalizePath(targetPath)
+		);
 	return (
 		targets.length > 0 &&
-		targets.every((target) =>
-			expandEntrypointCandidates(
-				pkg.path,
-				target.replaceAll("*", () => match.replacement),
-				pkg.srcDir
-			).some(
-				(candidate) => normalizePath(candidate) === normalizePath(targetPath)
-			)
-		)
+		(everyCondition
+			? targets.every(matchesTarget)
+			: targets.some(matchesTarget))
 	);
 }
 
