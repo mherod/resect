@@ -82,7 +82,14 @@ const MOVE_OPTIONS = {
 				"Optional path to the project root or tsconfig.json. Omit to auto-resolve the nearest tsconfig that owns the source file",
 		},
 	},
-	workspace: { name: "workspace", key: "workspace", type: "boolean" },
+	workspace: {
+		name: "workspace",
+		key: "workspace",
+		type: "boolean",
+		mcp: {
+			description: "Scan and verify sibling workspace projects too",
+		},
+	},
 	transform: {
 		name: "transform",
 		key: "transform",
@@ -146,6 +153,7 @@ export const MOVE_OPTION_DESCRIPTORS = [
 // Batch is intentionally absent: MCP accepts structured pairs, CLI a JSON path.
 export const MOVE_MCP_OPTION_DESCRIPTORS = [
 	MOVE_OPTIONS.project,
+	MOVE_OPTIONS.workspace,
 	MOVE_OPTIONS.dryRun,
 	MOVE_OPTIONS.force,
 	MOVE_OPTIONS.journal,

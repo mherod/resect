@@ -9,7 +9,6 @@ import {
 } from "../core/duplicate-detection.ts";
 import { isSameDirectoryCaseOnlyRename } from "../core/filesystem-case.ts";
 import {
-	buildDependencyGraph,
 	type DependencyGraph,
 	findAllReferences,
 	findBarrelReExports,
@@ -21,6 +20,7 @@ import {
 	normalizeRestrictedDependencies,
 	serializePackageJson,
 } from "../core/package-deps.ts";
+import { isWithinPath } from "../core/path-utils.ts";
 import {
 	createResolutionContext,
 	isCrossPackageMove,
@@ -54,6 +54,7 @@ import type { ProjectConfig } from "../types.ts";
 import type { CrossPackageDependencyPlan } from "./move-cross-package.ts";
 import { planCrossPackageDependencies } from "./move-cross-package.ts";
 import { updateInternalImports } from "./move-plan.ts";
+import { buildMoveGraph, createMoveProjectLookup } from "./move-workspace.ts";
 import {
 	createCompactStructuredEdit,
 	runMutationPlanning,
@@ -117,6 +118,7 @@ export interface MoveModuleContext {
 	getSourceFile: (filePath: string) => Promise<ts.SourceFile | undefined>;
 	/** Synchronous view of the same session filesystem used by nested lookups. */
 	resolutionHost?: ts.ModuleResolutionHost;
+	projectForFile?: (filePath: string) => ProjectConfig;
 	/** Discard completed independent importer contents while retaining edits. */
 	compactWrites?: boolean;
 }
@@ -133,9 +135,10 @@ export async function planMoveModule(
 	prefer?: PreferStrategy,
 	extensions?: ExtensionPolicy,
 	context?: MoveModuleContext,
-	readSyntaxFile = getGraphSyntaxFile
+	readSyntaxFile = getGraphSyntaxFile,
+	extraProjects: readonly ProjectConfig[] = []
 ): Promise<MoveModulePlan> {
-	if (!context && shouldUsePlanningWorker([project])) {
+	if (!context && shouldUsePlanningWorker([project, ...extraProjects])) {
 		return runMutationPlanning({
 			kind: "move",
 			args: [
@@ -148,6 +151,9 @@ export async function planMoveModule(
 				transformRules,
 				prefer,
 				extensions,
+				undefined,
+				undefined,
+				extraProjects,
 			],
 		});
 	}
@@ -255,8 +261,14 @@ export async function planMoveModule(
 		logger.info("Building dependency graph...");
 	}
 	const graph =
-		context?.graph ??
-		(await buildDependencyGraph(project, { retainProgram: false }));
+		context?.graph ?? (await buildMoveGraph(project, extraProjects));
+	const projectForFile =
+		context?.projectForFile ?? createMoveProjectLookup(project, extraProjects);
+	const sourceProject = projectForFile(sourcePath);
+	const scansWorkspace =
+		context?.projectForFile !== undefined || extraProjects.length > 0;
+	const inWorkspace = (file: string): boolean =>
+		!(workspace && scansWorkspace) || isWithinPath(workspace.root, file);
 
 	// Determine if this is a cross-package move early (needed for ref collection strategy)
 	const crossPackage = workspace
@@ -275,15 +287,19 @@ export async function planMoveModule(
 	// barrel's re-export is removed, so consumers need their package imports updated.
 	// For same-package moves: use only direct references so barrel consumers are NOT
 	// rewritten — the barrel's updated re-export keeps consumers working unchanged.
-	const references = crossPackage
-		? findAllReferences(sourcePath, graph)
-		: (graph.importedBy.get(normalizePath(sourcePath)) ?? []);
+	const references = (
+		crossPackage
+			? findAllReferences(sourcePath, graph)
+			: (graph.importedBy.get(normalizePath(sourcePath)) ?? [])
+	).filter(({ sourceFile }) => inWorkspace(sourceFile));
 	if (verbose) {
 		logger.info(`Found ${references.length} references to update`);
 	}
 
 	// Find barrel files that re-export the source
-	const barrelFiles = findBarrelReExports(sourcePath, graph);
+	const barrelFiles = findBarrelReExports(sourcePath, graph).filter(
+		inWorkspace
+	);
 	if (verbose && barrelFiles.length > 0) {
 		logger.info(`Found ${barrelFiles.length} barrel file(s) to update`);
 	}
@@ -299,9 +315,21 @@ export async function planMoveModule(
 	// Also need to update imports WITHIN the file being moved.
 	// Syntax and barrel export names need no repository-wide type checker.
 	const resolutionHost = context?.resolutionHost;
-	const resolutionContext = resolutionHost
-		? createResolutionContext(project, resolutionHost)
-		: undefined;
+	const resolutions = new Map<
+		ProjectConfig,
+		ReturnType<typeof createResolutionContext>
+	>();
+	const resolutionFor = (owner: ProjectConfig) => {
+		if (!resolutionHost) {
+			return undefined;
+		}
+		let resolution = resolutions.get(owner);
+		if (!resolution) {
+			resolution = createResolutionContext(owner, resolutionHost);
+			resolutions.set(owner, resolution);
+		}
+		return resolution;
+	};
 	const program = {
 		getSourceFile: (file: string) => {
 			if (!resolutionHost) {
@@ -436,7 +464,7 @@ export async function planMoveModule(
 				sourceAst,
 				sourcePath,
 				targetPath,
-				project,
+				sourceProject,
 				workspace
 			);
 		} catch {
@@ -489,7 +517,7 @@ export async function planMoveModule(
 	if (sourceAst) {
 		const internalRefs = context
 			? (graph.imports.get(normalizePath(sourcePath)) ?? [])
-			: scanModuleReferences(sourceAst, project);
+			: scanModuleReferences(sourceAst, sourceProject);
 		if (internalRefs.length > 0) {
 			// Calculate updated internal imports
 			const { newContent, updates } = updateInternalImports(
@@ -497,13 +525,13 @@ export async function planMoveModule(
 				internalRefs,
 				sourcePath,
 				targetPath,
-				project,
+				sourceProject,
 				program,
 				shouldNormalizeMovedImports,
 				prefer,
 				extensions,
 				workspace,
-				resolutionContext
+				resolutionFor(sourceProject)
 			);
 
 			if (updates.length > 0) {
@@ -532,17 +560,18 @@ export async function planMoveModule(
 				continue;
 			}
 
+			const importerProject = projectForFile(filePath);
 			const { newContent, updates } = updateFileReferences(
 				fileAst,
 				refs,
 				sourcePath,
 				targetPath,
-				project,
+				importerProject,
 				workspace,
 				movedFileExports,
 				prefer,
 				extensions,
-				resolutionContext
+				resolutionFor(importerProject)
 			);
 
 			if (updates.length > 0) {
@@ -576,15 +605,16 @@ export async function planMoveModule(
 				continue;
 			}
 
+			const barrelProject = projectForFile(barrelPath);
 			const { newContent, updates } = updateBarrelExports(
 				barrelAst,
 				sourcePath,
 				targetPath,
-				project,
+				barrelProject,
 				workspace,
 				prefer,
 				extensions,
-				resolutionContext
+				resolutionFor(barrelProject)
 			);
 
 			if (updates.length > 0) {

@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
 import type { BarrelScan } from "../types/barrel.ts";
-import { CLI, captureOutput, cleanup, makeFixture } from "./__test-helpers.ts";
 import {
+	CLI,
+	captureOutput,
+	cleanup,
+	initializeGitRepository,
+	makeFixture,
+} from "./__test-helpers.ts";
+import {
+	analyzeBarrels,
 	type BarrelReportContext,
 	barrelCommand,
 	barrelReportToJson,
@@ -229,6 +236,76 @@ describe("buildBarrelReport", () => {
 });
 
 describe("barrel command coverage", () => {
+	test("prunes ignored barrels and consumers while preserving other generated barrels", async () => {
+		const dir = await makeFixture(
+			"barrel-ignored-consumer",
+			{
+				"tsconfig.json": JSON.stringify({
+					compilerOptions: { strict: true, outDir: "compiled" },
+					files: [
+						"src/index.ts",
+						"src/value.ts",
+						"ignored/index.ts",
+						"ignored/consumer.ts",
+						"compiled/index.ts",
+						".next/types/routes.d.ts",
+					],
+				}),
+				".gitignore": "ignored/\n",
+				"src/index.ts": 'export { value } from "./value";\n',
+				"src/value.ts": "export const value = 1;\n",
+				"ignored/index.ts": 'export { value } from "../src/value";\n',
+				"ignored/consumer.ts":
+					'import { value } from "../src/index";\nexport const used = value;\n',
+				"compiled/index.ts": 'export { value } from "../src/value";\n',
+				".next/types/routes.d.ts": 'export { value } from "../../src/value";\n',
+			},
+			{ outsideRepo: true }
+		);
+		try {
+			await initializeGitRepository(dir, { branch: "main", commit: false });
+			const defaults = await analyzeBarrels({ directory: dir });
+			const defaultReport = barrelReportToJson(
+				defaults.report,
+				defaults.baseDir
+			);
+			expect(defaultReport.barrels.map(({ barrel }) => barrel).sort()).toEqual([
+				".next/types/routes.d.ts",
+				"compiled/index.ts",
+				"src/index.ts",
+			]);
+			expect(defaultReport.barrels).toContainEqual(
+				expect.objectContaining({ barrel: "src/index.ts", consumers: 0 })
+			);
+			expect(defaultReport.warnings).toEqual([
+				expect.stringContaining("Excluded 2 non-source file(s)"),
+			]);
+
+			const explicit = await analyzeBarrels({
+				directory: dir,
+				includeIgnored: true,
+			});
+			const explicitReport = barrelReportToJson(
+				explicit.report,
+				explicit.baseDir
+			);
+			expect(explicitReport.barrels.map(({ barrel }) => barrel).sort()).toEqual(
+				[
+					".next/types/routes.d.ts",
+					"compiled/index.ts",
+					"ignored/index.ts",
+					"src/index.ts",
+				]
+			);
+			expect(explicitReport.barrels).toContainEqual(
+				expect.objectContaining({ barrel: "src/index.ts", consumers: 1 })
+			);
+			expect(explicitReport.warnings).toEqual([]);
+		} finally {
+			await cleanup(dir);
+		}
+	});
+
 	// @BDD: BARL-001-Verified
 	// @BDD: BARL-002-Verified
 	test("filters framework metadata barrels consistently in JSON and human output", async () => {

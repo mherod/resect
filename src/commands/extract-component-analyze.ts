@@ -1,10 +1,7 @@
 import path from "node:path";
 import ts from "typescript";
-import {
-	createProgram,
-	loadProject,
-	resolveTsConfig,
-} from "../core/project.ts";
+import { createProgram } from "../core/project.ts";
+import { resolveProjectContext } from "../core/project-context.ts";
 import {
 	type ExtractComponentOptions,
 	resolveJsxTsNode,
@@ -216,28 +213,45 @@ export function classifyFreeVariables(
 	};
 }
 
-/**
- * Locate the target JSX node, build the shared program/checker in a single
- * `createProgram` pass (mirroring `analyze`), and classify its free variables.
- * Read-only: parses + type-checks, writes nothing.
- */
-export function analyzeExtractComponentFreeVariables(
-	options: ExtractComponentOptions
-): FreeVariableReport {
+/** Resolve and classify a JSX subtree once for a single extraction. */
+export function prepareExtractComponent(
+	options: Pick<ExtractComponentOptions, "file" | "project" | "selector">
+) {
 	const absolutePath = path.resolve(options.file);
-	const tsconfigPath = resolveTsConfig(
-		options.project,
-		path.dirname(absolutePath)
-	);
-	if (!tsconfigPath) {
+	const context = resolveProjectContext({
+		project: options.project,
+		searchPath: path.dirname(absolutePath),
+		targetFile: absolutePath,
+	});
+	if (!context) {
 		throw new Error("Could not find tsconfig.json");
 	}
-	const project = loadProject(tsconfigPath, absolutePath);
+	const { project } = context;
 	const program = createProgram(project, [absolutePath]);
 	const sourceFile = program.getSourceFile(absolutePath);
 	if (!sourceFile) {
 		throw new Error(`Could not parse file: ${absolutePath}`);
 	}
 	const jsxNode = resolveJsxTsNode(sourceFile, options.selector);
-	return classifyFreeVariables(jsxNode, sourceFile, program.getTypeChecker());
+	const checker = program.getTypeChecker();
+	const classification = classifyFreeVariables(jsxNode, sourceFile, checker);
+	return {
+		absolutePath,
+		project,
+		sourceFile,
+		jsxNode,
+		checker,
+		classification,
+	};
+}
+
+export type PreparedExtractComponent = ReturnType<
+	typeof prepareExtractComponent
+>;
+
+/** Resolve the target JSX node in the project's Program and classify its free variables. */
+export function analyzeExtractComponentFreeVariables(
+	options: ExtractComponentOptions
+): FreeVariableReport {
+	return prepareExtractComponent(options).classification;
 }

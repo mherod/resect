@@ -32,6 +32,41 @@ function configPaths(discovery: ProjectDiscovery, baseDir: string): string[] {
 }
 
 describe("discoverProject cache", () => {
+	test("evicts older ownership maps when aggregate config membership exceeds the budget", async () => {
+		const dir = await mkdtemp(path.join(tmpdir(), "resect-discovery-weight-"));
+		try {
+			const roots = ["first", "second", "third"].map((name) =>
+				path.join(dir, name)
+			);
+			const files = Array.from(
+				{ length: 4000 },
+				(_, index) => `src/file-${index}.ts`
+			);
+			for (const root of roots) {
+				await mkdir(root);
+				await writeFile(
+					path.join(root, "tsconfig.json"),
+					JSON.stringify({ files })
+				);
+			}
+			const [first, second, third] = roots;
+			if (!(first && second && third)) {
+				throw new Error("Expected three discovery fixtures");
+			}
+			const firstDiscovery = discoverProject(first);
+			const secondDiscovery = discoverProject(second);
+			expect(secondDiscovery.fileOwnership.size).toBe(files.length);
+			expect(discoverProject(first)).toBe(firstDiscovery);
+			discoverProject(third);
+			expect(discoverProject(first)).toBe(firstDiscovery);
+			const rebuilt = discoverProject(second);
+			expect(rebuilt).not.toBe(secondDiscovery);
+			expect(rebuilt).toEqual(secondDiscovery);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+
 	test("rebuilds discovery when a tsconfig's content changes (same tsconfig set)", async () => {
 		const dir = await mkdtemp(path.join(tmpdir(), "resect-discovery-content-"));
 		try {

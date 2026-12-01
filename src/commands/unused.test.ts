@@ -1590,7 +1590,7 @@ describe("unused non-source exclusion", () => {
 		}
 	});
 
-	test("includeIgnored restores the ignored consumer's usage edge", async () => {
+	test("includeIgnored restores usage edges while keeping ignored files out of candidates", async () => {
 		const dir = await makeIgnoredConsumerProject();
 		try {
 			const report = await findUnusedExports(dir, { includeIgnored: true });
@@ -1598,6 +1598,11 @@ describe("unused non-source exclusion", () => {
 
 			expect(deadNames).not.toContain("onlyUsedByBuildOutput");
 			expect(report.excludedNonSourceFileCount).toBe(0);
+			expect(report.scannedFileCount).toBe(3);
+			expect(report.totalFiles).toBe(2);
+			expect(report.unused.map(({ file }) => file)).not.toContain(
+				path.join(dir, "dist/bundle.d.ts")
+			);
 		} finally {
 			await cleanup(dir);
 		}

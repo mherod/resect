@@ -115,6 +115,7 @@ export function registerMutationTools(server: McpServer): void {
 			target,
 			batch,
 			project,
+			workspace,
 			dryRun,
 			force,
 			journal,
@@ -135,6 +136,7 @@ export function registerMutationTools(server: McpServer): void {
 					return moveBatchTool({
 						batch,
 						project,
+						workspace,
 						dryRun: dryRun ?? true,
 						force: force ?? false,
 						journal: journal ?? false,
@@ -152,6 +154,7 @@ export function registerMutationTools(server: McpServer): void {
 					source,
 					target,
 					project,
+					workspace,
 					dryRun: dryRun ?? true,
 					force: force ?? false,
 					journal: journal ?? false,

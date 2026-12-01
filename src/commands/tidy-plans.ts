@@ -21,6 +21,7 @@ import type {
 } from "../types/tidy.ts";
 import type { ProjectConfig } from "../types.ts";
 import { setupCommandContext } from "./command-context.ts";
+import { MoveSession } from "./move-session.ts";
 
 export const DEFAULT_MAX_CHANGES = 50;
 export const FIX_WRITE_CONCURRENCY = 4;
@@ -625,15 +626,9 @@ export async function previewPlannedTidyEdits(
 		(edit): edit is StructuredEdit => edit !== undefined
 	);
 	if (moves.length > 0) {
-		const { moveModule } = await import("./move.ts");
+		const session = await MoveSession.create(project, true);
 		for (const move of moves) {
-			const result = await moveModule(
-				move.source,
-				move.target,
-				project,
-				true,
-				false
-			);
+			const result = await session.move(move.source, move.target);
 			if (result.success) {
 				edits.push(...result.edits);
 			}

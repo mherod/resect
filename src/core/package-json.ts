@@ -11,9 +11,16 @@ import { getRuntime } from "../runtime/index.ts";
 export async function readPackageJson<T = Record<string, unknown>>(
 	filePath: string
 ): Promise<T | null> {
+	return (await readPackageJsonWithSize<T>(filePath))?.value ?? null;
+}
+
+/** Capture the manifest's source length for caches that retain the raw object. */
+export async function readPackageJsonWithSize<T = Record<string, unknown>>(
+	filePath: string
+): Promise<{ value: T; charCount: number } | null> {
 	try {
 		const content = await getRuntime().fs.readFile(filePath);
-		return JSON.parse(content) as T;
+		return { value: JSON.parse(content) as T, charCount: content.length };
 	} catch {
 		return null;
 	}

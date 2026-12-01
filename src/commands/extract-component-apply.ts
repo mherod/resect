@@ -5,11 +5,6 @@ import { removeExtension } from "../core/constants.ts";
 import { checkRollbackSafeWorktree } from "../core/git.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import {
-	createProgram,
-	loadProject,
-	resolveTsConfig,
-} from "../core/project.ts";
-import {
 	calculateRelativeSpecifier,
 	isRelativeImport,
 } from "../core/resolver.ts";
@@ -21,15 +16,13 @@ import {
 import { applyTextChanges, type TextChange } from "../core/text-changes.ts";
 import { getRuntime } from "../runtime/index.ts";
 import {
-	classifyFreeVariables,
 	type FreeVariableReport,
+	type PreparedExtractComponent,
 	type PropCandidate,
+	prepareExtractComponent,
 	type UnliftableHook,
 } from "./extract-component-analyze.ts";
-import {
-	type ExtractComponentOptions,
-	resolveJsxTsNode,
-} from "./extract-component-locate.ts";
+import type { ExtractComponentOptions } from "./extract-component-locate.ts";
 import { collectPropTypeSymbols } from "./extract-component-type-imports.ts";
 
 /** Names derived deterministically from the destination module's basename. */
@@ -298,38 +291,21 @@ export function generateComponentModule(params: {
 	};
 }
 
-/**
- * Locate the target JSX node, build the shared program/checker, classify the
- * free variables, and generate the extracted component module text. Read-only:
- * returns the module text in memory; writing + call-site rewrite land in #110.
- */
+/** Generate the extracted component module text in memory. */
 export function buildExtractComponentModule(
 	options: ExtractComponentOptions
 ): ComponentCodegenResult {
-	const absolutePath = path.resolve(options.file);
-	const tsconfigPath = resolveTsConfig(
-		options.project,
-		path.dirname(absolutePath)
+	return buildPreparedComponentModule(
+		prepareExtractComponent(options),
+		options.newFile
 	);
-	if (!tsconfigPath) {
-		throw new Error("Could not find tsconfig.json");
-	}
-	const project = loadProject(tsconfigPath, absolutePath);
-	const program = createProgram(project, [absolutePath]);
-	const sourceFile = program.getSourceFile(absolutePath);
-	if (!sourceFile) {
-		throw new Error(`Could not parse file: ${absolutePath}`);
-	}
-	const checker = program.getTypeChecker();
-	const jsxNode = resolveJsxTsNode(sourceFile, options.selector);
-	const classification = classifyFreeVariables(jsxNode, sourceFile, checker);
-	return generateComponentModule({
-		jsxNode,
-		sourceFile,
-		checker,
-		classification,
-		newFile: options.newFile,
-	});
+}
+
+export function buildPreparedComponentModule(
+	prepared: PreparedExtractComponent,
+	newFile: string
+): ComponentCodegenResult {
+	return generateComponentModule({ ...prepared, newFile });
 }
 
 export interface ExtractComponentWrite {
@@ -518,27 +494,22 @@ export function planExtractComponentWrites(params: {
 export async function executeExtractComponent(
 	options: ExtractComponentOptions
 ): Promise<ExtractComponentApplyResult> {
+	return executePreparedExtractComponent(
+		prepareExtractComponent(options),
+		options
+	);
+}
+
+/** Apply a prepared extraction without analyzing the source a second time. */
+export async function executePreparedExtractComponent(
+	prepared: PreparedExtractComponent,
+	options: Pick<ExtractComponentOptions, "newFile" | "dryRun" | "force">
+): Promise<ExtractComponentApplyResult> {
 	const dryRun = options.dryRun ?? false;
 	const force = options.force ?? false;
-	const absolutePath = path.resolve(options.file);
+	const { absolutePath, project, sourceFile, jsxNode, classification } =
+		prepared;
 	const newFileAbs = path.resolve(options.newFile);
-
-	const tsconfigPath = resolveTsConfig(
-		options.project,
-		path.dirname(absolutePath)
-	);
-	if (!tsconfigPath) {
-		throw new Error("Could not find tsconfig.json");
-	}
-	const project = loadProject(tsconfigPath, absolutePath);
-	const program = createProgram(project, [absolutePath]);
-	const sourceFile = program.getSourceFile(absolutePath);
-	if (!sourceFile) {
-		throw new Error(`Could not parse file: ${absolutePath}`);
-	}
-	const checker = program.getTypeChecker();
-	const jsxNode = resolveJsxTsNode(sourceFile, options.selector);
-	const classification = classifyFreeVariables(jsxNode, sourceFile, checker);
 	const { componentName } = componentNamesFromNewFile(options.newFile);
 
 	const base = {
@@ -568,13 +539,7 @@ export async function executeExtractComponent(
 		};
 	}
 
-	const codegen = generateComponentModule({
-		jsxNode,
-		sourceFile,
-		checker,
-		classification,
-		newFile: options.newFile,
-	});
+	const codegen = buildPreparedComponentModule(prepared, options.newFile);
 	const plan = planExtractComponentWrites({
 		sourceFile,
 		jsxNode,

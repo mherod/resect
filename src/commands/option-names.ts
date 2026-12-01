@@ -49,4 +49,7 @@ export type OptionName =
 	| "transform"
 	| "batch"
 	| "extensions"
-	| "include-ignored";
+	| "include-ignored"
+	| "move-source"
+	| "move-target"
+	| "node";

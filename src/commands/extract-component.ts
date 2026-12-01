@@ -1,12 +1,11 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
 import {
-	analyzeExtractComponentFreeVariables,
 	type FreeVariableReport,
+	prepareExtractComponent,
 } from "./extract-component-analyze.ts";
 import {
-	buildExtractComponentModule,
-	type ComponentCodegenResult,
+	buildPreparedComponentModule,
 	type ExtractComponentApplyResult,
 	executeExtractComponent,
 } from "./extract-component-apply.ts";
@@ -118,39 +117,59 @@ function printExtractComponentResult(
 	}
 }
 
-function printExtractComponentDryRun(options: ExtractComponentOptions): void {
-	const { file, selector, newFile, json } = options;
-	const absolutePath = path.resolve(file);
+interface ExtractComponentPreview {
+	report: ExtractComponentReport;
+	classification: FreeVariableReport | null;
+	classificationError: string | null;
+	generatedModule: string | null;
+}
 
-	let report: ExtractComponentReport;
+/** Preview the target, with a locate-only result if project analysis fails. */
+export function previewExtractComponent(
+	options: ExtractComponentOptions
+): ExtractComponentPreview {
+	const { file, selector, newFile } = options;
+	// Validate the target independently of the project's compiler settings.
+	const report = locateExtractComponentTarget(
+		path.resolve(file),
+		selector,
+		newFile
+	);
 	try {
-		report = locateExtractComponentTarget(absolutePath, selector, newFile);
+		const prepared = prepareExtractComponent(options);
+		const { classification } = prepared;
+		return {
+			report,
+			classification,
+			classificationError: null,
+			generatedModule: classification.blocked
+				? null
+				: buildPreparedComponentModule(prepared, newFile).moduleText,
+		};
+	} catch (error) {
+		return {
+			report,
+			classification: null,
+			classificationError:
+				error instanceof Error ? error.message : String(error),
+			generatedModule: null,
+		};
+	}
+}
+
+function printExtractComponentDryRun(options: ExtractComponentOptions): void {
+	let preview: ExtractComponentPreview;
+	try {
+		preview = previewExtractComponent(options);
 	} catch (error) {
 		logger.error(error instanceof Error ? error.message : String(error));
 		process.exit(1);
 	}
 
-	// Free-variable classification (#108) and codegen (#109) require the
-	// type-checker, so they only run when the file resolves to a tsconfig
-	// project. Degrade gracefully when it doesn't — the locate report is still
-	// useful on its own. Codegen is suppressed when extraction is blocked by
-	// unliftable hooks.
-	let classification: FreeVariableReport | null = null;
-	let classificationError: string | null = null;
-	let codegen: ComponentCodegenResult | null = null;
-	try {
-		codegen = buildExtractComponentModule(options);
-		classification = analyzeExtractComponentFreeVariables(options);
-	} catch (error) {
-		classificationError =
-			error instanceof Error ? error.message : String(error);
-	}
-	const generatedModule =
-		classification && !classification.blocked
-			? (codegen?.moduleText ?? null)
-			: null;
+	const { report, classification, classificationError, generatedModule } =
+		preview;
 
-	if (json) {
+	if (options.json) {
 		logger.info(
 			JSON.stringify({ ...report, classification, generatedModule }, null, 2)
 		);

@@ -35,17 +35,20 @@ export class MoveGraphUpdater {
 	private readonly graph: DependencyGraph;
 	private readonly project: ProjectConfig;
 	private readonly getSourceFile: MoveSourceReader;
+	private readonly projectForFile: (file: string) => ProjectConfig;
 	private readonly fileOrder = new Map<string, number>();
 	private nextOrder = 0;
 
 	constructor(
 		graph: DependencyGraph,
 		project: ProjectConfig,
-		getSourceFile: MoveSourceReader
+		getSourceFile: MoveSourceReader,
+		projectForFile = (_file: string) => project
 	) {
 		this.graph = graph;
 		this.project = project;
 		this.getSourceFile = getSourceFile;
+		this.projectForFile = projectForFile;
 		for (const file of graph.imports.keys()) {
 			this.fileOrder.set(file, this.nextOrder++);
 		}
@@ -54,7 +57,7 @@ export class MoveGraphUpdater {
 	/** Prepare syntax first, then replace only affected forward/reverse/barrel entries. */
 	async update(
 		result: MoveResult,
-		resolution = createResolutionContext(this.project)
+		resolutionHost?: ts.ModuleResolutionHost
 	): Promise<void> {
 		if (!result.success) {
 			return;
@@ -72,8 +75,18 @@ export class MoveGraphUpdater {
 			}
 		}
 		const updates = new Map<string, FileUpdate>();
+		const resolutions = new Map<ProjectConfig, ResolutionContext>();
 		for (const file of files) {
-			updates.set(file, await this.scan(file, source, target, resolution));
+			const project = this.projectForFile(file);
+			let resolution = resolutions.get(project);
+			if (!resolution) {
+				resolution = createResolutionContext(project, resolutionHost);
+				resolutions.set(project, resolution);
+			}
+			updates.set(
+				file,
+				await this.scan(file, source, target, project, resolution)
+			);
 		}
 
 		// All fallible reads finish before any graph or cache state changes.
@@ -124,6 +137,7 @@ export class MoveGraphUpdater {
 		file: string,
 		source: string,
 		target: string,
+		project: ProjectConfig,
 		resolution: ResolutionContext
 	): Promise<FileUpdate> {
 		const previous = file === target ? source : file;
@@ -131,15 +145,14 @@ export class MoveGraphUpdater {
 		const syntax = await this.getSourceFile(file);
 		if (syntax) {
 			return {
-				references: scanModuleReferences(syntax, this.project, resolution),
-				barrels: scanBarrelExports(syntax, this.project, resolution).map(
+				references: scanModuleReferences(syntax, project, resolution),
+				barrels: scanBarrelExports(syntax, project, resolution).map(
 					({ resolvedPath }) => normalizePath(resolvedPath)
 				),
 				metadata: this.graph.sourceMetadata
 					? {
 							exports: scanExports(syntax),
-							compilerOptions:
-								metadata?.compilerOptions ?? this.project.compilerOptions,
+							compilerOptions: project.compilerOptions,
 						}
 					: undefined,
 			};

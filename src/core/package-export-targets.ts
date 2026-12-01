@@ -1,4 +1,6 @@
 import path from "node:path";
+import { getRuntime } from "../runtime/index.ts";
+import { normalizeRestrictedDependencies } from "./package-deps.ts";
 import { isWithinPath } from "./path-utils.ts";
 
 export const PACKAGE_SOURCE_EXTENSIONS = [
@@ -115,4 +117,185 @@ export function subpathBarrelCandidates(
 		result.set(key, [...candidates]);
 	}
 	return result;
+}
+
+export interface PackageExportTarget {
+	subpath: string;
+	conditions: string[];
+	target: string | null;
+}
+
+export function isTypeExportCondition(condition: string): boolean {
+	return condition === "types" || condition.startsWith("types@");
+}
+
+/** Capture a single nonempty Node exports wildcard. */
+export function matchPackageExportWildcard(
+	pattern: string,
+	value: string
+): string | undefined {
+	const star = pattern.indexOf("*");
+	if (star === -1 || pattern.indexOf("*", star + 1) !== -1) {
+		return undefined;
+	}
+	const prefix = pattern.slice(0, star);
+	const suffix = pattern.slice(star + 1);
+	if (
+		value.length > prefix.length + suffix.length &&
+		value.startsWith(prefix) &&
+		value.endsWith(suffix)
+	) {
+		return value.slice(prefix.length, value.length - suffix.length);
+	}
+	return undefined;
+}
+
+/** Pick the exact export or the longest matching prefix, then longest pattern. */
+export function matchPackageExportSubpath(
+	targets: readonly PackageExportTarget[],
+	subpath: string
+): PackageExportTarget[] {
+	const exact = targets.filter((target) => target.subpath === subpath);
+	if (exact.length > 0) {
+		return exact;
+	}
+	let best:
+		| { pattern: string; value: string; prefixLength: number }
+		| undefined;
+	for (const { subpath: pattern } of targets) {
+		const value = matchPackageExportWildcard(pattern, subpath);
+		const prefixLength = pattern.indexOf("*");
+		if (
+			value !== undefined &&
+			(!best ||
+				prefixLength > best.prefixLength ||
+				(prefixLength === best.prefixLength &&
+					pattern.length > best.pattern.length))
+		) {
+			best = { pattern, value, prefixLength };
+		}
+	}
+	if (!best) {
+		return [];
+	}
+	const { pattern, value } = best;
+	return targets
+		.filter((target) => target.subpath === pattern)
+		.map((entry) => ({
+			...entry,
+			subpath,
+			target: entry.target?.replaceAll("*", () => value) ?? null,
+		}));
+}
+
+export interface PackageExportManifest {
+	directory: string;
+	name: string | null;
+	hasExports: boolean;
+	targets: PackageExportTarget[];
+	issues: string[];
+	restrictedDependencies: string[];
+}
+
+type ManifestReader = (
+	file: string
+) => string | undefined | Promise<string | undefined>;
+
+export async function loadPackageExportManifest(
+	directory: string,
+	readFile: ManifestReader = async (file) => getRuntime().fs.readFile(file)
+): Promise<PackageExportManifest> {
+	const report: PackageExportManifest = {
+		directory: path.resolve(directory),
+		name: null,
+		hasExports: false,
+		targets: [],
+		issues: [],
+		restrictedDependencies: [],
+	};
+	const file = path.join(report.directory, "package.json");
+	let manifest: unknown;
+	try {
+		const text = await readFile(file);
+		manifest = text === undefined ? undefined : JSON.parse(text);
+	} catch (error) {
+		report.issues.push(`Could not read ${file}: ${String(error)}`);
+		return report;
+	}
+	if (!isObject(manifest)) {
+		report.issues.push(`Expected a package manifest object in ${file}`);
+		return report;
+	}
+	report.name = typeof manifest.name === "string" ? manifest.name : null;
+	const restrictions = manifest.restrictedDependencies;
+	report.restrictedDependencies = normalizeRestrictedDependencies(restrictions);
+	if (
+		restrictions !== undefined &&
+		(!Array.isArray(restrictions) ||
+			restrictions.some((entry) => typeof entry !== "string" || !entry.trim()))
+	) {
+		report.issues.push(
+			`Expected restrictedDependencies to list package names in ${file}`
+		);
+	}
+	// Node treats a null top-level exports field like an absent field.
+	report.hasExports =
+		manifest.exports !== undefined && manifest.exports !== null;
+	if (report.hasExports) {
+		collectExports(manifest.exports, report);
+	} else {
+		const main = typeof manifest.main === "string" ? manifest.main : "index.js";
+		const target = main.startsWith("./") ? main : `./${main}`;
+		report.targets.push({ subpath: ".", conditions: [], target });
+	}
+	return report;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function collectExports(value: unknown, report: PackageExportManifest): void {
+	if (
+		isObject(value) &&
+		Object.keys(value).some((key) => key.startsWith("."))
+	) {
+		for (const [subpath, target] of Object.entries(value)) {
+			if (subpath === "." || subpath.startsWith("./")) {
+				collectTargets(target, subpath, [], report);
+			} else {
+				report.issues.push(`Invalid package export subpath ${subpath}`);
+			}
+		}
+		return;
+	}
+	collectTargets(value, ".", [], report);
+}
+
+function collectTargets(
+	value: unknown,
+	subpath: string,
+	conditions: string[],
+	report: PackageExportManifest
+): void {
+	if (value === null || typeof value === "string") {
+		report.targets.push({ subpath, conditions, target: value });
+		return;
+	}
+	if (Array.isArray(value)) {
+		if (value.length === 0) {
+			report.targets.push({ subpath, conditions, target: null });
+		}
+		for (const item of value) {
+			collectTargets(item, subpath, conditions, report);
+		}
+		return;
+	}
+	if (isObject(value)) {
+		for (const [condition, target] of Object.entries(value)) {
+			collectTargets(target, subpath, [...conditions, condition], report);
+		}
+		return;
+	}
+	report.issues.push(`Invalid package export target for ${subpath}`);
 }

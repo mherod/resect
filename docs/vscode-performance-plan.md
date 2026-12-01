@@ -351,3 +351,42 @@ Evidence: `/private/tmp/resect-vscode-job5-final`, compared against
 and first acceptance directories are retained, including the original failed
 baseline. The full suite passed 1,305 tests; focused `typeRoots` and verification
 checks passed after the final preflight adjustment.
+
+## Cross-project MCP cache retention
+
+[Resect #260](https://github.com/mherod/resect/issues/260) adds independent
+weight budgets for dependency graphs, tsconfig discovery, and hydrated
+workspace roots. The budgets count retained records plus estimates for Program
+source text and raw package manifests. The existing 32-entry caps also apply.
+
+On 2026-11-28, the [cross-project harness](../scripts/benchmarks/README.md#cross-project-mcp-retention)
+generated 15 distinct projects with 14,975 source files in total using seed
+260. Each fresh stdio MCP server handled three sequential rounds of `audit`,
+`unused`, and `similar`. The five-project workload used the first 4,950 files
+across five roots. Each version ran three fresh servers per workload, on
+Darwin 25.5.0 arm64, Apple M4 Pro with 24 GiB RAM, and Bun 1.4.2. The OS file
+cache was uncontrolled. Round 1 is cold at the server level and rounds 2–3 are
+warm. All 540 candidate reports exactly matched the baseline after replacing
+the generated corpus path. No calls launched a disposable process.
+
+| Workload | Worst baseline native peak | Worst candidate native peak | Ceiling |
+|---|---:|---:|---:|
+| 15 projects | 625,147,904 bytes | 570,523,648 bytes | 2,000,000,000 bytes |
+| Five projects | 511,344,640 bytes | 523,141,120 bytes | 2,000,000,000 bytes |
+
+| Tool | Baseline cold median | Candidate cold median | Baseline warm median / p95 | Candidate warm median / p95 |
+|---|---:|---:|---:|---:|
+| `audit` | 818.9 ms | 392.2 ms | 45.1 / 166.5 ms | 38.6 / 49.7 ms |
+| `unused` | 432.7 ms | 299.4 ms | 418.1 / 1,348.2 ms | 265.8 / 359.2 ms |
+| `similar` | 342.4 ms | 272.5 ms | 341.2 / 826.2 ms | 274.6 / 303.4 ms |
+
+The five-project warm sample contains 30 calls per tool. The observed median
+and p95 were lower for all three tools. Baseline timings varied between runs,
+so use the results as a warm-latency check for this workload.
+
+The baseline revision was `cedf108ff38841226a7ab5a72a5e114903f11a06`.
+The candidate ran from the working tree based on that revision with a server
+source SHA-256 of `7bc260f9ad57816a0c72a975f9c0eab89b8415f9b41d0e893b008d1b6390e626`.
+The baseline and candidate receipts, including each call's timing and output
+hash, were stored in `baseline-final` and `candidate` under
+`/tmp/resect-260-evidence.uN6hc1Fz`.

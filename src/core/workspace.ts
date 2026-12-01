@@ -8,11 +8,12 @@ import {
 	MAX_PROJECT_CACHE_ENTRIES,
 	setCacheEntry,
 	touchCacheEntry,
+	WeightedLruCache,
 } from "./bounded-cache.ts";
 import { mapConcurrent } from "./concurrency.ts";
 import { EXPORT_STATEMENT_PATTERN } from "./constants.ts";
 import { subpathBarrelCandidates } from "./package-export-targets.ts";
-import { readPackageJson } from "./package-json.ts";
+import { readPackageJson, readPackageJsonWithSize } from "./package-json.ts";
 import { fileMtimeMs, samePathSet } from "./path-utils.ts";
 
 export interface WorkspacePackage {
@@ -89,6 +90,8 @@ export const WORKSPACE_HYDRATION_CONCURRENCY = 4;
 
 const NEGATIVE_WORKSPACE_CACHE_TTL_MS = 2000;
 const WORKSPACE_PACKAGE_REGLOB_INTERVAL_MS = 2000;
+const MAX_WORKSPACE_CACHE_RECORDS = 16_000;
+const MANIFEST_CHARS_PER_RECORD = 64;
 
 interface WorkspaceRoot {
 	root: string;
@@ -110,7 +113,10 @@ interface WorkspaceRootCacheEntry {
 }
 
 /** Hydrated workspace data, stored once per canonical workspace root. */
-const workspaceRootCache = new Map<string, WorkspaceRootCacheEntry>();
+const workspaceRootCache = new WeightedLruCache<
+	string,
+	WorkspaceRootCacheEntry
+>(MAX_WORKSPACE_CACHE_RECORDS, MAX_WORKSPACE_ROOT_ENTRIES, removeRootAliases);
 /** Bounded LRU from high-cardinality caller paths to canonical roots. */
 const workspaceAliasCache = new Map<string, WorkspaceAliasEntry>();
 /** Reverse alias membership, used to evict a root and every alias together. */
@@ -118,13 +124,13 @@ const workspaceAliasesByRoot = new Map<string, Set<string>>();
 /** Raw manifests retained out-of-band so public WorkspaceInfo JSON is unchanged. */
 const workspacePackageManifests = new WeakMap<
 	WorkspacePackage,
-	Readonly<Record<string, unknown>>
+	{ value: Readonly<Record<string, unknown>>; charCount: number }
 >();
 
 export function getWorkspacePackageManifest(
 	pkg: WorkspacePackage
 ): Readonly<Record<string, unknown>> | undefined {
-	return workspacePackageManifests.get(pkg);
+	return workspacePackageManifests.get(pkg)?.value;
 }
 
 function removeAliasMembership(startDir: string): boolean {
@@ -146,6 +152,9 @@ function deleteWorkspaceAlias(startDir: string): void {
 }
 
 function setWorkspaceAlias(startDir: string, root: string | null): void {
+	if (root && !workspaceRootCache.peek(root)) {
+		return;
+	}
 	deleteWorkspaceAlias(startDir);
 	setCacheEntry(workspaceAliasCache, startDir, {
 		expiresAt: root
@@ -168,29 +177,29 @@ function setWorkspaceAlias(startDir: string, root: string | null): void {
 	);
 }
 
-function removeRootAliases(root: string): boolean {
+function removeRootAliases(root: string): void {
 	const aliases = workspaceAliasesByRoot.get(root);
 	if (!aliases) {
-		return false;
+		return;
 	}
 	for (const alias of aliases) {
 		workspaceAliasCache.delete(alias);
 	}
-	return workspaceAliasesByRoot.delete(root);
-}
-
-function deleteWorkspaceRoot(root: string): void {
-	removeRootAliases(root);
-	workspaceRootCache.delete(root);
+	workspaceAliasesByRoot.delete(root);
 }
 
 function setWorkspaceRoot(root: string, entry: WorkspaceRootCacheEntry): void {
-	setCacheEntry(workspaceRootCache, root, entry);
-	enforceCacheLimit(
-		workspaceRootCache,
-		[{ delete: removeRootAliases }, workspaceRootCache],
-		MAX_WORKSPACE_ROOT_ENTRIES
-	);
+	const { pathSnapshot, manifestPaths, workspace } = entry;
+	let weight =
+		pathSnapshot.size +
+		manifestPaths.size +
+		workspace.packages.length +
+		workspace.patterns.length;
+	for (const pkg of workspace.packages) {
+		const charCount = workspacePackageManifests.get(pkg)?.charCount ?? 0;
+		weight += Math.ceil(charCount / MANIFEST_CHARS_PER_RECORD);
+	}
+	workspaceRootCache.set(root, entry, weight);
 }
 
 function snapshotWorkspacePaths(
@@ -223,12 +232,12 @@ function workspacePathsUnchanged(
 async function getCachedWorkspace(
 	root: string
 ): Promise<WorkspaceInfo | undefined> {
-	const cached = touchCacheEntry(workspaceRootCache, root);
+	const cached = workspaceRootCache.get(root);
 	if (!cached) {
 		return undefined;
 	}
 	if (!workspacePathsUnchanged(cached.pathSnapshot)) {
-		deleteWorkspaceRoot(root);
+		workspaceRootCache.delete(root);
 		return undefined;
 	}
 
@@ -240,7 +249,10 @@ async function getCachedWorkspace(
 			cached.workspace.patterns
 		);
 		if (!samePathSet(currentManifests, cached.manifestPaths)) {
-			deleteWorkspaceRoot(root);
+			// A concurrent discovery may have installed a newer entry during the glob.
+			if (workspaceRootCache.peek(root) === cached) {
+				workspaceRootCache.delete(root);
+			}
 			return undefined;
 		}
 	}
@@ -562,10 +574,14 @@ async function findWorkspacePackages(
 async function parsePackage(
 	packageJsonPath: string
 ): Promise<WorkspacePackage | null> {
-	const pkg = await readPackageJson(packageJsonPath);
-	if (!pkg?.name) {
+	const manifest = await readPackageJsonWithSize<Record<
+		string,
+		unknown
+	> | null>(packageJsonPath);
+	if (!manifest?.value?.name) {
 		return null;
 	}
+	const { value: pkg } = manifest;
 
 	const pkgDir = path.dirname(packageJsonPath);
 
@@ -651,7 +667,10 @@ async function parsePackage(
 		devDependencies: pkg.devDependencies as Record<string, string> | undefined,
 		resect: pkg.resect as WorkspacePackage["resect"],
 	};
-	workspacePackageManifests.set(workspacePackage, pkg);
+	workspacePackageManifests.set(workspacePackage, {
+		value: pkg,
+		charCount: manifest.charCount,
+	});
 	return workspacePackage;
 }
 

@@ -2,7 +2,7 @@ import path from "node:path";
 import ts from "typescript";
 import type { DependencyGraph } from "../core/graph.ts";
 import { MoveGraphUpdater } from "../core/move-graph.ts";
-import { createResolutionContext, normalizePath } from "../core/resolver.ts";
+import { normalizePath } from "../core/resolver.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
 import {
 	applyStructuredEdits,
@@ -15,6 +15,7 @@ import type { TransformRule } from "../types/transform.ts";
 import type { ProjectConfig } from "../types.ts";
 import { moveModuleWithRecovery } from "./move-apply.ts";
 import type { MoveModuleContext } from "./move-module-plan.ts";
+import { buildMoveGraph, createMoveProjectLookup } from "./move-workspace.ts";
 import type { ExtensionPolicy, PreferStrategy } from "./option-domains.ts";
 
 interface SessionMoveOptions {
@@ -39,19 +40,32 @@ export class MoveSession {
 	private readonly activePaths = new Map<string, { currentPath: string }>();
 	private readonly graphUpdater: MoveGraphUpdater;
 
+	static async create(
+		project: ProjectConfig,
+		dryRun: boolean
+	): Promise<MoveSession> {
+		return new MoveSession(project, await buildMoveGraph(project, []), dryRun);
+	}
+
 	constructor(
 		project: ProjectConfig,
 		graph: DependencyGraph,
 		dryRun: boolean,
-		executeMove = moveModuleWithRecovery
+		executeMove = moveModuleWithRecovery,
+		extraProjects: readonly ProjectConfig[] = []
 	) {
 		this.project = project;
 		this.dryRun = dryRun;
 		this.executeMove = executeMove;
+		const projectForFile =
+			extraProjects.length > 0
+				? createMoveProjectLookup(project, extraProjects)
+				: undefined;
 		this.graphUpdater = new MoveGraphUpdater(
 			graph,
 			project,
-			this.getSourceFile
+			this.getSourceFile,
+			projectForFile
 		);
 		this.context = {
 			graph,
@@ -59,6 +73,7 @@ export class MoveSession {
 			exists: this.exists,
 			getSourceFile: this.getSourceFile,
 			resolutionHost: this.resolutionHost,
+			projectForFile,
 		};
 	}
 
@@ -93,7 +108,14 @@ export class MoveSession {
 		return this.originalPaths.get(normalized)?.currentPath ?? normalized;
 	};
 
-	private readonly resolutionHost: ts.ModuleResolutionHost = {
+	/** Paths with contents after the preview, including new wildcard targets. */
+	get plannedFiles(): readonly string[] {
+		return [...this.overlay]
+			.filter(([, content]) => content !== null)
+			.map(([file]) => file);
+	}
+
+	readonly resolutionHost: ts.ModuleResolutionHost = {
 		...ts.sys,
 		fileExists: (file) => {
 			const normalized = normalizePath(file);
@@ -163,10 +185,7 @@ export class MoveSession {
 			}
 		}
 		try {
-			await this.graphUpdater.update(
-				result,
-				createResolutionContext(this.project, this.resolutionHost)
-			);
+			await this.graphUpdater.update(result, this.resolutionHost);
 		} catch (error) {
 			for (const [file, content] of previous) {
 				if (content === undefined) {

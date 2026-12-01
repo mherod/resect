@@ -472,4 +472,41 @@ describe("graph cache configuration fingerprint (#244)", () => {
 			await rm(dir, { recursive: true, force: true });
 		}
 	});
+
+	test("evicts older graph snapshots when retained source text exceeds the budget", async () => {
+		const dir = await mkdtemp(path.join(tmpdir(), "resect-graph-weight-"));
+		try {
+			const projects: ReturnType<typeof loadProject>[] = [];
+			const source = `/*${"x".repeat(3_300_000)}*/\nexport const value = 1;\n`;
+			for (const name of ["first", "second", "third"]) {
+				const root = path.join(dir, name);
+				await mkdir(root);
+				const config = path.join(root, "tsconfig.json");
+				await writeFile(
+					config,
+					JSON.stringify({
+						compilerOptions: { noLib: true, types: [] },
+						files: ["main.ts"],
+					})
+				);
+				await writeFile(path.join(root, "main.ts"), source);
+				projects.push(loadProject(config));
+			}
+			const [first, second, third] = projects;
+			if (!(first && second && third)) {
+				throw new Error("Expected three graph fixtures");
+			}
+			const firstGraph = await buildDependencyGraph(first);
+			const secondGraph = await buildDependencyGraph(second);
+			expect(await buildDependencyGraph(first)).toBe(firstGraph);
+			await buildDependencyGraph(third);
+			expect(await buildDependencyGraph(first)).toBe(firstGraph);
+			const rebuilt = await buildDependencyGraph(second);
+			expect(rebuilt).not.toBe(secondGraph);
+			expect(rebuilt.imports).toEqual(secondGraph.imports);
+			expect(rebuilt.skippedFiles).toEqual(secondGraph.skippedFiles);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
 });

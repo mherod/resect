@@ -84,6 +84,9 @@ Options:
   --out             Write command output to a file
   --entrypoint-globs   Glob pattern(s) for externally dispatched entrypoints (repeatable)
   --include-ignored    Analyse git-ignored files too (skipped by default)
+  --move-source      Source of a proposed move (package-audit command)
+  --move-target      Destination of a proposed move (package-audit command)
+  --node             Execute built exports in Node (package-audit command)
   --fan-out-threshold  Flag files with more than N imports (default: ${AUDIT_OPTION_DEFAULTS.fanOutThreshold}, audit command)
   --fan-in-threshold   Flag files with more than N consumers (default: ${AUDIT_OPTION_DEFAULTS.fanInThreshold}, audit command)
   --export-threshold   Flag files with more than N exports (default: ${AUDIT_OPTION_DEFAULTS.exportThreshold}, audit command)

@@ -62,10 +62,10 @@ const REGISTERED_SCHEMAS = recordInputSchemas();
 // receipts cover full schema descriptions/types/optionality and exact help bytes,
 // independently of descriptor derivation. Phase E still owns the EXPECTED table.
 const REPORT_BASELINE = {
-	// Move receipt captured at 2b60d77 before its scalar descriptor migration.
+	// Move help and prose are unchanged since 2b60d77. The schema includes workspace.
 	move: {
 		help: "1a5c660e11a325b6b41942650084dc3fe0f86fd186fac7032ee50e5b9878bdeb",
-		schema: "3772fc6a5cb53a7ac56743e5e355330eaa4ceffb53f650a3818cccf186248b74",
+		schema: "cf05b43859758f3a8fbdcf7f883e1530502dc51db19a9d0bd3899974074c31ca",
 		prose: "d44c3a7a90ba752524910f8d88dd8fec30b3539338133cdca64526bfd09e549a",
 		flags: [
 			"batch",
@@ -548,7 +548,14 @@ test("registered query MCP handlers preserve CLI results on a real project", asy
 test("move MCP inputs retain optional scalars and non-empty structured batches", () => {
 	const schema = z.object(registeredSchema("move"));
 	expect(schema.parse({})).toEqual({});
-	for (const key of ["dryRun", "force", "journal", "verify", "verbose"]) {
+	for (const key of [
+		"dryRun",
+		"force",
+		"journal",
+		"verify",
+		"verbose",
+		"workspace",
+	]) {
 		expect(schema.parse({ [key]: false })).toEqual({ [key]: false });
 		expect(schema.safeParse({ [key]: "false" }).success).toBeFalse();
 	}
@@ -583,7 +590,7 @@ test("move MCP inputs retain optional scalars and non-empty structured batches",
 		target: "",
 		batch,
 	});
-	for (const key of ["json", "workspace", "noVerify"]) {
+	for (const key of ["json", "noVerify"]) {
 		expect(registeredSchema("move")).not.toHaveProperty(key);
 	}
 });
@@ -709,6 +716,7 @@ const EXPECTED: Record<string, string[]> = {
 		"target",
 		"batch",
 		"project",
+		"workspace",
 		"dryRun",
 		"force",
 		"journal",
@@ -806,6 +814,14 @@ const EXPECTED: Record<string, string[]> = {
 		"includeIgnored", // #202
 	],
 	analyze: ["file", "project", "entrypointGlobs"],
+	"package-audit": [
+		"directory",
+		"project",
+		"moveSource",
+		"moveTarget",
+		"node",
+		"strict",
+	],
 	naming: [
 		"directory",
 		"project",

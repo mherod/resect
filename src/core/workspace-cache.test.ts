@@ -13,6 +13,7 @@ import {
 	clearWorkspaceCache,
 	discoverWorkspace,
 	getWorkspaceCacheStatsForTesting,
+	getWorkspacePackageManifest,
 	MAX_WORKSPACE_ALIAS_ENTRIES,
 	MAX_WORKSPACE_ROOT_ENTRIES,
 } from "./workspace.ts";
@@ -84,6 +85,31 @@ afterEach(async () => {
 });
 
 describe("workspace discovery cache", () => {
+	test("returns a workspace whose manifests exceed the budget without retaining aliases", async () => {
+		const warmRoot = await createWorkspace();
+		const warm = await discoverWorkspace(warmRoot);
+		const root = await createWorkspace();
+		const packageDir = path.join(root, "packages/package-0");
+		const metadata = "x".repeat(1_100_000);
+		await writeJson(path.join(packageDir, "package.json"), {
+			name: "@fixture/a",
+			metadata,
+		});
+
+		const oversized = await discoverWorkspace(packageDir);
+		const [pkg] = oversized?.packages ?? [];
+		if (!pkg) {
+			throw new Error("Expected the oversized package to be hydrated");
+		}
+		expect(getWorkspacePackageManifest(pkg)?.metadata).toBe(metadata);
+		expect(getWorkspaceCacheStatsForTesting()).toEqual({
+			aliasEntries: 1,
+			negativeAliasEntries: 0,
+			rootEntries: 1,
+		});
+		expect(await discoverWorkspace(warmRoot)).toBe(warm);
+	});
+
 	test("reuses one hydrated root entry from sibling start directories", async () => {
 		const root = await createWorkspace(["@fixture/a", "@fixture/b"]);
 		const first = await discoverWorkspace(

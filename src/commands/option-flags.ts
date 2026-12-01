@@ -67,6 +67,9 @@ export const OPTION_FLAGS = {
 	batch: { type: "string" },
 	extensions: { type: "string" },
 	"include-ignored": { type: "boolean" },
+	"move-source": { type: "string" },
+	"move-target": { type: "string" },
+	node: { type: "boolean" },
 } as const satisfies Record<OptionName, FlagSpec>;
 
 /** The exact object shape `parseArgs({ options })` expects. */

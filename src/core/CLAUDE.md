@@ -304,14 +304,20 @@ candidates. Audit reads cached export counts, including imported files outside
 the config's include set. Preserve config settings for package-bin resolution.
 When a generated/non-source classifier excludes nothing, reuse the input graph;
 copying every edge for every overlapping config defeats the memory savings.
+Use `prepareSourceGraphs()` for audit, barrel, and unused coverage after project
+context builds the graphs. Each caller chooses the classifiers and whether to
+filter the merged graph or its per-config inputs. Keep report mapping and unused
+candidate filtering in the commands.
 
 ### Workspace and graph caches
 
-`discoverWorkspace()` stores hydrated workspace metadata once per canonical root, with bounded LRU root and start-directory alias caches. Root eviction removes its aliases as a group. Positive entries watch workspace configuration, root/package manifests, and source/barrel/tsconfig layout candidates; package-set additions use a throttled ~2s manifest re-glob, while removals invalidate through the watched manifest path. Negative aliases expire after ~2s. Keep warming lazy because caller paths are high-cardinality. Call discovery once per command and pass `WorkspaceInfo | null`; use `clearWorkspaceCache()` only for test isolation.
+`discoverWorkspace()` stores hydrated workspace metadata once per canonical root. Its root LRU charges workspace patterns, packages, retained manifest size, and watched paths. Root eviction removes its aliases as a group. Positive entries watch workspace configuration, root/package manifests, and source/barrel/tsconfig layout candidates. A throttled ~2s manifest re-glob detects additions, and the watched manifest paths detect removals. Negative aliases expire after ~2s. Keep warming lazy because caller paths are high-cardinality. Call discovery once per command and pass `WorkspaceInfo | null`. Use `clearWorkspaceCache()` only for test isolation.
 
 Workspace hydration collects and deduplicates package manifests before parsing, then uses `mapConcurrent()` with a cap of four for independent package, source-directory, barrel, tsconfig, and package-entrypoint probes. Preserve input order in intermediate results and sort public package output by name. Raw parsed manifests stay in a weak side table so package-entrypoint discovery can reuse fields such as `bin` without changing serialized `WorkspaceInfo`; fall back to a fresh read for packages not produced by workspace discovery. Keep per-package failures isolated as omitted metadata, and DON'T parallelize any causal mutation or verification sequence as part of discovery work.
 
-`graphCache` (#78, #87) and `discoveryCache` (#88) are bounded LRUs and use `snapshotMtimes(paths)` plus `mtimesUnchanged(snapshot)` from `path-utils.ts`. Evict companion metadata through the shared bounded-cache helper so cache groups cannot drift. The sync `statSync().mtimeMs` probe catches edits/deletions without rebuilding unchanged graphs. Discovery detects added configs with a throttled ~2s re-glob.
+`graphCache` (#78, #87) and `discoveryCache` (#88) use the shared weighted LRU and store each snapshot with its invalidation metadata. Graph weights include retained references, exports, watched inputs, and source text backing retained Programs. Discovery weights include overlapping config membership, scoped ownership maps, and watched inputs. Each owner keeps its entry cap alongside its aggregate weight budget. A result larger than its budget still reaches the caller, and the cache keeps other admitted entries. These weights estimate retention. Use the cross-project MCP benchmark to verify peak RSS and warm latency.
+
+Both caches use `snapshotMtimes(paths)` plus `mtimesUnchanged(snapshot)` from `path-utils.ts`. The sync `statSync().mtimeMs` probe catches edits and deletions without rebuilding unchanged graphs. Discovery detects added configs with a throttled ~2s re-glob.
 
 Streamed graph reuse also validates ordered source membership, imported source
 mtimes outside `include`, and resolver manifest/directory probes. Reparse fewer

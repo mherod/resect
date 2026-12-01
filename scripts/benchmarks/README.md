@@ -58,6 +58,31 @@ remains authoritative. `--smol` is a diagnostic MCP startup option recorded in
 metadata, not a production default or a memory limit. Keep profiled and ordinary
 acceptance measurements distinct.
 
+## Cross-project MCP retention
+
+Run the pinned baseline from a separate Resect checkout with its dependencies
+available. Use new output directories and run the commands sequentially,
+without concurrent tests, builds, or benchmarks.
+
+```sh
+bun scripts/benchmarks/mcp-cache-retention.ts --capture-baseline --server-repo "$BASELINE_RESECT" --output /tmp/resect-cache-baseline
+bun scripts/benchmarks/mcp-cache-retention.ts --baseline /tmp/resect-cache-baseline --output /tmp/resect-cache-candidate
+```
+
+The harness generates 15 distinct projects with 750–1,250 source files each
+from a fixed seed. Each fresh stdio server handles three rounds of `audit`,
+`unused`, and `similar`. The 15-project sessions check the 2,000,000,000-byte
+native peak budget, including any disposable children. Separate five-project
+sessions measure cold and warm latency with the same tools and inputs. Both
+workloads use three fresh servers by default. `--runs 1` is for diagnosis.
+
+`receipts.json` records the source and harness hashes, environment and project
+sizes, native peak components, complete report hashes, every call's duration,
+and the paired warm distributions. The candidate checks report equality after
+normalizing the generated corpus root. Compare the warm medians and p95s with
+the paired baseline. The driver records baseline memory overages so a valid
+comparison can include a baseline that exceeds the ceiling.
+
 ## Edit acceptance
 
 Run graph edit acceptance in three fresh child processes. It creates its own

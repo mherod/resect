@@ -13,6 +13,7 @@ import {
 import { bunRuntime, getRuntime } from "../runtime/index.ts";
 import type { ProjectConfig } from "../types.ts";
 import type { MoveModulePlan, planMoveModule } from "./move-module-plan.ts";
+import { buildMoveGraph } from "./move-workspace.ts";
 import { createMutationPlanningGraph } from "./mutation-graph.ts";
 import type { planRenameSymbol, RenamePlan } from "./rename.ts";
 
@@ -127,24 +128,30 @@ export async function loadMutationPlanningGraphs(
 ): Promise<DependencyGraph[]> {
 	const project = job.kind === "move" ? job.args[2] : job.args[3];
 	const source = job.args[0];
+	if (job.kind === "move") {
+		return [
+			createMutationPlanningGraph(
+				await buildMoveGraph(project, job.args[11] ?? []),
+				source
+			),
+		];
+	}
 	const graphs = [
 		createMutationPlanningGraph(
 			await buildDependencyGraph(project, { retainProgram: false }),
 			source
 		),
 	];
-	if (job.kind === "rename") {
-		for (const extra of job.args[5] ?? []) {
-			try {
-				graphs.push(
-					createMutationPlanningGraph(
-						await buildDependencyGraph(extra, { retainProgram: false }),
-						source
-					)
-				);
-			} catch {
-				// Preserve rename's best-effort discovery of workspace packages.
-			}
+	for (const extra of job.args[5] ?? []) {
+		try {
+			graphs.push(
+				createMutationPlanningGraph(
+					await buildDependencyGraph(extra, { retainProgram: false }),
+					source
+				)
+			);
+		} catch {
+			// Preserve rename's best-effort discovery of workspace packages.
 		}
 	}
 	return graphs;

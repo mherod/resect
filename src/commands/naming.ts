@@ -35,6 +35,7 @@ import type {
 	NamingViolation,
 	PrimaryExportKind,
 } from "../types/naming.ts";
+import { MoveSession } from "./move-session.ts";
 import { FILENAME_CASING_STYLES } from "./option-domains.ts";
 
 const NAMING_SCHEMA_VERSION = "1" as const;
@@ -806,8 +807,6 @@ export async function applyNamingFix(
 ): Promise<NamingFixResult> {
 	const { loadProject } = await import("../core/project.ts");
 	const { runMutation } = await import("../core/mutation-pipeline.ts");
-	const { normalizePath } = await import("../core/resolver.ts");
-	const { moveModuleWithRecovery } = await import("./move-apply.ts");
 
 	const reportDirectory = path.resolve(options.directory);
 	const tsconfigPath = resolveTsConfig(options.project, reportDirectory);
@@ -858,69 +857,50 @@ export async function applyNamingFix(
 		};
 	}
 
-	// Compare by normalized diagnostic identity, not raw string equality (#128).
-	// Renamed files re-report their pre-existing errors at the new path, so
-	// translate each before-side path to its rename target.
-	const renameTargets = new Map(
-		computedRenames.map((rename) => [
-			normalizePath(rename.from),
-			normalizePath(rename.to),
-		])
-	);
-
+	const session = await MoveSession.create(project, false);
 	const importerFiles = new Set<string>();
 	const attemptedRenames: typeof computedRenames = [];
-	const outcome = await runMutation<{
-		errors: string[];
-		importerFiles: Set<string>;
-	}>(
+	const outcome = await runMutation(
 		{
 			apply: async () => {
 				const errors: string[] = [];
+				let filesTouched = 0;
 				for (const { from: oldAbs, to: newAbs } of computedRenames) {
-					const result = await moveModuleWithRecovery(
-						oldAbs,
-						newAbs,
-						project,
-						false,
-						false,
-						undefined,
-						false,
-						[],
-						undefined,
-						undefined,
-						undefined,
-						(plannedResult) => {
+					const result = await session.move(oldAbs, newAbs, {
+						retainApplyResult: (plannedResult) => {
 							attemptedRenames.push({ from: oldAbs, to: newAbs });
 							for (const ref of plannedResult.updatedReferences) {
 								if (ref.file !== oldAbs && ref.file !== newAbs) {
 									importerFiles.add(ref.file);
 								}
 							}
-						}
-					);
-					if (!result.success) {
-						for (const e of result.errors) {
-							errors.push(
-								`${path.relative(reportDirectory, oldAbs)}: ${e.message}`
-							);
-						}
+						},
+					});
+					if (result.success) {
+						filesTouched++;
+						continue;
+					}
+					for (const error of result.errors) {
+						errors.push(
+							`${path.relative(reportDirectory, oldAbs)}: ${error.message}`
+						);
 					}
 				}
-				return { errors, importerFiles };
+				return { errors, filesTouched };
 			},
 			dryRun: false,
 			force: options.force ?? false,
 			guardDir: reportDirectory,
+			isApplySuccessful: (result) => result.errors.length === 0,
 			journalEnabled: false,
 			operation: "naming",
 			project,
+			rollbackRequiresApplySuccess: false,
 			rollbackStrategy: async () => {
 				await rollbackMoves(project.rootDir, attemptedRenames, importerFiles);
 				return true;
 			},
-			translateBeforeFile: (file) =>
-				renameTargets.get(normalizePath(file)) ?? file,
+			translateBeforeFile: session.translateBeforeFile,
 			verify: "rollback",
 		},
 		{ checkRollbackSafeWorktree: async () => Promise.resolve(guard) }
@@ -954,12 +934,15 @@ export async function applyNamingFix(
 
 	const updatedReport: NamingReport = {
 		...report,
-		summary: { ...report.summary, filesTouched: computedRenames.length },
+		summary: {
+			...report.summary,
+			filesTouched: outcome.result?.filesTouched ?? 0,
+		},
 	};
 
 	return {
 		dryRun: false,
-		success: true,
+		success: outcome.success,
 		report: updatedReport,
 		renames: computedRenames,
 		rolledBack: false,
