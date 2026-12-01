@@ -21,7 +21,8 @@ import {
 	resolveModuleSpecifier,
 } from "./resolver.ts";
 import { getDeclarationModuleSpecifier } from "./scanner.ts";
-import type { TextChange } from "./text-changes.ts";
+import { createSourceFileFromText } from "./source-file.ts";
+import { applyTextChanges, type TextChange } from "./text-changes.ts";
 
 // Note: We use TextChange type from shared module but implement specialized
 // application logic here due to complex import split and removal handling
@@ -750,32 +751,44 @@ export function generateBarrelExport(
 		relativePath = `./${relativePath}`;
 	}
 
-	const exportStatement = `export * from ${quote}${relativePath}${quote};\n`;
-
-	// Find insertion position - after the last export statement
-	const lines = barrelContent.split("\n");
-	let lastExportLine = -1;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		if (line?.trim().startsWith("export ")) {
-			lastExportLine = i;
+	// Use complete top-level statements: an export's opening line may be
+	// inside a multiline declaration, and export-like text may be a comment.
+	const sourceFile = createSourceFileFromText(barrelPath, barrelContent);
+	let lastExport: ts.Statement | undefined;
+	for (const statement of sourceFile.statements) {
+		if (
+			ts.isExportDeclaration(statement) ||
+			ts.isExportAssignment(statement) ||
+			(ts.canHaveModifiers(statement) &&
+				ts
+					.getModifiers(statement)
+					?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
+		) {
+			lastExport = statement;
 		}
 	}
 
-	// Calculate character position for insertion
-	let insertPosition = 0;
-	if (lastExportLine >= 0) {
-		// Insert after the last export line
-		for (let i = 0; i <= lastExportLine; i++) {
-			const line = lines[i];
-			if (line !== undefined) {
-				insertPosition += line.length + 1; // +1 for newline
-			}
+	let insertPosition = barrelContent.length;
+	if (lastExport) {
+		insertPosition = lastExport.getEnd();
+		// Keep same-line comments attached, including multiline block comments.
+		for (const comment of ts.getTrailingCommentRanges(
+			barrelContent,
+			insertPosition
+		) ?? []) {
+			insertPosition = comment.end;
 		}
-	} else {
-		// No exports found, insert at end of file
-		insertPosition = barrelContent.length;
+		const lineEnd = barrelContent
+			.slice(insertPosition)
+			.match(/^[\t ]*(?:\r?\n|$)/);
+		insertPosition += lineEnd?.[0].length ?? 0;
 	}
+	const newline = barrelContent.match(/\r?\n/)?.[0] ?? "\n";
+	const separator =
+		insertPosition > 0 && barrelContent[insertPosition - 1] !== "\n"
+			? newline
+			: "";
+	const exportStatement = `${separator}export * from ${quote}${relativePath}${quote};${newline}`;
 
 	return { exportStatement, insertPosition };
 }
@@ -812,21 +825,24 @@ export function addExportToDestinationBarrel(
 		};
 	}
 
-	const newContent =
-		barrelContent.slice(0, insertPosition) +
-		exportStatement +
-		barrelContent.slice(insertPosition);
+	const newContent = applyTextChanges(barrelContent, [
+		{
+			start: insertPosition,
+			end: insertPosition,
+			newText: exportStatement,
+		},
+	]);
 
-	// Count lines to find where we inserted
-	const linesBeforeInsert = barrelContent
-		.slice(0, insertPosition)
+	// Include any separator added for a statement or comment without a newline.
+	const exportLine = newContent
+		.slice(0, insertPosition + exportStatement.indexOf("export"))
 		.split("\n").length;
 
 	return {
 		newContent,
 		update: {
 			file: barrelPath,
-			line: linesBeforeInsert + 1,
+			line: exportLine,
 			oldSpecifier: "(new export)",
 			newSpecifier: relativePath ?? "",
 		},
