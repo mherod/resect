@@ -38,6 +38,9 @@
     }
   },
   "files": [
+    "plugins/resect",
+    ".agents/plugins/marketplace.json",
+    ".claude-plugin/marketplace.json",
     "bin/resect.js",
     "bin/resect-mcp.js",
     "src",

@@ -11,6 +11,7 @@
 import { stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const toMb = (bytes: number) => (bytes / 1024 / 1024).toFixed(2);
@@ -29,7 +30,31 @@ const tarballName = `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.versio
 const tarballPath = join(dest, tarballName);
 
 const { size } = await stat(tarballPath);
+const entries = new Set(
+	(await Bun.$`tar -tzf ${tarballPath}`.text()).trim().split("\n")
+);
+const requiredFiles = [
+	".agents/plugins/marketplace.json",
+	".claude-plugin/marketplace.json",
+];
+const pluginDirectory = fileURLToPath(
+	new URL("../plugins/resect/", import.meta.url)
+);
+for await (const file of new Bun.Glob("**/*").scan({
+	cwd: pluginDirectory,
+	dot: true,
+	onlyFiles: true,
+})) {
+	requiredFiles.push(`plugins/resect/${file}`);
+}
+const missing = requiredFiles.filter((file) => !entries.has(`package/${file}`));
 await unlink(tarballPath);
+
+if (missing.length > 0) {
+	throw new Error(
+		`Published tarball is missing plugin files: ${missing.join(", ")}`
+	);
+}
 
 if (size > MAX_BYTES) {
 	console.error(

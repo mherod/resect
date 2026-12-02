@@ -631,6 +631,93 @@ resect tidy src --experimental --json --out tidy-report.json
 
 In the 1.x series, `--experimental` is required. The JSON schema is versioned as `1-experimental` and may change before 2.0. By default it runs `unused`, `similar`, and `audit` as one read-only pipeline, emits grouped findings plus a summary, and supports `--scope` filtering. `--fix` applies safe categories only: currently `dead-exports` de-exports internally-used unused symbols, while `alias-normalisation` is reserved for the alias cleanup slice. Pass `--fix=<comma-separated-categories>` to opt into an explicit category list. `--fix --dry-run` runs the planners and returns aggregated `edits` without writing. Fix mode refuses dirty worktrees unless `--force`, aborts when planned writes exceed `--max-changes`, runs a closing typecheck, and rolls back if verification regresses or is incomplete.
 
+## Codex and Claude Code plugin
+
+The shared plugin in [`plugins/resect`](plugins/resect) packages Resect's MCP
+connection and three skills: `analyze`, `refactor`, and `cleanup`. It supports
+Codex's portable Agent Plugins format, its compatibility manifest, and Claude
+Code's plugin format. Both marketplace catalogs point to this same directory.
+
+### Prerequisites
+
+Install Bun and Resect on the machine running the agent, and make both `bun`
+and `resect-mcp` available on that application's `PATH`:
+
+```bash
+pnpm add --global @mherod/resect
+resect --version
+```
+
+These skills target Resect 1.9.0 or later. The plugin uses the installed
+`resect-mcp` executable; it does not bundle dependencies, install packages on
+startup, or depend on the location of a source checkout. It requires a local
+execution environment. Restart the host after changing its PATH.
+
+### Install from a checkout
+
+From this repository's root, register its local marketplace and install the
+plugin in the client you use:
+
+```bash
+# Codex
+codex plugin marketplace add .
+codex plugin add resect@resect
+
+# Claude Code
+claude plugin marketplace add .
+claude plugin install resect@resect
+```
+
+After these files are available on the remote repository, the marketplace
+source can instead be `mherod/resect` for either client. Refresh/restart the
+client after installation. Claude Code can also load the bundle for a single
+session with `claude --plugin-dir ./plugins/resect`.
+
+Ask the agent to use Resect to analyze a module, move or rename an export, or
+clean up imports. In Claude Code the skills are `/resect:analyze`,
+`/resect:refactor`, and `/resect:cleanup`. The refactoring skills preview changes
+before applying an authorized operation, preserve scope, and retain Resect's
+verification and worktree guards.
+
+If you already registered Resect directly with `claude mcp add` or
+`codex mcp add`, use either that registration or the plugin's server to avoid
+duplicate tool listings. Installing the plugin does not remove an existing
+registration.
+
+### Package layout and validation
+
+```text
+.agents/plugins/marketplace.json       Codex catalog
+.claude-plugin/marketplace.json        Claude Code catalog
+plugins/resect/
+├── plugin.json                       Portable manifest
+├── mcp.json                          Portable stdio configuration
+├── .codex-plugin/plugin.json         Codex compatibility manifest
+├── .claude-plugin/plugin.json        Claude Code manifest
+├── .mcp.json                         Shared compatibility stdio configuration
+└── skills/{analyze,refactor,cleanup}/SKILL.md
+```
+
+The npm tarball includes the plugin bundle and both catalogs. Plugin metadata
+uses the package version; update all three manifests when bumping it. Validate
+the package with:
+
+```bash
+bun test scripts/plugin-package.test.ts
+pnpm run verify:size
+claude plugin validate ./plugins/resect
+claude plugin validate ./.claude-plugin/marketplace.json
+```
+
+The tests check manifest/catalog agreement and exercise an MCP handshake and
+refactoring preview through the configured executable. The size guard also
+checks that the tarball contains the plugin files. A missing executable or an
+empty MCP response is a setup failure, not a successful connection.
+
+See the [OpenAI packaging guide](https://developers.openai.com/plugins/build/plugins)
+and [Claude Code manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)
+for the host formats.
+
 ## MCP Server (Claude Code)
 
 resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) server, `resect-mcp`, that exposes both its analysis and refactoring capabilities as MCP tools. Point Claude Code (or any MCP client) at it and let the agent explore — and safely refactor — your codebase directly.

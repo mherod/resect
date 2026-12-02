@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "resect": {
+      "type": "stdio",
+      "command": "resect-mcp"
+    }
+  }
+}

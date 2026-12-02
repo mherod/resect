@@ -1,0 +1,15 @@
+{
+  "name": "resect",
+  "interface": { "displayName": "Resect" },
+  "plugins": [
+    {
+      "name": "resect",
+      "source": { "source": "local", "path": "./plugins/resect" },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

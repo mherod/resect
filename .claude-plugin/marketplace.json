@@ -1,0 +1,14 @@
+{
+  "name": "resect",
+  "owner": { "name": "Matthew Herod" },
+  "metadata": {
+    "description": "Resect's AST-aware TypeScript and JavaScript refactoring plugin."
+  },
+  "plugins": [
+    {
+      "name": "resect",
+      "source": "./plugins/resect",
+      "description": "AST-aware TypeScript and JavaScript analysis and refactoring."
+    }
+  ]
+}
