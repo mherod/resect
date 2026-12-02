@@ -1,7 +1,12 @@
+import path from "node:path";
 import { logger } from "../cli-logger.ts";
 import {
 	type ProjectContext,
 	type ProjectContextOptions,
+	type ProjectGraphContext,
+	type ResolvedProjectGraphContext,
+	type ResolveProjectGraphContextOptions,
+	resolveProjectGraphContext,
 	setupProjectContext,
 } from "../core/project-context.ts";
 import type { ProjectConfig } from "../types.ts";
@@ -19,6 +24,40 @@ export type {
 export const setupCommandContext = async (
 	options: ProjectContextOptions
 ): Promise<ProjectContext | null> => setupProjectContext(options);
+
+/** Reporting commands share the missing-config error, with caller-owned context. */
+export function requireProjectGraphContext(
+	options: ResolveProjectGraphContextOptions,
+	missingPath = options.searchPath
+): ResolvedProjectGraphContext {
+	const context = resolveProjectGraphContext(options);
+	if (!context) {
+		throw new Error(`Could not find tsconfig.json for ${missingPath}`);
+	}
+	return context;
+}
+
+/** Create compatible report entrypoints with one setup path and explicit scope. */
+export function createProjectReportBuilder<
+	Options extends { directory: string; project?: string },
+	Report,
+>(
+	buildReport: (
+		options: Options,
+		context: ProjectGraphContext
+	) => Report | Promise<Report>,
+	workspace?: (options: Options) => boolean | undefined
+): (options: Options) => Promise<Report> {
+	return async (options) => {
+		const directory = path.resolve(options.directory);
+		const context = requireProjectGraphContext({
+			project: options.project,
+			searchPath: directory,
+			workspace: workspace?.(options),
+		});
+		return buildReport({ ...options, directory }, await context.buildGraphs());
+	};
+}
 
 /**
  * Warn when `--extensions=explicit` will emit specifiers the project's own

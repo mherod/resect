@@ -16,10 +16,9 @@ import {
 	createSourceGraphClassifiers,
 	prepareSourceGraphs,
 } from "../core/prepared-source-graphs.ts";
-import { resolveTsConfig } from "../core/project.ts";
+import { resolveProjectGraphContext } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { withSourceFile } from "../core/source-file.ts";
-import { buildWorkspaceGraphs } from "../core/workspace-graphs.ts";
 import type { ExportInfo } from "../types/analysis.ts";
 import type { ProgressCallback } from "../types/progress.ts";
 import type { DescriptorInputOptions } from "./command-descriptor.ts";
@@ -160,45 +159,40 @@ export interface ProjectGraphResult {
 	graph: DependencyGraph;
 }
 
-/**
- * Find exports that are never imported by any other file in the project.
- */
+function emptyUnusedReport(): UnusedReport {
+	return {
+		schemaVersion: UNUSED_SCHEMA_VERSION,
+		warnings: [],
+		excludedGeneratedFiles: [],
+		excludedGeneratedFileCount: 0,
+		excludedNonSourceFileCount: 0,
+		excludedEntrypointFiles: [],
+		excludedEntrypointFileCount: 0,
+		publicApiExports: [],
+		publicApiExportCount: 0,
+		unknownExternalUsageExports: [],
+		unknownExternalUsageExportCount: 0,
+		unused: [],
+		transitivelyDeadExports: [],
+		transitivelyDeadCount: 0,
+		orphanFiles: [],
+		totalExports: 0,
+		totalFiles: 0,
+		deadCount: 0,
+		internalOnlyCount: 0,
+		scannedConfigs: [],
+		scannedFileCount: 0,
+		skippedFiles: [],
+		skippedFileCount: 0,
+		coverageIncomplete: false,
+	};
+}
+
+/** Find exports that are never imported by any other file in the project. */
 export async function findUnusedExports(
 	directory: string,
 	options?: UnusedAnalysisOptions
 ): Promise<UnusedReport> {
-	const absoluteDir = path.resolve(directory);
-
-	const tsconfigPath = resolveTsConfig(options?.project, absoluteDir);
-	if (!tsconfigPath) {
-		return {
-			schemaVersion: UNUSED_SCHEMA_VERSION,
-			warnings: [],
-			excludedGeneratedFiles: [],
-			excludedGeneratedFileCount: 0,
-			excludedNonSourceFileCount: 0,
-			excludedEntrypointFiles: [],
-			excludedEntrypointFileCount: 0,
-			publicApiExports: [],
-			publicApiExportCount: 0,
-			unknownExternalUsageExports: [],
-			unknownExternalUsageExportCount: 0,
-			unused: [],
-			transitivelyDeadExports: [],
-			transitivelyDeadCount: 0,
-			orphanFiles: [],
-			totalExports: 0,
-			totalFiles: 0,
-			deadCount: 0,
-			internalOnlyCount: 0,
-			scannedConfigs: [],
-			scannedFileCount: 0,
-			skippedFiles: [],
-			skippedFileCount: 0,
-			coverageIncomplete: false,
-		};
-	}
-
 	// Build the usage graph from EVERY tsconfig discovered in the project, not
 	// just the one that resolves for the scan directory. Otherwise an export
 	// consumed only by files owned by a sibling config (e.g. a CLI/migration
@@ -207,14 +201,17 @@ export async function findUnusedExports(
 	// sibling packages are consumers too, so their graphs must be merged in
 	// before any export is called dead (#178). The report boundary stays the
 	// requested directory.
-	const { graphs } = await buildWorkspaceGraphs({
-		tsconfigPath,
-		reportDirectory: absoluteDir,
+	const context = resolveProjectGraphContext({
+		searchPath: path.resolve(directory),
 		project: options?.project,
 		workspace: options?.workspace,
 		onProgress: options?.onProgress,
 		retainProgram: false,
 	});
+	if (!context) {
+		return emptyUnusedReport();
+	}
+	const { graphs } = await context.buildGraphs();
 
 	return findUnusedExportsFromGraphs(directory, graphs, options);
 }
@@ -249,32 +246,7 @@ export async function findUnusedExportsFromGraphs(
 	);
 	const { graph, excludedNonSourceFiles } = prepared;
 	if (!graph) {
-		return {
-			schemaVersion: UNUSED_SCHEMA_VERSION,
-			warnings: [],
-			excludedGeneratedFiles: [],
-			excludedGeneratedFileCount: 0,
-			excludedNonSourceFileCount: 0,
-			excludedEntrypointFiles: [],
-			excludedEntrypointFileCount: 0,
-			publicApiExports: [],
-			publicApiExportCount: 0,
-			unknownExternalUsageExports: [],
-			unknownExternalUsageExportCount: 0,
-			unused: [],
-			transitivelyDeadExports: [],
-			transitivelyDeadCount: 0,
-			orphanFiles: [],
-			totalExports: 0,
-			totalFiles: 0,
-			deadCount: 0,
-			internalOnlyCount: 0,
-			scannedConfigs: [],
-			scannedFileCount: 0,
-			skippedFiles: [],
-			skippedFileCount: 0,
-			coverageIncomplete: false,
-		};
+		return emptyUnusedReport();
 	}
 
 	const scannedConfigs = prepared.sourcePairs.map(

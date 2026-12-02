@@ -88,6 +88,64 @@ export interface ProjectGraphContext {
 	workspaceRoot: string | null;
 }
 
+export interface ResolveProjectGraphContextOptions extends GraphBuildOptions {
+	project?: string;
+	searchPath: string;
+	workspace?: boolean;
+}
+
+/** One invocation owns selection, optional mutation config, and report graphs. */
+export interface ResolvedProjectGraphContext {
+	tsconfigPath: string;
+	loadProject: (targetFile?: string) => ProjectConfig;
+	buildGraphs: () => Promise<ProjectGraphContext>;
+}
+
+/** Explicit config paths must start workspace discovery at their directory. */
+export function projectWorkspaceSearchDirectory(
+	project: string | undefined,
+	searchPath: string
+): string {
+	if (!project) {
+		return searchPath;
+	}
+	const resolved = path.resolve(project);
+	return resolved.endsWith(".json") ? path.dirname(resolved) : resolved;
+}
+
+export function resolveProjectGraphContext(
+	options: ResolveProjectGraphContextOptions,
+	dependencies: Partial<ProjectContextDependencies> = {}
+): ResolvedProjectGraphContext | null {
+	const loader = createProjectLoader(dependencies);
+	const tsconfigPath = loader.resolve(options.project, options.searchPath);
+	if (!tsconfigPath) {
+		return null;
+	}
+	const request = createSetupRequest(loader, options, dependencies);
+	let graphs: Promise<ProjectGraphContext> | undefined;
+	return {
+		tsconfigPath,
+		loadProject: (targetFile) => loader.load(tsconfigPath, targetFile),
+		buildGraphs: async () => {
+			graphs ??= assembleProjectGraphContext(
+				{
+					...options,
+					tsconfigPath,
+					workspaceStart: options.workspace
+						? projectWorkspaceSearchDirectory(
+								options.project,
+								options.searchPath
+							)
+						: undefined,
+				},
+				request
+			);
+			return graphs;
+		},
+	};
+}
+
 /** Resolve/load remains synchronous for consumers that do not need graphs. */
 export function resolveProjectContext(
 	options: Pick<ProjectContextOptions, "project" | "searchPath" | "targetFile">,
@@ -360,6 +418,13 @@ export async function buildProjectGraphContext(
 		options,
 		dependencies
 	);
+	return assembleProjectGraphContext(options, request);
+}
+
+async function assembleProjectGraphContext(
+	options: ProjectGraphContextOptions,
+	request: SetupRequest
+): Promise<ProjectGraphContext> {
 	const context = await assembleProjectContext(
 		{
 			tsconfigPath: options.tsconfigPath,

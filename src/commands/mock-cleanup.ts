@@ -6,14 +6,13 @@ import {
 	type WorktreeGuardOutcome,
 } from "../core/git.ts";
 import {
-	buildProjectGraphs,
 	type DependencyGraph,
 	mergeDependencyGraphs,
 	withGraphSourceFile,
 } from "../core/graph.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import { loadProject, resolveTsConfig } from "../core/project.ts";
+import type { ProjectGraphContext } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { scanExports } from "../core/scanner.ts";
 import {
@@ -35,6 +34,10 @@ import type {
 	MockOrphan,
 } from "../types/mock-cleanup.ts";
 import type { ProjectConfig } from "../types.ts";
+import {
+	createProjectReportBuilder,
+	requireProjectGraphContext,
+} from "./command-context.ts";
 
 const MOCK_CLEANUP_SCHEMA_VERSION = "1" as const;
 
@@ -152,15 +155,16 @@ export function findMockOrphans(graph: DependencyGraph): MockOrphan[] {
 	return collectMockCleanupFindings(graph).orphans;
 }
 
-export async function buildMockCleanupReport(
-	options: BuildReportOptions
-): Promise<MockCleanupReport> {
+export const buildMockCleanupReport = createProjectReportBuilder(
+	buildMockCleanupReportWithContext
+);
+
+/** Internal composition seam; the caller owns project and graph preparation. */
+export function buildMockCleanupReportWithContext(
+	options: BuildReportOptions,
+	{ graphs }: ProjectGraphContext
+): MockCleanupReport {
 	const reportDirectory = path.resolve(options.directory);
-	const tsconfigPath = resolveTsConfig(options.project, reportDirectory);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	const graphs = await buildProjectGraphs(tsconfigPath);
 	const graph = mergeDependencyGraphs(graphs.map(({ graph: item }) => item));
 	const findings = collectMockCleanupFindings(graph, {
 		directory: reportDirectory,
@@ -483,17 +487,23 @@ export async function mockCleanupCommand(
 		}
 	}
 
-	const report = await buildMockCleanupReport({
-		directory: reportDirectory,
+	const context = requireProjectGraphContext({
 		project: options.project,
+		searchPath: reportDirectory,
 	});
+	const project = shouldApply
+		? context.loadProject(reportDirectory)
+		: undefined;
+	const report = buildMockCleanupReportWithContext(
+		options,
+		await context.buildGraphs()
+	);
 
-	if (!(shouldApply && guard)) {
+	if (!(project && guard)) {
 		writeMockCleanupOutput(report, options.json, reportDirectory);
 		return;
 	}
 
-	const project = loadMockCleanupProject(options.project, reportDirectory);
 	const result = await applyMockCleanup(
 		report,
 		{
@@ -521,17 +531,6 @@ function writeMockCleanupOutput(
 				reportDirectory
 			);
 	process.stdout.write(output);
-}
-
-function loadMockCleanupProject(
-	projectArg: string | undefined,
-	reportDirectory: string
-): ProjectConfig {
-	const tsconfigPath = resolveTsConfig(projectArg, reportDirectory);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	return loadProject(tsconfigPath, reportDirectory);
 }
 
 function exitOnMockCleanupErrors(errors: string[], success: boolean): void {

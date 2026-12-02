@@ -7,13 +7,9 @@ import {
 	isFrameworkConventionFile,
 	isSharedModuleRoot,
 } from "../core/framework-conventions.ts";
-import {
-	buildProjectGraphs,
-	mergeDependencyGraphs,
-	withGraphSourceFile,
-} from "../core/graph.ts";
+import { mergeDependencyGraphs, withGraphSourceFile } from "../core/graph.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import { resolveTsConfig } from "../core/project.ts";
+import type { ProjectGraphContext } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { scanExports } from "../core/scanner.ts";
 import { withSourceFile } from "../core/source-file.ts";
@@ -26,6 +22,7 @@ import type {
 	OrganiseReport,
 	SignatureInfo,
 } from "../types/organise.ts";
+import { createProjectReportBuilder } from "./command-context.ts";
 
 const ORGANISE_SCHEMA_VERSION = "1" as const;
 
@@ -348,16 +345,16 @@ function detectBasenameCollisions(
 	return results.sort((a, b) => a.basename.localeCompare(b.basename));
 }
 
-export async function buildOrganiseReport(
-	options: OrganiseOptions
-): Promise<OrganiseReport> {
-	const absoluteDir = path.resolve(options.directory);
-	const tsconfigPath = resolveTsConfig(options.project, absoluteDir);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${absoluteDir}`);
-	}
+export const buildOrganiseReport = createProjectReportBuilder(
+	buildOrganiseReportWithContext
+);
 
-	const graphs = await buildProjectGraphs(tsconfigPath);
+/** Internal composition seam; the caller owns project and graph preparation. */
+export function buildOrganiseReportWithContext(
+	options: OrganiseOptions,
+	{ graphs }: ProjectGraphContext
+): OrganiseReport {
+	const absoluteDir = path.resolve(options.directory);
 	const graph = mergeDependencyGraphs(graphs.map((g) => g.graph));
 
 	const ignorePattern = options.ignore ? new Bun.Glob(options.ignore) : null;

@@ -7,6 +7,7 @@ Scope: `src/core/**` and shared types under `src/types/**`. See [`../../CLAUDE.m
 Use Bun for runtime file I/O. Prefer `Bun.file()` for files; `Bun.file().exists()` returns false for directories, so use `node:fs/promises` `stat()` when either files or directories are valid.
 
 - `project.ts`: load tsconfig, aliases, and TypeScript programs.
+- `project-context.ts`: invocation-owned project selection, loading, and graph reuse.
 - `tsconfig-discovery.ts`: discover configs, references, inheritance, and ownership.
 - `source-file.ts`: `parseSourceFile()` and `withSourceFile()` file-path/program overloads.
 - `scanner.ts`: AST imports/exports from a `ts.SourceFile`.
@@ -67,6 +68,13 @@ so two calls to the same specifier on one line cannot overwrite each other.
 `tsconfig-discovery.ts` recursively skips `node_modules`, `dist`, `build`, and `.git`; tracks `extends`; and maps files to the most specific config. Call `loadProject(tsconfigPath, targetFile)` when a target file is known.
 
 Solution configs have `references`, no `include`, and no `files`. `files: []` is not a solution config under `parseTsConfig()`; do not use it in solution-style fixtures.
+
+DO reuse one `resolveProjectGraphContext()` request for report-plus-fix flows.
+Its `loadProject()` and `buildGraphs()` share the invocation's loader; repeated
+graph requests return the same result. Reporting must not eagerly load a
+malformed selected config when valid sibling configs can still be scanned.
+Keep explicit-config workspace discovery rooted at the config's directory,
+and preserve each caller's existing workspace and partial-failure policy.
 
 ## Scanner coverage
 

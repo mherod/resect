@@ -17,12 +17,71 @@ import {
 	buildProjectGraphContext,
 	type ProjectContextDependencies,
 	resolveProjectContext,
+	resolveProjectGraphContext,
 	setupProjectContext,
 } from "./project-context.ts";
 import { discoverProject, toProjectConfig } from "./tsconfig-discovery.ts";
 import { discoverWorkspace } from "./workspace.ts";
 
 const makeProject = createProjectFixtures();
+
+test("report requests reuse selection and graphs without requiring a primary load", async () => {
+	const fixture = await makeProject({
+		name: "report-context-lazy",
+		files: {
+			"tsconfig.json": "{ invalid json",
+			"tsconfig.source.json": JSON.stringify({ include: ["*.ts"] }),
+			"source.ts": "export const value = 1;\n",
+		},
+	});
+	const { counts, dependencies } = observeSetup();
+	const context = resolveProjectGraphContext(
+		{ project: fixture.dir, searchPath: fixture.dir },
+		dependencies
+	);
+	expect(context).not.toBeNull();
+	const first = await context?.buildGraphs();
+	expect(await context?.buildGraphs()).toBe(first);
+	expect(first?.graphs.map(({ tsconfigPath }) => tsconfigPath)).toEqual([
+		fixture.path("tsconfig.source.json"),
+	]);
+	expect(counts.resolutions).toBe(1);
+	expect(counts.directLoads).toEqual([]);
+	expect(counts.constructions).toEqual([fixture.path("tsconfig.source.json")]);
+	expect(counts.graphs).toEqual(counts.constructions);
+});
+
+test("report requests retain explicit-config workspace roots and partial sibling results", async () => {
+	const fixture = await makeWorkspace("report-context-workspace", {
+		"packages/c/package.json": '{"name":"@context/c"}',
+		"packages/c/tsconfig.json": "{ invalid json",
+	});
+	const { counts, dependencies } = observeSetup();
+	const context = resolveProjectGraphContext(
+		{
+			project: fixture.path("packages/a/tsconfig.json"),
+			searchPath: fixture.path("packages/a"),
+			workspace: true,
+			retainProgram: false,
+		},
+		dependencies
+	);
+	const project = context?.loadProject(fixture.path("packages/a"));
+	expect(context?.loadProject(fixture.path("packages/a"))).toBe(project);
+	const prepared = await context?.buildGraphs();
+	expect(prepared?.workspaceRoot).toBe(fixture.dir);
+	expect(counts.workspaces).toEqual([fixture.path("packages/a")]);
+	expect(prepared?.graphs.map(({ tsconfigPath }) => tsconfigPath)).toEqual([
+		fixture.path("packages/a/tsconfig.json"),
+		fixture.path("packages/b/tsconfig.json"),
+	]);
+	expect(counts.resolutions).toBe(1);
+	expect(counts.constructions).toEqual([
+		fixture.path("packages/a/tsconfig.json"),
+		fixture.path("packages/b/tsconfig.json"),
+	]);
+	expect(counts.graphs).toEqual(counts.constructions);
+});
 
 async function makeWorkspace(
 	name: string,

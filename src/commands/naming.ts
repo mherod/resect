@@ -6,7 +6,6 @@ import { TS_JS_VUE_EXTENSIONS } from "../core/constants.ts";
 import { isFrameworkConventionFile } from "../core/framework-conventions.ts";
 import {
 	createFrameworkGeneratedArtifactClassifier,
-	excludeFrameworkGeneratedArtifacts,
 	generatedArtifactWarning,
 } from "../core/generated-artifacts.ts";
 import { checkRollbackSafeWorktree, rollbackMoves } from "../core/git.ts";
@@ -20,12 +19,9 @@ import {
 	nonSourceWarning,
 } from "../core/non-source-files.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import { resolveTsConfig } from "../core/project.ts";
+import { prepareSourceGraphs } from "../core/prepared-source-graphs.ts";
+import type { ProjectGraphContext } from "../core/project-context.ts";
 import { isTestFile } from "../core/test-files.ts";
-import {
-	buildWorkspaceGraphs,
-	type ProjectGraphResult,
-} from "../core/workspace-graphs.ts";
 import type {
 	DetectedFilenameCasing,
 	FilenameCasing,
@@ -35,6 +31,11 @@ import type {
 	NamingViolation,
 	PrimaryExportKind,
 } from "../types/naming.ts";
+import type { ProjectConfig } from "../types.ts";
+import {
+	createProjectReportBuilder,
+	requireProjectGraphContext,
+} from "./command-context.ts";
 import { MoveSession } from "./move-session.ts";
 import { FILENAME_CASING_STYLES } from "./option-domains.ts";
 
@@ -656,16 +657,6 @@ function relativizeViolation(
 	};
 }
 
-async function buildGraphSet(options: {
-	tsconfigPath: string;
-	reportDirectory: string;
-	project?: string;
-	workspace?: boolean;
-}): Promise<ProjectGraphResult[]> {
-	const { graphs } = await buildWorkspaceGraphs(options);
-	return graphs;
-}
-
 export function findNamingViolations(
 	graph: DependencyGraph,
 	options: NamingAnalysisOptions = {}
@@ -673,27 +664,28 @@ export function findNamingViolations(
 	return analyzeNaming(graph, options).violations;
 }
 
-export async function buildNamingReport(
-	options: NamingOptions
+export const buildNamingReport = createProjectReportBuilder(
+	buildNamingReportWithContext,
+	(options) => options.workspace
+);
+
+/** Internal composition seam; keeps naming's source policies on prepared graphs. */
+export async function buildNamingReportWithContext(
+	options: NamingOptions,
+	{ graphs }: ProjectGraphContext
 ): Promise<NamingReport> {
 	const reportDirectory = path.resolve(options.directory);
-	const tsconfigPath = resolveTsConfig(options.project, reportDirectory);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-
-	const graphs = await buildGraphSet({
-		tsconfigPath,
-		reportDirectory,
-		project: options.project,
-		workspace: options.workspace,
-	});
 	const frameworkClassifier = await createFrameworkGeneratedArtifactClassifier(
 		graphs.map(({ tsconfigPath: configPath }) => configPath)
 	);
-	const preparedGraph = excludeFrameworkGeneratedArtifacts(
-		mergeDependencyGraphs(graphs.map(({ graph: itemGraph }) => itemGraph)),
-		frameworkClassifier
+	const preparedGraph = prepareSourceGraphs(
+		{
+			graph: mergeDependencyGraphs(
+				graphs.map(({ graph: itemGraph }) => itemGraph)
+			),
+			nonSourceCoverage: "classified",
+		},
+		{ framework: frameworkClassifier }
 	);
 	const graph = preparedGraph.graph;
 	const minSiblings = options.minSiblings ?? DEFAULT_MIN_SIBLINGS;
@@ -721,9 +713,11 @@ export async function buildNamingReport(
 		options.case && options.majorityThreshold !== undefined
 			? [TARGET_CASE_THRESHOLD_WARNING]
 			: [];
-	if (preparedGraph.excludedGeneratedFiles.length > 0) {
+	if (preparedGraph.excludedFrameworkGeneratedFiles.length > 0) {
 		warnings.push(
-			generatedArtifactWarning(preparedGraph.excludedGeneratedFiles.length)
+			generatedArtifactWarning(
+				preparedGraph.excludedFrameworkGeneratedFiles.length
+			)
 		);
 	}
 	if (nonSourceClassifier && nonSourceClassifier.excluded.length > 0) {
@@ -735,7 +729,7 @@ export async function buildNamingReport(
 		directory: toRelativePath(process.cwd(), reportDirectory),
 		generatedAt: new Date().toISOString(),
 		warnings,
-		excludedGeneratedFiles: preparedGraph.excludedGeneratedFiles.map(
+		excludedGeneratedFiles: preparedGraph.excludedFrameworkGeneratedFiles.map(
 			({ file }) => toRelativePath(reportDirectory, file)
 		),
 		findings: analysis.violations.map((violation) =>
@@ -745,7 +739,8 @@ export async function buildNamingReport(
 			totalFindings: analysis.violations.length,
 			filesTouched: 0,
 			totalFiles: analysis.totalFiles,
-			excludedGeneratedFileCount: preparedGraph.excludedGeneratedFiles.length,
+			excludedGeneratedFileCount:
+				preparedGraph.excludedFrameworkGeneratedFiles.length,
 			totalDirectories: analysis.totalDirectories,
 			minSiblings,
 			majorityThreshold,
@@ -805,16 +800,29 @@ export interface NamingFixResult {
 export async function applyNamingFix(
 	options: NamingOptions
 ): Promise<NamingFixResult> {
-	const { loadProject } = await import("../core/project.ts");
+	const reportDirectory = path.resolve(options.directory);
+	const context = requireProjectGraphContext({
+		project: options.project,
+		searchPath: reportDirectory,
+		workspace: options.workspace,
+	});
+	const project = context.loadProject(reportDirectory);
+	return applyNamingFixWithContext(options, {
+		...(await context.buildGraphs()),
+		project,
+	});
+}
+
+/** Internal apply seam; guards and mutation orchestration remain owned here. */
+export async function applyNamingFixWithContext(
+	options: NamingOptions,
+	context: ProjectGraphContext & { project: ProjectConfig }
+): Promise<NamingFixResult> {
 	const { runMutation } = await import("../core/mutation-pipeline.ts");
 
 	const reportDirectory = path.resolve(options.directory);
-	const tsconfigPath = resolveTsConfig(options.project, reportDirectory);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	const project = loadProject(tsconfigPath, reportDirectory);
-	const report = await buildNamingReport(options);
+	const { project } = context;
+	const report = await buildNamingReportWithContext(options, context);
 
 	const emptyResult: NamingFixResult = {
 		dryRun: options.dryRun ?? false,

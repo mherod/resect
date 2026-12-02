@@ -1,8 +1,8 @@
-import path from "node:path";
 import type { ProgressCallback } from "../types/progress.ts";
 import {
 	buildProjectGraphContext,
 	type ProjectGraphContext,
+	projectWorkspaceSearchDirectory,
 } from "./project-context.ts";
 
 /**
@@ -29,25 +29,6 @@ export interface WorkspaceGraphOptions {
 export type WorkspaceGraphSet = ProjectGraphContext;
 
 /**
- * Directory to search for the workspace manifest.
- *
- * `--project` may name a tsconfig file rather than a directory, and handing
- * that file path to workspace discovery finds no manifest — so `--workspace`
- * quietly degraded to a project-only scan for exactly the callers who spelled
- * the config out.
- */
-function workspaceSearchDir(
-	project: string | undefined,
-	reportDirectory: string
-): string {
-	if (!project) {
-		return reportDirectory;
-	}
-	const resolved = path.resolve(project);
-	return resolved.endsWith(".json") ? path.dirname(resolved) : resolved;
-}
-
-/**
  * Build the project graphs a read-only command should evaluate against.
  *
  * Without `workspace`, this is just the requested project's configs. With it,
@@ -66,7 +47,10 @@ export async function buildWorkspaceGraphs(
 	return buildProjectGraphContext({
 		tsconfigPath: options.tsconfigPath,
 		workspaceStart: options.workspace
-			? workspaceSearchDir(options.project, options.reportDirectory)
+			? projectWorkspaceSearchDirectory(
+					options.project,
+					options.reportDirectory
+				)
 			: undefined,
 		onProgress: options.onProgress,
 		retainProgram: options.retainProgram,

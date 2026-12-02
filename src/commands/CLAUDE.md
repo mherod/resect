@@ -289,6 +289,16 @@ Use the same eligibility for destination conflicts, insertion and importer
 routing. Preserve explicit package exports and normal verification failures;
 do not add a test export merely to make a consumer resolve.
 
+## Prepared report contexts
+
+DO use `createProjectReportBuilder()` or `requireProjectGraphContext()` for
+the migrated organise, mock-cleanup, naming, test-relocation and affected
+entrypoints. Pass prepared graphs into their internal `*WithContext` seams;
+do not resolve or load the same project again in a report-plus-fix flow.
+Organise and mock-cleanup retain selected-project/all-config scope; the
+organise workspace option does not enable expansion. Mutation guards,
+`runMutation`, verification and move sessions remain in command owners.
+
 ## Audit, tidy, and barrel
 
 `audit` computes fan-out, fan-in, `fanOut / (fanIn + fanOut)` instability, export surface, and DFS cycles. `buildAuditReport()` filters thresholds and accepts per-project graph metadata so configured `outDir` artifacts can be excluded and safely mapped back to authored sources. It is read-only.
@@ -313,7 +323,7 @@ merges those graphs before preparing report candidates. Never build usage from
 one selected tsconfig; sibling configs such as `tsconfig.scripts.json` may be
 the only consumers (#59).
 
-The command pipeline is `resolveTsConfig()` -> workspace/project graph build ->
+The command pipeline is `resolveProjectGraphContext()` -> shared graph build ->
 candidate preparation -> core `evaluateExportLiveness()` -> report mapping.
 `analyze` uses the same batch policy with one candidate. Reports retain
 `scannedConfigs` and `scannedFileCount`.

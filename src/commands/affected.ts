@@ -1,13 +1,9 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
-import {
-	type DependencyGraph,
-	findAllReferences,
-	mergeDependencyGraphs,
-} from "../core/graph.ts";
-import { resolveTsConfig } from "../core/project.ts";
+import { findAllReferences, mergeDependencyGraphs } from "../core/graph.ts";
+import type { ProjectGraphContext } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
-import { buildWorkspaceGraphs } from "../core/workspace-graphs.ts";
+import { requireProjectGraphContext } from "./command-context.ts";
 import type { DescriptorInputOptions } from "./command-descriptor.ts";
 import type { AFFECTED_OPTION_DESCRIPTORS } from "./query-descriptors.ts";
 
@@ -34,17 +30,30 @@ export async function affected(options: AffectedOptions): Promise<string[]> {
 	}
 	const firstFileDir = path.dirname(firstFile);
 
-	const tsconfigPath = resolveTsConfig(projectArg, firstFileDir) ?? undefined;
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${files[0]}`);
-	}
-
-	const graph = await buildGraphSet(
-		firstFileDir,
-		tsconfigPath,
-		projectArg,
-		workspaceArg
+	const context = requireProjectGraphContext(
+		{ searchPath: firstFileDir, project: projectArg, workspace: workspaceArg },
+		files[0]
 	);
+	return affectedWithContext(options, await context.buildGraphs());
+}
+
+/** Internal composition seam for an already prepared usage graph set. */
+export function affectedWithContext(
+	options: AffectedOptions,
+	{ graphs }: ProjectGraphContext
+): string[] {
+	if (options.files.length === 0) {
+		return [];
+	}
+	const firstGraph = graphs[0]?.graph;
+	if (!firstGraph) {
+		throw new Error("Could not build dependency graph");
+	}
+	const graph =
+		graphs.length > 1
+			? mergeDependencyGraphs(graphs.map(({ graph: item }) => item))
+			: firstGraph;
+	const absoluteFiles = options.files.map((file) => path.resolve(file));
 
 	const affectedSet = new Set<string>();
 	const queue: string[] = [];
@@ -74,30 +83,6 @@ export async function affected(options: AffectedOptions): Promise<string[]> {
 	// Format all paths relative to the current working directory.
 	// Sort for deterministic output.
 	return [...affectedSet].map((f) => path.relative(process.cwd(), f)).sort();
-}
-
-/**
- * Build a dependency graph set from a single config or across workspace packages.
- */
-async function buildGraphSet(
-	firstFileDir: string,
-	tsconfigPath: string,
-	projectArg?: string,
-	workspaceArg?: boolean
-): Promise<DependencyGraph> {
-	const { graphs } = await buildWorkspaceGraphs({
-		project: projectArg,
-		reportDirectory: firstFileDir,
-		tsconfigPath,
-		workspace: workspaceArg,
-	});
-	const firstGraph = graphs[0]?.graph;
-	if (!firstGraph) {
-		throw new Error("Could not build dependency graph");
-	}
-	return graphs.length > 1
-		? mergeDependencyGraphs(graphs.map(({ graph }) => graph))
-		: firstGraph;
 }
 
 export async function affectedCommand(options: AffectedOptions): Promise<void> {

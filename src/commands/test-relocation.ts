@@ -6,14 +6,10 @@ import {
 	checkRollbackSafeWorktree,
 	type WorktreeGuardOutcome,
 } from "../core/git.ts";
-import {
-	buildProjectGraphs,
-	type DependencyGraph,
-	mergeDependencyGraphs,
-} from "../core/graph.ts";
+import { type DependencyGraph, mergeDependencyGraphs } from "../core/graph.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import { loadProject, resolveTsConfig } from "../core/project.ts";
+import type { ProjectGraphContext } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import {
 	createMoveRollbackStrategy,
@@ -31,6 +27,10 @@ import type {
 	TestRelocationReport,
 } from "../types/test-relocation.ts";
 import type { ProjectConfig } from "../types.ts";
+import {
+	createProjectReportBuilder,
+	requireProjectGraphContext,
+} from "./command-context.ts";
 import { MoveSession } from "./move-session.ts";
 
 const TEST_RELOCATION_SCHEMA_VERSION = "1" as const;
@@ -291,12 +291,6 @@ function buildReport(options: {
 	};
 }
 
-async function buildGraphSet(
-	tsconfigPath: string
-): Promise<Awaited<ReturnType<typeof buildProjectGraphs>>> {
-	return buildProjectGraphs(tsconfigPath);
-}
-
 export function findTestRelocations(
 	graph: DependencyGraph,
 	options: { directory?: string; conventionThreshold?: number } = {}
@@ -313,15 +307,16 @@ export function findTestRelocations(
 	}).findings;
 }
 
-export async function buildTestRelocationReport(
-	options: TestRelocationOptions
-): Promise<TestRelocationReport> {
+export const buildTestRelocationReport = createProjectReportBuilder(
+	buildTestRelocationReportWithContext
+);
+
+/** Internal composition seam; the caller owns project and graph preparation. */
+export function buildTestRelocationReportWithContext(
+	options: TestRelocationOptions,
+	{ graphs }: ProjectGraphContext
+): TestRelocationReport {
 	const reportDirectory = path.resolve(options.directory);
-	const tsconfigPath = resolveTsConfig(options.project, reportDirectory);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	const graphs = await buildGraphSet(tsconfigPath);
 	const graph = mergeDependencyGraphs(graphs.map(({ graph: item }) => item));
 	const subjects = collectTestSubjects(graph, reportDirectory);
 	return buildReport({
@@ -572,8 +567,16 @@ export async function testRelocationCommand(
 		}
 	}
 
-	const report = await buildTestRelocationReport(options);
-	if (dryRun) {
+	const context = requireProjectGraphContext({
+		project: options.project,
+		searchPath: reportDirectory,
+	});
+	const project = dryRun ? undefined : context.loadProject(reportDirectory);
+	const report = buildTestRelocationReportWithContext(
+		options,
+		await context.buildGraphs()
+	);
+	if (!project) {
 		const output = options.json
 			? `${JSON.stringify(report, null, 2)}\n`
 			: formatTestRelocationReport(report);
@@ -581,11 +584,6 @@ export async function testRelocationCommand(
 		return;
 	}
 
-	const tsconfigPath = resolveTsConfig(options.project, reportDirectory);
-	if (!tsconfigPath) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	const project = loadProject(tsconfigPath, reportDirectory);
 	const result = await applyRelocations(
 		report,
 		{
