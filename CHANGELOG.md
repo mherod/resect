@@ -195,6 +195,16 @@ All notable user-facing changes to this project are documented here.
   larger command-spec consolidation; per-command specs and MCP schema
   derivation are deferred.
 
+## [1.9.0] — 2026-10-21
+
+### Bug Fixes
+
+- **Linux analysis worker hang**: Fixed the regression in 1.8.3 where large
+  analysis commands, including `audit --json`, could hang or exit without
+  output on Linux with Bun 1.3.14. Worker shutdown now skips `terminate()`
+  after the worker has already exited. This fix is included in the published
+  1.9.0 package (#261).
+
 ## [1.7.0] — 2026-05-28
 
 ### New Features
