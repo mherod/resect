@@ -690,6 +690,13 @@ the skills are `/resect:analyze`, `/resect:refactor`, `/resect:cleanup`,
 scope, and retain Resect's verification and worktree guards. Focused references
 explain advanced modes and differences between MCP, CLI, and library calls.
 
+All 24 commands expose their functional CLI options through MCP, including
+workspace scans, related-path filters, similarity exclusions and strict mode,
+explicit component-extraction projects, and report-only cleanup. MCP uses
+camelCase arguments (`onlyRelatedTo`, `dryRun`) and structured results; CLI
+presentation flags remain in the shell. Mutating MCP tools retain safe preview
+defaults. The library exports shared data-returning query and refactoring APIs.
+
 If you already registered Resect directly with `claude mcp add` or
 `codex mcp add`, use either that registration or the plugin's server to avoid
 duplicate tool listings. Installing the plugin does not remove an existing

@@ -14,8 +14,15 @@ export type {
 	AliasOptions,
 	AliasResult,
 	MissedEquivalent,
+	WorkspaceAliasExecution,
 } from "./commands/alias.ts";
-export { aliasCommand, planAliasEdits } from "./commands/alias.ts";
+export {
+	aliasCommand,
+	executeWorkspaceAlias,
+	normalizeImports,
+	planAliasEdits,
+	renameImportSpecifiers,
+} from "./commands/alias.ts";
 // ── Commands: analyze ───────────────────────────────────────────────
 export type {
 	AnalyzeFileOptions,
@@ -73,17 +80,31 @@ export {
 	refreshWorkspaceLockfile,
 } from "./commands/deps.ts";
 // ── Commands: discover ──────────────────────────────────────────────
-export type { DiscoverOptions } from "./commands/discover.ts";
-export { discoverCommand } from "./commands/discover.ts";
+export type {
+	DiscoverOptions,
+	DiscoverProjectResult,
+} from "./commands/discover.ts";
+export {
+	discoverCommand,
+	discoverProjectReport,
+	discoverProjects,
+} from "./commands/discover.ts";
 // ── Commands: extract-common ────────────────────────────────────────
-export type { ExtractCommonOptions } from "./commands/extract-common.ts";
-export { extractCommonCommand } from "./commands/extract-common.ts";
+export type {
+	ExtractCommonOptions,
+	ExtractCommonResult,
+} from "./commands/extract-common.ts";
+export {
+	extractCommonCommand,
+	runExtractCommon,
+} from "./commands/extract-common.ts";
 // ── Commands: extract-component ─────────────────────────────────────
 export type {
 	ComponentCodegenResult,
 	ComponentNames,
 	ExtractComponentApplyResult,
 	ExtractComponentOptions,
+	ExtractComponentPreview,
 	ExtractComponentReport,
 	ExtractComponentTypecheck,
 	ExtractComponentWrite,
@@ -106,6 +127,7 @@ export {
 	locateJsxNode,
 	parseSelector,
 	planExtractComponentWrites,
+	previewExtractComponent,
 	reindentJsx,
 	renderPropsInterface,
 	resolveJsxTsNode,
@@ -118,7 +140,12 @@ export type {
 	FindOptions,
 	FindResult,
 } from "./commands/find.ts";
-export { findCommand, search, searchAsync } from "./commands/find.ts";
+export {
+	findCommand,
+	findInProject,
+	search,
+	searchAsync,
+} from "./commands/find.ts";
 // ── Commands: inline ────────────────────────────────────────────────
 export type {
 	InlineConflict,
@@ -156,7 +183,9 @@ export {
 	validateMoveBatch,
 } from "./commands/move-batch.ts";
 // ── Commands: naming ───────────────────────────────────────────────
+export type { NamingFixResult } from "./commands/naming.ts";
 export {
+	applyNamingFix,
 	buildNamingReport,
 	findNamingViolations,
 	formatNamingReport,
@@ -193,13 +222,15 @@ export {
 	formatTestRelocationReport,
 	testRelocationCommand,
 } from "./commands/test-relocation.ts";
-// ── Commands: tidy ─────────────────────────────────────────────────
 export {
+	applyTidyFixes,
 	buildTidyReport,
 	formatTidyReport,
 	previewTidyFixes,
 	tidyCommand,
 } from "./commands/tidy.ts";
+// ── Commands: tidy ─────────────────────────────────────────────────
+export type { TidyApplyResult } from "./commands/tidy-plans.ts";
 // ── Commands: undo ─────────────────────────────────────────────────
 export type {
 	UndoOptions,

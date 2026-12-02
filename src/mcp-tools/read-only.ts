@@ -10,19 +10,27 @@
 
 import path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { analysisReportToJson, analyze } from "../commands/analyze.ts";
+import {
+	type AnalyzeFileOptions,
+	analysisReportToJson,
+	analyze,
+} from "../commands/analyze.ts";
 import { analyzeAudit, auditReportToJson } from "../commands/audit.ts";
 import { analyzeBarrels, barrelReportToJson } from "../commands/barrel.ts";
 import { executeDeps } from "../commands/deps.ts";
-import { discoveryReportToJson } from "../commands/discover.ts";
 import {
-	analyzeExtractComponentFreeVariables,
-	buildExtractComponentModule,
+	type DiscoverOptions,
+	discoverProjectReport,
+} from "../commands/discover.ts";
+import {
 	executeExtractComponent,
-	type FreeVariableReport,
-	locateExtractComponentTarget,
+	previewExtractComponent,
 } from "../commands/extract-component.ts";
-import { findReportToJson, searchAsync } from "../commands/find.ts";
+import {
+	type FindOptions,
+	findInProject,
+	findReportToJson,
+} from "../commands/find.ts";
 import {
 	applyMockCleanup,
 	buildMockCleanupReport,
@@ -30,6 +38,7 @@ import {
 import { buildNamingReport } from "../commands/naming.ts";
 import type { PreferStrategy } from "../commands/option-domains.ts";
 import { buildOrganiseReport } from "../commands/organise.ts";
+import type { SimilarOptions } from "../commands/similar.ts";
 import {
 	applyRelocations,
 	buildTestRelocationReport,
@@ -44,13 +53,9 @@ import { checkRollbackSafeWorktree } from "../core/git.ts";
 import { loadProject, resolveTsConfig } from "../core/project.ts";
 import { analyzeSimilarity } from "../core/similarity.ts";
 import { serializeStructuredEdits } from "../core/text-changes.ts";
-import {
-	discoverProject,
-	discoverProjectInput,
-} from "../core/tsconfig-discovery.ts";
 import { discoverWorkspace } from "../core/workspace.ts";
 import type { FilenameCasing, NamingOptions } from "../types/naming.ts";
-import type { TidyFixCategory } from "../types/tidy.ts";
+import type { TidyFixCategory, TidyReport } from "../types/tidy.ts";
 import {
 	type ReadOnlyWorkerJob,
 	runIsolatedReadOnlyTool,
@@ -62,45 +67,35 @@ import {
 	jsonText,
 	tsconfigNotFound,
 	WORKTREE_BLOCKED_MESSAGE,
+	withErrorHandling,
 } from "./shared.ts";
 
 export async function findTool(
 	query: string,
 	project: string,
-	type: "file" | "export" | "all" = "all"
+	type: "file" | "export" | "all" = "all",
+	options: Pick<FindOptions, "workspace" | "onlyRelatedTo"> = {}
 ): Promise<CallToolResult> {
-	const job: ReadOnlyWorkerJob = { kind: "find", args: [query, project, type] };
+	const job: ReadOnlyWorkerJob = {
+		kind: "find",
+		args: [query, project, type, options],
+	};
 	if (await shouldIsolateReadOnlyTool(job)) {
 		return runIsolatedReadOnlyTool(job);
 	}
-	// `project` is a directory or one tsconfig; isolation sizes the same scope.
-	const scope = discoverProjectInput(project);
-	if (scope.kind === "missing-config") {
-		return errorText(`tsconfig not found: ${scope.path}`);
-	}
-	if (scope.kind === "invalid-config") {
-		return errorText(`Invalid tsconfig: ${scope.path}: ${scope.reason}`);
-	}
-	if (scope.discovery.configs.length === 0) {
-		return errorText(`No tsconfig.json files found in ${scope.path}`);
-	}
-	const baseDir =
-		scope.kind === "config" ? path.dirname(scope.path) : scope.path;
-	const result = await searchAsync(
-		query,
-		scope.discovery.fileOwnership,
-		baseDir,
-		type
+	return withErrorHandling(async () =>
+		jsonText(
+			findReportToJson(
+				query,
+				await findInProject({ query, project, type, ...options })
+			)
+		)
 	);
-	return jsonText(findReportToJson(query, result));
 }
 
 export async function analyzeTool(
 	file: string,
-	options: {
-		project?: string;
-		entrypointGlobs?: string | string[];
-	} = {}
+	options: AnalyzeFileOptions & { project?: string } = {}
 ): Promise<CallToolResult> {
 	const job: ReadOnlyWorkerJob = { kind: "analyze", args: [file, options] };
 	if (await shouldIsolateReadOnlyTool(job)) {
@@ -117,6 +112,8 @@ export async function analyzeTool(
 	const projectConfig = loadProject(tsconfigPath, absolutePath);
 	const result = await analyze(absolutePath, projectConfig, {
 		entrypointGlobs: options.entrypointGlobs,
+		workspace: options.workspace,
+		onlyRelatedTo: options.onlyRelatedTo,
 	});
 	return jsonText(analysisReportToJson(result, projectConfig.rootDir));
 }
@@ -125,36 +122,18 @@ export async function extractComponentTool(
 	file: string,
 	selector: string,
 	newFile: string,
-	options: { dryRun?: boolean; force?: boolean } = {}
+	options: { project?: string; dryRun?: boolean; force?: boolean } = {}
 ): Promise<CallToolResult> {
 	const absolutePath = path.resolve(file);
 	// Default to a preview so callers always see the plan before any write.
 	const dryRun = options.dryRun ?? true;
-	const report = locateExtractComponentTarget(absolutePath, selector, newFile);
-	// Free-variable classification (#108) + codegen (#109) need the type-checker,
-	// so they only run when the file resolves to a tsconfig project; degrade to
-	// locate-only when it doesn't rather than failing the tool call. The generated
-	// module is suppressed when extraction is blocked by unliftable hooks.
-	let classification: FreeVariableReport | null = null;
-	let classificationError: string | null = null;
-	let generatedModule: string | null = null;
-	try {
-		classification = analyzeExtractComponentFreeVariables({
+	const { report, classification, classificationError, generatedModule } =
+		previewExtractComponent({
 			file: absolutePath,
 			selector,
 			newFile,
+			project: options.project,
 		});
-		if (!classification.blocked) {
-			generatedModule = buildExtractComponentModule({
-				file: absolutePath,
-				selector,
-				newFile,
-			}).moduleText;
-		}
-	} catch (error) {
-		classificationError =
-			error instanceof Error ? error.message : String(error);
-	}
 
 	if (dryRun) {
 		return jsonText({
@@ -172,6 +151,7 @@ export async function extractComponentTool(
 		file: absolutePath,
 		selector,
 		newFile,
+		project: options.project,
 		dryRun: false,
 		force: options.force,
 	});
@@ -184,11 +164,11 @@ export async function extractComponentTool(
 	});
 }
 
-export function discoverTool(directory: string): CallToolResult {
-	const absoluteDir = path.resolve(directory);
-	return jsonText(
-		discoveryReportToJson(discoverProject(absoluteDir), absoluteDir)
-	);
+export async function discoverTool(
+	directory: string,
+	options: Pick<DiscoverOptions, "workspace" | "onlyRelatedTo"> = {}
+): Promise<CallToolResult> {
+	return jsonText(await discoverProjectReport({ directory, ...options }));
 }
 
 export async function workspaceTool(
@@ -406,18 +386,7 @@ export async function unusedTool(
 
 export async function similarTool(
 	directory: string,
-	options: {
-		project?: string;
-		threshold?: number;
-		maxGroups?: number;
-		nameThreshold?: number;
-		sameNameOnly?: boolean;
-		skipSameFile?: boolean;
-		minLines?: number;
-		kinds?: ("function" | "type" | "interface")[];
-		bucket?: "exact" | "high" | "medium";
-		includeIgnored?: boolean;
-	}
+	options: Omit<SimilarOptions, "directory" | "json" | "format">
 ): Promise<CallToolResult> {
 	const job: ReadOnlyWorkerJob = {
 		kind: "similar",
@@ -431,6 +400,10 @@ export async function similarTool(
 		directory: absoluteDir,
 		threshold: options.threshold ?? 0.8,
 		project: options.project,
+		workspace: options.workspace,
+		onlyRelatedTo: options.onlyRelatedTo,
+		skipDirectives: options.skipDirectives,
+		skipWrappers: options.skipWrappers,
 		nameThreshold: options.nameThreshold,
 		sameNameOnly: options.sameNameOnly,
 		skipSameFile: options.skipSameFile,
@@ -448,11 +421,12 @@ export async function similarTool(
 	const maxGroups = options.maxGroups ?? 10;
 	const groups =
 		maxGroups > 0 ? report.groups.slice(0, maxGroups) : report.groups;
-	return jsonText({
+	const response = jsonText({
 		totalDeclarations: report.totalFunctions,
 		totalFiles: report.totalFiles,
 		totalGroups: report.groups.length,
 		shown: groups.length,
+		warnings: report.warnings ?? [],
 		groups: groups.map((g) => ({
 			bucket: g.bucket,
 			score: g.score,
@@ -464,6 +438,23 @@ export async function similarTool(
 			})),
 		})),
 	});
+	if (options.strict && report.groups.length > 0) {
+		response.isError = true;
+	}
+	return response;
+}
+
+async function tidyResponse(
+	payload: { report: TidyReport; [key: string]: unknown },
+	out?: string
+): Promise<CallToolResult> {
+	if (out) {
+		await Bun.write(
+			path.resolve(out),
+			`${JSON.stringify(payload.report, null, 2)}\n`
+		);
+	}
+	return jsonText(payload);
 }
 
 export async function tidyTool(
@@ -473,6 +464,8 @@ export async function tidyTool(
 		experimental?: boolean;
 		scope?: string;
 		workspace?: boolean;
+		fix?: boolean;
+		out?: string;
 		dryRun?: boolean;
 		force?: boolean;
 		journal?: boolean;
@@ -495,7 +488,7 @@ export async function tidyTool(
 		return tsconfigNotFound(absoluteDir);
 	}
 	const project = loadProject(tsconfigPath, absoluteDir);
-	const dryRun = options.dryRun ?? true;
+	const dryRun = options.fix === false || (options.dryRun ?? true);
 	const wt = await checkWorktree(project.rootDir, options.force ?? false);
 	if (wt.blocked && !dryRun) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
@@ -510,6 +503,19 @@ export async function tidyTool(
 		fanInThreshold: options.fanInThreshold,
 		exportThreshold: options.exportThreshold,
 	});
+	if (options.fix === false) {
+		return tidyResponse(
+			{
+				dryRun: true,
+				force: options.force ?? false,
+				success: true,
+				errors: [],
+				edits: [],
+				report,
+			},
+			options.out
+		);
+	}
 	if (dryRun) {
 		const result = await previewTidyFixes(
 			report,
@@ -530,14 +536,17 @@ export async function tidyTool(
 			},
 			{ project, reportDirectory: absoluteDir }
 		);
-		return jsonText({
-			dryRun,
-			force: options.force ?? false,
-			success: result.success,
-			errors: result.errors,
-			edits: serializeStructuredEdits(result.report.edits),
-			report: result.report,
-		});
+		return tidyResponse(
+			{
+				dryRun,
+				force: options.force ?? false,
+				success: result.success,
+				errors: result.errors,
+				edits: serializeStructuredEdits(result.report.edits),
+				report: result.report,
+			},
+			options.out
+		);
 	}
 	const result = await applyTidyFixes(
 		report,
@@ -559,16 +568,19 @@ export async function tidyTool(
 		},
 		{ project, reportDirectory: absoluteDir }
 	);
-	return jsonText({
-		dryRun,
-		force: options.force ?? false,
-		worktreeDirty: wt.dirty,
-		rollbackDisabled: result.worktreeDirtyRollbackDisabled,
-		success: result.success,
-		errors: result.errors,
-		edits: serializeStructuredEdits(result.report.edits),
-		report: result.report,
-	});
+	return tidyResponse(
+		{
+			dryRun,
+			force: options.force ?? false,
+			worktreeDirty: wt.dirty,
+			rollbackDisabled: result.worktreeDirtyRollbackDisabled,
+			success: result.success,
+			errors: result.errors,
+			edits: serializeStructuredEdits(result.report.edits),
+			report: result.report,
+		},
+		options.out
+	);
 }
 
 export async function namingTool(
@@ -596,8 +608,17 @@ export async function namingTool(
 		includeTests: options.includeTests,
 		includeIgnored: options.includeIgnored,
 	};
-	if (options.fix && !options.dryRun) {
+	if (options.fix) {
 		const { applyNamingFix } = await import("../commands/naming.ts");
+		if (options.dryRun ?? true) {
+			const result = await applyNamingFix({
+				...reportOptions,
+				fix: true,
+				dryRun: true,
+			});
+			// Keep the published top-level report fields while adding the fix plan.
+			return jsonText({ ...result.report, ...result });
+		}
 		const absoluteDir = path.resolve(directory);
 		const tsconfigPath = resolveTsConfig(options.project, absoluteDir);
 		if (!tsconfigPath) {
@@ -641,6 +662,8 @@ export async function testRelocationTool(
 	directory: string,
 	options: {
 		project?: string;
+		workspace?: boolean;
+		fix?: boolean;
 		dryRun?: boolean;
 		force?: boolean;
 		verbose?: boolean;
@@ -653,7 +676,7 @@ export async function testRelocationTool(
 		return tsconfigNotFound(absoluteDir);
 	}
 	const project = loadProject(tsconfigPath, absoluteDir);
-	const dryRun = options.dryRun ?? true;
+	const dryRun = options.fix === false || (options.dryRun ?? true);
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
 		dryRun,
 		force: options.force ?? false,
@@ -664,6 +687,7 @@ export async function testRelocationTool(
 	const report = await buildTestRelocationReport({
 		directory: absoluteDir,
 		project: options.project,
+		workspace: options.workspace,
 		conventionThreshold: options.conventionThreshold,
 	});
 	if (dryRun) {
@@ -691,6 +715,7 @@ export async function mockCleanupTool(
 	directory: string,
 	options: {
 		project?: string;
+		fix?: boolean;
 		dryRun?: boolean;
 		force?: boolean;
 		verify?: boolean;
@@ -702,7 +727,7 @@ export async function mockCleanupTool(
 		return tsconfigNotFound(absoluteDir);
 	}
 	const project = loadProject(tsconfigPath, absoluteDir);
-	const dryRun = options.dryRun ?? true;
+	const dryRun = options.fix === false || (options.dryRun ?? true);
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
 		dryRun,
 		force: options.force ?? false,

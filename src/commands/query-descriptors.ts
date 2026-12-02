@@ -49,6 +49,7 @@ export const FIND_OPTION_DESCRIPTORS = [
 		key: "workspace",
 		type: "boolean",
 		cliHelp: { description: "Scan across all workspace packages", column: 21 },
+		mcp: { description: "Search across all workspace packages" },
 	},
 	{
 		name: "only-related-to",
@@ -57,6 +58,9 @@ export const FIND_OPTION_DESCRIPTORS = [
 		cliHelp: {
 			description: "Limit searched files to a file, folder, or glob pattern",
 			column: 21,
+		},
+		mcp: {
+			description: "Limit searched files to this file, folder, or glob pattern",
 		},
 	},
 	{
@@ -102,6 +106,10 @@ export const ANALYZE_OPTION_DESCRIPTORS = [
 		key: "workspace",
 		type: "boolean",
 		cliHelp: { description: "Scan across all workspace packages", column: 21 },
+		mcp: {
+			description:
+				"Include references and export usage across all workspace packages",
+		},
 	},
 	{
 		name: "only-related-to",
@@ -111,6 +119,10 @@ export const ANALYZE_OPTION_DESCRIPTORS = [
 			description:
 				"Filter referencedBy results to a file, folder, or glob pattern",
 			column: 21,
+		},
+		mcp: {
+			description:
+				"Filter reported references to this file, folder, or glob without narrowing export-usage analysis",
 		},
 	},
 	{
@@ -180,6 +192,9 @@ export const ANALYZE_IMPACT_OPTION_DESCRIPTORS = [
 			description: "Scan across all workspace packages",
 			column: 18,
 			order: 1,
+		},
+		mcp: {
+			description: "Include affected consumers across all workspace packages",
 		},
 	},
 	{

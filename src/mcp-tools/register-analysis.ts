@@ -72,9 +72,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...FIND_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ query, project, type }) => {
+		async ({ query, project, type, ...options }) => {
 			return withErrorHandling(async () => {
-				return findTool(query, project, type);
+				return findTool(query, project, type, options);
 			});
 		}
 	);
@@ -88,9 +88,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...ANALYZE_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ file, project, entrypointGlobs }) => {
+		async ({ file, ...options }) => {
 			return withErrorHandling(async () => {
-				return analyzeTool(file, { project, entrypointGlobs });
+				return analyzeTool(file, options);
 			});
 		}
 	);
@@ -104,9 +104,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...ANALYZE_IMPACT_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ source, target, project }) => {
+		async (options) => {
 			return withErrorHandling(async () => {
-				return jsonText(await analyzeImpact({ source, target, project }));
+				return jsonText(await analyzeImpact(options));
 			});
 		}
 	);
@@ -136,9 +136,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...DISCOVER_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ directory }) => {
+		async ({ directory, ...options }) => {
 			return withErrorHandling(async () => {
-				return discoverTool(directory);
+				return discoverTool(directory, options);
 			});
 		}
 	);
@@ -282,32 +282,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...SIMILAR_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({
-			directory,
-			project,
-			threshold,
-			maxGroups,
-			nameThreshold,
-			sameNameOnly,
-			skipSameFile,
-			minLines,
-			kinds,
-			bucket,
-			includeIgnored,
-		}) => {
+		async ({ directory, ...options }) => {
 			return withErrorHandling(async () => {
-				return similarTool(directory, {
-					project,
-					threshold,
-					maxGroups,
-					nameThreshold,
-					sameNameOnly,
-					skipSameFile,
-					minLines,
-					kinds,
-					bucket,
-					includeIgnored,
-				});
+				return similarTool(directory, options);
 			});
 		}
 	);

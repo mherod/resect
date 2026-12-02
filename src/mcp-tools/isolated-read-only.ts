@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { resolveFindScope } from "../commands/find.ts";
 import { resolveAnalysisEntrypoint } from "../core/analysis-entrypoint.ts";
 import { runAnalysisJobs } from "../core/analysis-workers.ts";
 import { resolveTsConfig } from "../core/project.ts";
@@ -72,6 +73,9 @@ function jobProjectDirectory(
 async function countJobSourceFiles(job: ReadOnlyWorkerJob): Promise<number> {
 	try {
 		if (job.kind === "find") {
+			if (job.args[3]?.workspace) {
+				return (await resolveFindScope(job.args[1], true)).fileOwnership.size;
+			}
 			// Size exactly the scope findTool searches: a named config's members,
 			// never its siblings. Unresolved input reports in-process (#257).
 			const scope = discoverProjectInput(job.args[1]);
@@ -82,15 +86,14 @@ async function countJobSourceFiles(job: ReadOnlyWorkerJob): Promise<number> {
 			return 0;
 		}
 		const ownership = discoverProject(directory).fileOwnership;
-		if (
-			(job.kind !== "audit" && job.kind !== "unused") ||
-			!job.args[1].workspace
-		) {
+		if (!job.args[1]?.workspace) {
 			return ownership.size;
 		}
 		const [reportDirectory, options] = job.args;
 		const workspace = await discoverWorkspace(
-			options.project ? directory : path.resolve(reportDirectory)
+			options.project || job.kind === "analyze"
+				? directory
+				: path.resolve(reportDirectory)
 		);
 		const sources = new Set(ownership.keys());
 		for (const pkg of workspace?.packages ?? []) {

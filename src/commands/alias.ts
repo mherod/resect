@@ -6,8 +6,12 @@ import {
 	checkRollbackSafeWorktree,
 	type WorktreeGuardOutcome,
 } from "../core/git.ts";
-import { runMutation } from "../core/mutation-pipeline.ts";
+import {
+	type MutationOutcome,
+	runMutation,
+} from "../core/mutation-pipeline.ts";
 import { createProgram, loadProject } from "../core/project.ts";
+import { projectWorkspaceSearchDirectory } from "../core/project-context.ts";
 import {
 	calculateRelativeSpecifier,
 	findAliasForPath,
@@ -94,6 +98,7 @@ export interface AliasResult {
 
 interface WorkspaceAliasPackageResult {
 	changes: AliasChange[];
+	conflicts: AliasConflict[];
 	filesProcessed: number;
 	project: ProjectConfig | null;
 }
@@ -308,7 +313,7 @@ export async function aliasCommand(options: AliasOptions): Promise<void> {
 	}
 }
 
-async function aliasWorkspaceCommand(options: {
+interface WorkspaceAliasCommandOptions {
 	absoluteTarget: string;
 	dryRun: boolean;
 	extensions?: ExtensionPolicy;
@@ -320,22 +325,44 @@ async function aliasWorkspaceCommand(options: {
 	projectArg?: string;
 	verbose: boolean;
 	verify: boolean;
-}): Promise<void> {
-	const wsDir = options.projectArg
-		? path.resolve(options.projectArg)
-		: options.absoluteTarget;
+}
+
+export interface WorkspaceAliasExecution {
+	root: string;
+	result: AliasResult;
+	guard: WorktreeGuardOutcome;
+	outcome?: MutationOutcome<void>;
+	warnings: string[];
+}
+
+/** Share workspace planning, guards, verification and recovery across all adapters. */
+export async function executeWorkspaceAlias(
+	options: AliasOptions & { prefer: NonNullable<AliasOptions["prefer"]> },
+	precomputedGuard?: WorktreeGuardOutcome
+): Promise<WorkspaceAliasExecution> {
+	if (options.renameSpecifiers?.length) {
+		throw new Error("--workspace is not supported with --rename-specifier");
+	}
+	const absoluteTarget = path.resolve(options.target);
+	const dryRun = options.dryRun ?? false;
+	const force = options.force ?? false;
+	const guard =
+		precomputedGuard ??
+		(await checkRollbackSafeWorktree(absoluteTarget, { force, dryRun }));
+	if (guard.blocked) {
+		throw new Error(
+			"Working tree has uncommitted changes; commit or stash them, or explicitly use force"
+		);
+	}
+	const wsDir = projectWorkspaceSearchDirectory(
+		options.project,
+		absoluteTarget
+	);
 	const wsInfo = await discoverWorkspace(wsDir);
 	if (!wsInfo || wsInfo.packages.length === 0) {
-		logger.error("No workspace packages found.");
-		process.exit(1);
+		throw new Error("No workspace packages found.");
 	}
-
-	if (!options.json) {
-		logger.info(
-			`\n${options.dryRun ? "🔍 Dry run:" : "🔧"} Normalizing imports across ${wsInfo.packages.length} workspace package(s)...`
-		);
-		logger.info(`   Strategy: ${options.prefer}\n`);
-	}
+	const warnings: string[] = [];
 
 	const eligiblePkgs = wsInfo.packages.filter((pkg) => pkg.tsconfigPath);
 	const pkgResults = await mapConcurrent<
@@ -357,17 +384,17 @@ async function aliasWorkspaceCommand(options: {
 			);
 			return {
 				changes: bounded,
+				conflicts: pkgResult.conflicts,
 				filesProcessed: pkgResult.filesProcessed,
 				project: pkgProject,
 			};
 		},
 		{
 			onError: (pkg) => {
-				if (options.verbose) {
-					logger.warn(`   Skipping ${pkg.name}: failed to load project`);
-				}
+				warnings.push(`Skipping ${pkg.name}: failed to load project`);
 				return {
 					changes: [] as AliasChange[],
+					conflicts: [],
 					filesProcessed: 0,
 					project: null,
 				};
@@ -381,28 +408,18 @@ async function aliasWorkspaceCommand(options: {
 		filesProcessed: totalFiles,
 		importsUpdated: allChanges.length,
 		changes: allChanges,
-		conflicts: [],
+		conflicts: pkgResults.flatMap((entry) => entry.conflicts),
 	};
-
-	if (result.changes.length === 0) {
-		if (options.json) {
-			printAliasResultJson(result, wsInfo.root);
-		} else {
-			logger.info(
-				"✨ No changes needed. All imports already follow the preferred style.\n"
-			);
-		}
-		return;
-	}
-
-	if (options.dryRun) {
-		result.edits = await planAliasEdits(result.changes);
-		if (options.json) {
-			printAliasResultJson(result, wsInfo.root);
-		} else {
-			printResults(result, options.dryRun, options.verbose, wsInfo.root);
-		}
-		return;
+	result.edits =
+		result.conflicts.length === 0 ? await planAliasEdits(result.changes) : [];
+	const execution = {
+		root: wsInfo.root,
+		result,
+		guard,
+		warnings: warnings.sort(),
+	};
+	if (result.changes.length === 0 || result.conflicts.length > 0 || dryRun) {
+		return execution;
 	}
 
 	const projects = pkgResults.flatMap(({ project }) =>
@@ -430,18 +447,18 @@ async function aliasWorkspaceCommand(options: {
 			apply: async () => {
 				await applyChanges(result.changes);
 			},
-			dryRun: options.dryRun,
-			force: options.force,
-			guardDir: options.absoluteTarget,
+			dryRun,
+			force,
+			guardDir: absoluteTarget,
 			journalDetails: {
 				args: {
 					prefer: options.prefer,
-					target: path.relative(wsInfo.root, options.absoluteTarget),
+					target: path.relative(wsInfo.root, absoluteTarget),
 					workspace: true,
 				},
 				command: "alias",
 			},
-			journalEnabled: options.journal,
+			journalEnabled: options.journal ?? false,
 			operation: "alias",
 			project: journalProject,
 			rollbackStrategy: async () =>
@@ -449,35 +466,61 @@ async function aliasWorkspaceCommand(options: {
 					wsInfo.root,
 					result.changes.map((c) => c.file)
 				),
-			verify: options.verify ? "rollback" : "none",
+			verify: (options.verify ?? true) ? "rollback" : "none",
 		},
 		{
-			checkRollbackSafeWorktree: async () => Promise.resolve(options.guard),
+			checkRollbackSafeWorktree: async () => Promise.resolve(guard),
 			runWithTypecheckGuard: async (_project, apply, verifyOptions) =>
 				runWithWorkspaceTypecheckGuard(projects, apply, verifyOptions),
 		}
+	);
+	return { ...execution, outcome };
+}
+
+async function aliasWorkspaceCommand(
+	options: WorkspaceAliasCommandOptions
+): Promise<void> {
+	const { result, root, outcome, warnings } = await executeWorkspaceAlias(
+		{
+			target: options.absoluteTarget,
+			project: options.projectArg,
+			prefer: options.prefer,
+			extensions: options.extensions,
+			dryRun: options.dryRun,
+			force: options.force,
+			verify: options.verify,
+			journal: options.journal,
+		},
+		options.guard
 	);
 
 	if (options.json) {
 		printAliasResultJson(
 			result,
-			wsInfo.root,
-			outcome.delta,
-			outcome.journalEntry?.id
+			root,
+			outcome?.delta,
+			outcome?.journalEntry?.id
 		);
 	} else {
-		printResults(result, options.dryRun, options.verbose, wsInfo.root);
-		if (outcome.delta) {
+		printResults(result, options.dryRun, options.verbose, root);
+		if (options.verbose) {
+			for (const warning of warnings) {
+				logger.warn(warning);
+			}
+		}
+		if (outcome?.delta) {
 			logger.empty();
 			printVerificationResults(outcome.delta);
 		}
-		if (outcome.journalEntry) {
+		if (outcome?.journalEntry) {
 			logger.info(`Journaled operation ${outcome.journalEntry.id}`);
 		}
 	}
-	if (outcome.delta && !outcome.delta.success) {
+	if (result.conflicts.length > 0 || (outcome && !outcome.success)) {
 		logger.error(
-			aliasVerificationFailureMessage("Workspace alias", outcome.delta)
+			outcome?.delta
+				? aliasVerificationFailureMessage("Workspace alias", outcome.delta)
+				: "Workspace alias could not apply the complete plan"
 		);
 		process.exit(1);
 	}

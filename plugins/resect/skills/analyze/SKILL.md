@@ -40,10 +40,26 @@ support it with those concrete findings and unresolved cases. `affected` gives
 the reverse dependency closure for changed files; it does not run tests or prove
 runtime coverage.
 
-For monorepos, enable `workspace: true` only on tools that expose it and when the
-question spans packages. Review `discover` results before narrowing to one
+For monorepos, use `workspace: true` on `find`, `analyze`, `analyze-impact`,
+`affected`, `audit`, `unused`, or `similar` when the question spans packages.
+Review `discover` results before narrowing to one
 tsconfig. Preserve `includeIgnored` and other source filters in the findings;
 an empty result from a restricted scan does not establish repository-wide absence.
+`find` accepts a project directory or an explicit named tsconfig. Its
+`onlyRelatedTo` limits searched files; on `analyze`, that option filters reported
+references while export-usage analysis still considers the complete selected graph.
+
+```json mcp-call
+{
+  "name": "analyze",
+  "arguments": {
+    "file": "/repo/packages/core/src/model.ts",
+    "project": "/repo/packages/core/tsconfig.json",
+    "workspace": true,
+    "onlyRelatedTo": "/repo/packages/app"
+  }
+}
+```
 
 Treat unused-code and similarity results as candidates for review. Framework
 entrypoints, package exports, dynamic consumers, and external users can make a
@@ -63,10 +79,11 @@ the CLI's `--json`.
 For `similar`, choose `kinds` from `function`, `type`, and `interface`; use
 `bucket` (`exact`, `high`, `medium`), `threshold`, `nameThreshold`,
 `sameNameOnly`, `skipSameFile`, `minLines`, and `maxGroups` to reduce noise.
-Similarity is a candidate signal, not semantic equivalence. The CLI additionally
-supports scopes/filters such as `--only-related-to`, `--workspace`,
-`--skip-directives`, `--skip-wrappers`, and `--strict`; check its help rather than
-passing those unsupported fields to MCP `similar`. Re-preview the selected group
+Use `onlyRelatedTo` for groups containing a matching file/folder/glob, `workspace`
+for package coverage, and `skipDirectives`/`skipWrappers` for exclusions. These
+options are available in MCP and CLI. `strict: true` returns an MCP error result
+when matching groups remain, preserving the report for inspection; the CLI exits
+nonzero. Similarity is a candidate signal, not semantic equivalence. Re-preview the selected group
 with `extract-common` before consolidation: group numbering depends on filters.
 
 For `barrel`, distinguish wildcard exports, barrel chains, unused barrels, and

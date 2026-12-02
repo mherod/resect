@@ -60,6 +60,18 @@ export function registerHygieneTools(server: McpServer): void {
 					.boolean()
 					.optional()
 					.describe("Preview only by default; set false to apply tidy fixes"),
+				fix: z
+					.boolean()
+					.optional()
+					.describe(
+						"Plan or apply fixes (default true for compatibility); set false for an analysis-only report regardless of dryRun"
+					),
+				out: z
+					.string()
+					.optional()
+					.describe(
+						"Optional output file for the JSON report. Explicitly writes this report artifact even during a dry run"
+					),
 				force: z
 					.boolean()
 					.optional()
@@ -102,38 +114,12 @@ export function registerHygieneTools(server: McpServer): void {
 					.describe("Flag files exporting more than N symbols"),
 			},
 		},
-		async ({
-			directory,
-			experimental,
-			project,
-			scope,
-			workspace,
-			dryRun,
-			force,
-			journal,
-			fixCategories,
-			aliasPrefer,
-			maxChanges,
-			fanOutThreshold,
-			fanInThreshold,
-			exportThreshold,
-		}) => {
+		async ({ directory, aliasPrefer, ...options }) => {
 			return withErrorHandling(async () => {
 				const defaults = await mcpConfig("tidy");
 				return tidyTool(directory, {
-					experimental,
-					project,
-					scope,
-					workspace,
-					dryRun,
-					force,
-					journal,
-					fixCategories,
+					...options,
 					aliasPrefer: aliasPrefer ?? defaults.prefer,
-					maxChanges,
-					fanOutThreshold,
-					fanInThreshold,
-					exportThreshold,
 				});
 			});
 		}
@@ -290,6 +276,18 @@ export function registerHygieneTools(server: McpServer): void {
 					.boolean()
 					.optional()
 					.describe("Preview relocations without writing files (default true)"),
+				workspace: z
+					.boolean()
+					.optional()
+					.describe(
+						"Include workspace package graphs when finding tests and their subjects"
+					),
+				fix: z
+					.boolean()
+					.optional()
+					.describe(
+						"Allow repairs (default true for compatibility); false always returns a report without moving tests"
+					),
 				force: z
 					.boolean()
 					.optional()
@@ -313,6 +311,8 @@ export function registerHygieneTools(server: McpServer): void {
 			force,
 			verbose,
 			conventionThreshold,
+			workspace,
+			fix,
 		}) => {
 			return withErrorHandling(async () => {
 				return testRelocationTool(directory, {
@@ -321,6 +321,8 @@ export function registerHygieneTools(server: McpServer): void {
 					force,
 					verbose,
 					conventionThreshold,
+					workspace,
+					fix,
 				});
 			});
 		}
@@ -348,6 +350,12 @@ export function registerHygieneTools(server: McpServer): void {
 					.describe(
 						"Preview orphan mock keys without writing files (default true)"
 					),
+				fix: z
+					.boolean()
+					.optional()
+					.describe(
+						"Allow repairs (default true for compatibility); false always returns a report without editing mock factories"
+					),
 				force: z
 					.boolean()
 					.optional()
@@ -360,7 +368,7 @@ export function registerHygieneTools(server: McpServer): void {
 					),
 			},
 		},
-		async ({ directory, project, dryRun, force, verify }) => {
+		async ({ directory, project, dryRun, force, verify, fix }) => {
 			return withErrorHandling(async () => {
 				const defaults = await mcpConfig("mock-cleanup");
 				return mockCleanupTool(directory, {
@@ -368,6 +376,7 @@ export function registerHygieneTools(server: McpServer): void {
 					dryRun,
 					force,
 					verify: verify ?? defaults.verify,
+					fix,
 				});
 			});
 		}

@@ -20,6 +20,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
 	type AliasResult,
 	applyChanges as applyAliasChanges,
+	executeWorkspaceAlias,
 	normalizeImports,
 	parseSpecifierRenames,
 	planAliasEdits,
@@ -53,7 +54,10 @@ import {
 	renameSymbol,
 	rollbackRenameChanges,
 } from "../commands/rename.ts";
-import { checkRollbackSafeWorktree } from "../core/git.ts";
+import {
+	checkRollbackSafeWorktree,
+	type WorktreeGuardOutcome,
+} from "../core/git.ts";
 import {
 	type MutationOutcome,
 	type MutationVerifyPolicy,
@@ -391,12 +395,41 @@ export async function aliasTool(args: {
 	extensions?: ExtensionPolicy;
 	renameSpecifiers?: string[];
 	project?: string;
+	workspace?: boolean;
 	dryRun: boolean;
 	force: boolean;
 	journal?: boolean;
 	verify: boolean;
 }): Promise<CallToolResult> {
 	const absoluteTarget = path.resolve(args.target);
+	if (args.workspace) {
+		if (args.renameSpecifiers?.length) {
+			return errorText("--workspace is not supported with --rename-specifier");
+		}
+		if (!args.prefer) {
+			return errorText("alias requires either prefer or renameSpecifiers");
+		}
+		const guard = await checkRollbackSafeWorktree(absoluteTarget, {
+			blockDirtyDryRun: true,
+			dryRun: args.dryRun,
+			force: args.force,
+		});
+		if (guard.blocked) {
+			return errorText(WORKTREE_BLOCKED_MESSAGE);
+		}
+		const execution = await executeWorkspaceAlias(
+			{ ...args, prefer: args.prefer },
+			guard
+		);
+		return aliasToolResponse(
+			args,
+			execution.result,
+			execution.root,
+			guard,
+			execution.outcome,
+			execution.warnings
+		);
+	}
 	const tsconfigPath = resolveTsConfig(args.project, absoluteTarget);
 	if (!tsconfigPath) {
 		return tsconfigNotFound(absoluteTarget);
@@ -473,22 +506,32 @@ export async function aliasTool(args: {
 		);
 	}
 
+	return aliasToolResponse(args, result, project.rootDir, guard, outcome);
+}
+
+function aliasToolResponse(
+	args: Parameters<typeof aliasTool>[0],
+	result: AliasResult,
+	root: string,
+	guard: WorktreeGuardOutcome,
+	outcome?: MutationOutcome<void>,
+	warnings: string[] = []
+): CallToolResult {
 	const delta = outcome?.delta;
 	const rolledBack = outcome?.rolledBack ?? false;
-	const root = project.rootDir;
 	return jsonText({
 		dryRun: args.dryRun,
 		force: args.force,
 		worktreeDirty: guard.dirty,
-		success:
-			result.conflicts.length === 0 && !rolledBack && (delta?.success ?? true),
-		strategy: renames.length > 0 ? "rename-specifier" : args.prefer,
+		success: result.conflicts.length === 0 && (outcome?.success ?? true),
+		strategy: args.renameSpecifiers?.length ? "rename-specifier" : args.prefer,
+		...(warnings.length ? { warnings } : {}),
 		rolledBack,
 		worktreeDirtyRollbackDisabled:
 			delta?.worktreeDirtyRollbackDisabled ?? false,
 		filesProcessed: result.filesProcessed,
 		importsUpdated: result.importsUpdated,
-		edits: serializeStructuredEdits(result.edits, (file) =>
+		edits: serializeStructuredEdits(result.edits ?? [], (file) =>
 			path.relative(root, file)
 		),
 		changes: result.changes.map((c) => ({
@@ -531,6 +574,7 @@ export async function extractCommonTool(args: {
 	nameThreshold?: number;
 	sameNameOnly?: boolean;
 	skipSameFile?: boolean;
+	onlyRelatedTo?: string;
 	minLines?: number;
 	skipDirectives?: boolean;
 	skipWrappers?: boolean;
@@ -557,6 +601,7 @@ export async function extractCommonTool(args: {
 		nameThreshold: args.nameThreshold,
 		sameNameOnly: args.sameNameOnly,
 		skipSameFile: args.skipSameFile,
+		onlyRelatedTo: args.onlyRelatedTo,
 		minLines: args.minLines,
 		skipDirectives: args.skipDirectives,
 		skipWrappers: args.skipWrappers,

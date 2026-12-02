@@ -1,10 +1,16 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
+import { mapConcurrent } from "../core/concurrency.ts";
 import {
 	createExportIndexLookup,
 	prepareExportIndexLookup,
 } from "../core/export-index.ts";
-import { discoverProject } from "../core/tsconfig-discovery.ts";
+import { projectWorkspaceSearchDirectory } from "../core/project-context.ts";
+import { matchesRelatedPath } from "../core/similarity.ts";
+import {
+	discoverProject,
+	discoverProjectInput,
+} from "../core/tsconfig-discovery.ts";
 import {
 	discoverWorkspace,
 	filterToWorkspaceBoundary,
@@ -68,116 +74,97 @@ export function findReportToJson(
 	};
 }
 
-export async function findCommand(options: FindOptions): Promise<void> {
-	const {
-		query,
-		project,
-		type = "all",
-		verbose,
-		workspace = false,
-		onlyRelatedTo,
-		json,
-	} = options;
-	const absoluteProject = path.resolve(project);
-	// In JSON mode stdout carries exactly one document, so every human line is
-	// suppressed rather than interleaved (#141, stdout purity from #149).
-	const emit = (result: FindResult): void => {
-		if (json) {
-			logger.json(findReportToJson(query, result));
-			return;
-		}
-		printResults(result, absoluteProject, verbose);
-	};
+export interface FindProjectScope {
+	baseDir: string;
+	fileOwnership: Map<string, unknown>;
+}
 
-	if (workspace) {
-		const wsInfo = await discoverWorkspace(absoluteProject);
-		if (!wsInfo || wsInfo.packages.length === 0) {
-			logger.error("No workspace packages found.");
-			process.exit(1);
+/** Resolve the same directory, named-config, or workspace scope on every surface. */
+export async function resolveFindScope(
+	project: string,
+	workspace = false
+): Promise<FindProjectScope> {
+	if (!workspace) {
+		const scope = discoverProjectInput(project);
+		if (scope.kind === "missing-config") {
+			throw new Error(`tsconfig not found: ${scope.path}`);
 		}
-
-		// Guard: reject if project path is outside workspace root
-		if (
-			filterToWorkspaceBoundary([absoluteProject], wsInfo.root).length === 0
-		) {
-			logger.error(`Project path is outside workspace root: ${wsInfo.root}`);
-			process.exit(1);
+		if (scope.kind === "invalid-config") {
+			throw new Error(`Invalid tsconfig: ${scope.path}: ${scope.reason}`);
 		}
-
-		if (!json) {
-			logger.info(
-				`\n🔍 Searching for "${query}" across ${wsInfo.packages.length} workspace package(s)\n`
-			);
+		if (scope.discovery.configs.length === 0) {
+			throw new Error(`No tsconfig.json files found in ${scope.path}`);
 		}
-
-		const { mapConcurrent } = await import("../core/concurrency.ts");
-		const pkgDiscoveries = await mapConcurrent(
-			wsInfo.packages,
-			async (pkg) => {
-				const scanDir = pkg.srcDir ? path.join(pkg.path, pkg.srcDir) : pkg.path;
-				return discoverProject(scanDir);
-			},
-			{ onError: () => ({ fileOwnership: new Map() }) }
-		);
-		const allFiles = new Map<string, unknown>();
-		for (const discovery of pkgDiscoveries) {
-			for (const [filePath, owner] of discovery.fileOwnership) {
-				allFiles.set(filePath, owner);
+		return {
+			baseDir: scope.kind === "config" ? path.dirname(scope.path) : scope.path,
+			fileOwnership: scope.discovery.fileOwnership,
+		};
+	}
+	const baseDir = projectWorkspaceSearchDirectory(project, process.cwd());
+	const ws = await discoverWorkspace(baseDir);
+	if (!ws || ws.packages.length === 0) {
+		throw new Error("No workspace packages found.");
+	}
+	if (filterToWorkspaceBoundary([baseDir], ws.root).length === 0) {
+		throw new Error(`Project path is outside workspace root: ${ws.root}`);
+	}
+	const discoveries = await mapConcurrent(
+		ws.packages,
+		async (pkg) => discoverProject(pkg.path),
+		{ onError: () => ({ fileOwnership: new Map() }) }
+	);
+	const fileOwnership = new Map<string, unknown>();
+	for (const discovery of discoveries) {
+		for (const [file, owner] of discovery.fileOwnership) {
+			if (filterToWorkspaceBoundary([file], ws.root).length > 0) {
+				fileOwnership.set(file, owner);
 			}
 		}
+	}
+	return { baseDir, fileOwnership };
+}
 
-		// Filter to workspace boundary
-		const boundedPaths = filterToWorkspaceBoundary(
-			Array.from(allFiles.keys()),
-			wsInfo.root
-		);
-		const boundedFiles = new Map<string, unknown>();
-		for (const fp of boundedPaths) {
-			boundedFiles.set(fp, allFiles.get(fp));
-		}
-
-		let filesToSearch = boundedFiles;
-		if (onlyRelatedTo) {
-			const { matchesRelatedPath } = await import("../core/similarity.ts");
-			filesToSearch = new Map(
-				[...boundedFiles].filter(([fp]) =>
-					matchesRelatedPath(fp, onlyRelatedTo)
+/** Data-returning CLI/MCP/library search with shared scope and filters. */
+export async function findInProject(options: FindOptions): Promise<FindResult> {
+	const scope = await resolveFindScope(options.project, options.workspace);
+	const { onlyRelatedTo } = options;
+	const files = onlyRelatedTo
+		? new Map(
+				[...scope.fileOwnership].filter(([file]) =>
+					matchesRelatedPath(file, onlyRelatedTo)
 				)
-			);
-		}
-		const result = await searchAsync(
-			query,
-			filesToSearch,
-			absoluteProject,
-			type
+			)
+		: scope.fileOwnership;
+	return searchAsync(
+		options.query,
+		files,
+		scope.baseDir,
+		options.type ?? "all"
+	);
+}
+
+export async function findCommand(options: FindOptions): Promise<void> {
+	const baseDir = projectWorkspaceSearchDirectory(
+		options.project,
+		process.cwd()
+	);
+	if (!options.json) {
+		logger.info(
+			`\n🔍 Searching for "${options.query}" ${options.workspace ? "across workspace packages in" : "in"} ${baseDir}\n`
 		);
-		emit(result);
-		return;
 	}
-
-	if (!json) {
-		logger.info(`\n🔍 Searching for "${query}" in ${absoluteProject}\n`);
-	}
-
-	const discovery = discoverProject(absoluteProject);
-
-	if (discovery.configs.length === 0) {
-		logger.error("No tsconfig.json files found in project.");
+	let result: FindResult;
+	try {
+		result = await findInProject(options);
+	} catch (error) {
+		logger.error(error instanceof Error ? error.message : String(error));
 		process.exit(1);
 	}
-
-	let filesToSearch: Map<string, unknown> = discovery.fileOwnership;
-	if (onlyRelatedTo) {
-		const { matchesRelatedPath } = await import("../core/similarity.ts");
-		filesToSearch = new Map(
-			[...discovery.fileOwnership].filter(([fp]) =>
-				matchesRelatedPath(fp, onlyRelatedTo)
-			)
-		);
+	if (options.json) {
+		logger.json(findReportToJson(options.query, result));
+		return;
 	}
-	const result = await searchAsync(query, filesToSearch, absoluteProject, type);
-
-	emit(result);
+	printResults(result, baseDir, options.verbose);
 }
 
 const SOURCE_EXTENSION = /\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$/;

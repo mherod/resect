@@ -308,7 +308,8 @@ export function findTestRelocations(
 }
 
 export const buildTestRelocationReport = createProjectReportBuilder(
-	buildTestRelocationReportWithContext
+	buildTestRelocationReportWithContext,
+	(options) => options.workspace
 );
 
 /** Internal composition seam; the caller owns project and graph preparation. */
@@ -570,6 +571,7 @@ export async function testRelocationCommand(
 	const context = requireProjectGraphContext({
 		project: options.project,
 		searchPath: reportDirectory,
+		workspace: options.workspace,
 	});
 	const project = dryRun ? undefined : context.loadProject(reportDirectory);
 	const report = buildTestRelocationReportWithContext(

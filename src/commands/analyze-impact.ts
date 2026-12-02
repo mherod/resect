@@ -52,7 +52,8 @@ export async function analyzeImpact(
 		targetFile: source,
 		graph: "project-configs",
 		projectConfigsFrom: "owning",
-		workspace: "discover",
+		workspace: options.workspace ? "projects" : "discover",
+		mergeWorkspaceGraphs: options.workspace,
 	});
 	if (!context) {
 		throw new Error(`Could not find tsconfig.json for ${source}`);

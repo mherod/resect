@@ -788,8 +788,8 @@ async function discoverWorkspaceFunctionFiles(directory: string): Promise<{
 	const pkgFiles = await mapConcurrent(
 		workspace.packages,
 		async (pkg) => {
-			const scanDir = pkg.srcDir ? path.join(pkg.path, pkg.srcDir) : pkg.path;
-			const discovery = discoverProject(scanDir);
+			// Configs normally live above src; discover at the package boundary.
+			const discovery = discoverProject(pkg.path);
 			return Array.from(discovery.fileOwnership.keys()).filter((fp) =>
 				TS_JS_VUE_EXTENSIONS.test(fp)
 			);

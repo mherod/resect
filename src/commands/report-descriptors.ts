@@ -299,6 +299,10 @@ export const SIMILAR_OPTION_DESCRIPTORS = [
 			column: 20,
 			order: 3,
 		},
+		mcp: {
+			description:
+				"Return a tool error when matching similarity groups remain after filtering",
+		},
 	},
 	{
 		name: "workspace",
@@ -309,6 +313,7 @@ export const SIMILAR_OPTION_DESCRIPTORS = [
 			column: 20,
 			order: 14,
 		},
+		mcp: { description: "Scan declarations across all workspace packages" },
 	},
 	{
 		name: "name-threshold",
@@ -364,6 +369,10 @@ export const SIMILAR_OPTION_DESCRIPTORS = [
 			column: 20,
 			order: 7,
 		},
+		mcp: {
+			description:
+				"Only return groups with a member matching this file, folder, or glob pattern",
+		},
 	},
 	{
 		name: "min-lines",
@@ -393,6 +402,9 @@ export const SIMILAR_OPTION_DESCRIPTORS = [
 			column: 20,
 			order: 9,
 		},
+		mcp: {
+			description: "Exclude functions containing compile-time directives",
+		},
 	},
 	{
 		name: "skip-wrappers",
@@ -403,6 +415,10 @@ export const SIMILAR_OPTION_DESCRIPTORS = [
 				"Skip thin wrapper functions (single return + call expression)",
 			column: 20,
 			order: 10,
+		},
+		mcp: {
+			description:
+				"Exclude thin wrapper functions containing a single returned call",
 		},
 	},
 	{

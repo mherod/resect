@@ -1,10 +1,12 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
+import { mapConcurrent } from "../core/concurrency.ts";
 import {
 	loadResectConfig,
 	type ResectConfigDefaults,
 	resolveResectConfig,
 } from "../core/project-config.ts";
+import { matchesRelatedPath } from "../core/similarity.ts";
 import {
 	discoverProject,
 	type ProjectDiscovery,
@@ -36,6 +38,12 @@ export function discoveryReportToJson(
 			? path.relative(baseDir, discovery.rootConfig.path)
 			: null,
 		totalFiles: discovery.fileOwnership.size,
+		fileOwnership: Object.fromEntries(
+			[...discovery.fileOwnership].map(([file, config]) => [
+				path.relative(baseDir, file),
+				path.relative(baseDir, config.path),
+			])
+		),
 		configs: discovery.configs.map((config) => ({
 			path: path.relative(baseDir, config.path),
 			rootDir: path.relative(baseDir, config.rootDir) || ".",
@@ -43,127 +51,139 @@ export function discoveryReportToJson(
 			fileCount: config.files.length,
 			extends: config.extends ? path.relative(baseDir, config.extends) : null,
 			references: config.references.length,
+			referencePaths: config.references.map((reference) =>
+				path.relative(baseDir, reference.path)
+			),
+			include: config.include,
+			exclude: config.exclude,
 			pathAliases: Object.fromEntries(config.pathAliases),
 		})),
 	};
 }
 
-export async function discoverCommand(options: DiscoverOptions): Promise<void> {
-	const {
-		directory,
-		verbose,
-		workspace = false,
-		onlyRelatedTo,
-		json,
-	} = options;
-	const absoluteDir = path.resolve(directory);
-	// The resect-config banner is human output on stdout, so JSON mode skips it
-	// to keep stdout to exactly one document (#141).
-	if (!json) {
-		await printResectConfig(absoluteDir);
+export interface DiscoverProjectResult {
+	directory: string;
+	workspaceRoot: string | null;
+	discoveries: Array<{
+		name?: string;
+		path: string;
+		discovery: ProjectDiscovery;
+	}>;
+}
+
+/** Shared project discovery; filtering never mutates cached ownership maps. */
+export async function discoverProjects(
+	options: DiscoverOptions
+): Promise<DiscoverProjectResult> {
+	const directory = path.resolve(options.directory);
+	const workspace = options.workspace
+		? await discoverWorkspace(directory)
+		: null;
+	if (options.workspace && (!workspace || workspace.packages.length === 0)) {
+		throw new Error("No workspace packages found.");
 	}
+	if (
+		workspace &&
+		filterToWorkspaceBoundary([directory], workspace.root).length === 0
+	) {
+		throw new Error(`Directory is outside workspace root: ${workspace.root}`);
+	}
+	const discoveries: DiscoverProjectResult["discoveries"] = workspace
+		? (
+				await mapConcurrent(
+					workspace.packages,
+					async (pkg) => ({
+						name: pkg.name,
+						path: pkg.path,
+						discovery: discoverProject(pkg.path),
+					}),
+					{ onError: () => null }
+				)
+			).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+		: [{ path: directory, discovery: discoverProject(directory) }];
+	const { onlyRelatedTo } = options;
+	return {
+		directory,
+		workspaceRoot: workspace?.root ?? null,
+		discoveries: discoveries.map((entry) => ({
+			...entry,
+			discovery: {
+				...entry.discovery,
+				fileOwnership: new Map(
+					[...entry.discovery.fileOwnership].filter(
+						([file]) =>
+							(!workspace ||
+								filterToWorkspaceBoundary([file], workspace.root).length > 0) &&
+							(!onlyRelatedTo || matchesRelatedPath(file, onlyRelatedTo))
+					)
+				),
+			},
+		})),
+	};
+}
 
-	if (workspace) {
-		const wsInfo = await discoverWorkspace(absoluteDir);
-		if (!wsInfo || wsInfo.packages.length === 0) {
-			logger.error("No workspace packages found.");
-			process.exit(1);
-		}
+async function serializeDiscovery(
+	result: DiscoverProjectResult
+): Promise<Record<string, unknown>> {
+	const loaded = await loadResectConfig(result.directory);
+	const resectConfig = loaded
+		? {
+				path: path.relative(result.directory, loaded.path),
+				defaults: resolveResectConfig(loaded, ""),
+				commands: Object.fromEntries(
+					Object.keys(loaded.config.commands ?? {})
+						.sort()
+						.map((command) => [command, resolveResectConfig(loaded, command)])
+				),
+			}
+		: null;
+	if (result.workspaceRoot) {
+		return {
+			workspaceRoot:
+				path.relative(result.directory, result.workspaceRoot) || ".",
+			packages: result.discoveries.map((entry) => ({
+				name: entry.name,
+				path: path.relative(result.directory, entry.path),
+				...discoveryReportToJson(entry.discovery, result.directory),
+			})),
+			resectConfig,
+		};
+	}
+	const first = result.discoveries[0];
+	if (!first) {
+		throw new Error("Project discovery returned no scope");
+	}
+	return {
+		...discoveryReportToJson(first.discovery, result.directory),
+		resectConfig,
+	};
+}
 
-		// Guard: reject if directory is outside workspace root
-		if (filterToWorkspaceBoundary([absoluteDir], wsInfo.root).length === 0) {
-			logger.error(`Directory is outside workspace root: ${wsInfo.root}`);
-			process.exit(1);
-		}
+export async function discoverProjectReport(
+	options: DiscoverOptions
+): Promise<Record<string, unknown>> {
+	return serializeDiscovery(await discoverProjects(options));
+}
 
-		if (!json) {
+export async function discoverCommand(options: DiscoverOptions): Promise<void> {
+	const result = await discoverProjects(options);
+	if (options.json) {
+		logger.json(await serializeDiscovery(result));
+		return;
+	}
+	await printResectConfig(result.directory);
+	logger.info(
+		result.workspaceRoot
+			? `\n🔍 Discovering tsconfig files across ${result.discoveries.length} workspace package(s)\n`
+			: `\n🔍 Discovering tsconfig files in ${result.directory}\n`
+	);
+	for (const entry of result.discoveries) {
+		if (entry.name) {
 			logger.info(
-				`\n🔍 Discovering tsconfig files across ${wsInfo.packages.length} workspace package(s)\n`
+				`📦 ${entry.name} (${path.relative(result.directory, entry.path)})`
 			);
 		}
-
-		const { mapConcurrent } = await import("../core/concurrency.ts");
-		interface PkgDiscovery {
-			pkg: (typeof wsInfo.packages)[number];
-			discovery: ProjectDiscovery | null;
-		}
-		const pkgDiscoveries = await mapConcurrent<
-			(typeof wsInfo.packages)[number],
-			PkgDiscovery
-		>(
-			wsInfo.packages,
-			async (pkg) => {
-				const scanDir = pkg.srcDir ? path.join(pkg.path, pkg.srcDir) : pkg.path;
-				return { pkg, discovery: discoverProject(scanDir) };
-			},
-			{ onError: (pkg) => ({ pkg, discovery: null }) }
-		);
-		if (json) {
-			logger.json({
-				workspaceRoot: path.relative(absoluteDir, wsInfo.root) || ".",
-				packages: pkgDiscoveries
-					.filter((entry) => entry.discovery !== null)
-					.map(({ pkg, discovery }) => ({
-						name: pkg.name,
-						path: path.relative(absoluteDir, pkg.path),
-						...discoveryReportToJson(
-							discovery as ProjectDiscovery,
-							absoluteDir
-						),
-					})),
-			});
-			return;
-		}
-
-		for (const { pkg, discovery } of pkgDiscoveries) {
-			if (!discovery) {
-				continue;
-			}
-			logger.info(`📦 ${pkg.name} (${path.relative(absoluteDir, pkg.path)})`);
-			if (onlyRelatedTo) {
-				const { matchesRelatedPath } = await import("../core/similarity.ts");
-				const filtered = new Map(
-					[...discovery.fileOwnership].filter(([fp]) =>
-						matchesRelatedPath(fp, onlyRelatedTo)
-					)
-				);
-				printDiscovery(
-					{ ...discovery, fileOwnership: filtered },
-					absoluteDir,
-					verbose
-				);
-			} else {
-				printDiscovery(discovery, absoluteDir, verbose);
-			}
-		}
-		return;
-	}
-
-	if (!json) {
-		logger.info(`\n🔍 Discovering tsconfig files in ${absoluteDir}\n`);
-	}
-
-	const discovery = discoverProject(absoluteDir);
-
-	if (json) {
-		logger.json(discoveryReportToJson(discovery, absoluteDir));
-		return;
-	}
-
-	if (onlyRelatedTo) {
-		const { matchesRelatedPath } = await import("../core/similarity.ts");
-		const filtered = new Map(
-			[...discovery.fileOwnership].filter(([fp]) =>
-				matchesRelatedPath(fp, onlyRelatedTo)
-			)
-		);
-		printDiscovery(
-			{ ...discovery, fileOwnership: filtered },
-			absoluteDir,
-			verbose
-		);
-	} else {
-		printDiscovery(discovery, absoluteDir, verbose);
+		printDiscovery(entry.discovery, result.directory, options.verbose);
 	}
 }
 

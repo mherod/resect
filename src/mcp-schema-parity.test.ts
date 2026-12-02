@@ -229,6 +229,21 @@ function contractHash(value: unknown): string {
 		.digest("hex");
 }
 
+// Preserve shipped fields while permitting the explicitly covered additions.
+const ADDED_CAPABILITIES: Record<string, string[]> = {
+	find: ["workspace", "onlyRelatedTo"],
+	analyze: ["workspace", "onlyRelatedTo"],
+	"analyze-impact": ["workspace"],
+	discover: ["workspace", "onlyRelatedTo"],
+	similar: [
+		"strict",
+		"workspace",
+		"onlyRelatedTo",
+		"skipDirectives",
+		"skipWrappers",
+	],
+};
+
 for (const [name, baseline] of Object.entries({
 	...REPORT_BASELINE,
 	...QUERY_BASELINE,
@@ -244,7 +259,12 @@ for (const [name, baseline] of Object.entries({
 		expect(
 			contractHash([spec?.usage, spec?.summary, spec?.mcpDescription])
 		).toBe(baseline.prose);
-		expect(contractHash(z.toJSONSchema(z.object(registeredSchema(name))))).toBe(
+		const existingFields = Object.fromEntries(
+			Object.entries(registeredSchema(name)).filter(
+				([key]) => !ADDED_CAPABILITIES[name]?.includes(key)
+			)
+		);
+		expect(contractHash(z.toJSONSchema(z.object(existingFields)))).toBe(
 			baseline.schema
 		);
 	});
@@ -253,17 +273,17 @@ for (const [name, baseline] of Object.entries({
 for (const { name, keys, required } of [
 	{
 		name: "find",
-		keys: ["query", "project", "type"],
+		keys: ["query", "project", "type", "workspace", "onlyRelatedTo"],
 		required: { query: "", project: "" },
 	},
 	{
 		name: "analyze",
-		keys: ["file", "project", "entrypointGlobs"],
+		keys: ["file", "project", "workspace", "onlyRelatedTo", "entrypointGlobs"],
 		required: { file: "" },
 	},
 	{
 		name: "analyze-impact",
-		keys: ["source", "target", "project"],
+		keys: ["source", "target", "project", "workspace"],
 		required: { source: "", target: "" },
 	},
 	{
@@ -307,8 +327,8 @@ for (const { name, keys, required } of [
 for (const { name, keys, cliOnly } of [
 	{
 		name: "discover",
-		keys: ["directory"],
-		cliOnly: ["verbose", "workspace", "onlyRelatedTo", "json"],
+		keys: ["directory", "workspace", "onlyRelatedTo"],
+		cliOnly: ["verbose", "json"],
 	},
 	{ name: "workspace", keys: ["directory"], cliOnly: ["verbose", "json"] },
 	{
@@ -330,6 +350,16 @@ for (const { name, keys, cliOnly } of [
 			expect(schema.safeParse({ directory }).success).toBeFalse();
 		}
 		for (const flag of keys.filter((key) => key !== "directory")) {
+			if (flag === "onlyRelatedTo") {
+				expect(schema.parse({ directory: ".", onlyRelatedTo: "src" })).toEqual({
+					directory: ".",
+					onlyRelatedTo: "src",
+				});
+				expect(
+					schema.safeParse({ directory: ".", onlyRelatedTo: false }).success
+				).toBeFalse();
+				continue;
+			}
 			// Omitted flags stay undefined: handler defaults, never schema defaults.
 			expect(schema.parse({ directory: "." })).not.toHaveProperty(flag);
 			for (const value of [true, false]) {
@@ -353,11 +383,13 @@ test("registered find accepts a project directory or an explicit tsconfig (#257)
 		throw new Error("Missing find handler");
 	}
 	const schema = z.object(registeredSchema("find"));
-	// The published contract keeps advertising both forms without a new key.
+	// Both project forms remain valid alongside workspace/filter additions.
 	expect(Object.keys(registeredSchema("find"))).toEqual([
 		"query",
 		"project",
 		"type",
+		"workspace",
+		"onlyRelatedTo",
 	]);
 	expect(MCP_DESCRIPTIONS.project.required).toContain(
 		"project root or a tsconfig.json"
@@ -654,7 +686,7 @@ test("report MCP input cardinality and optionality remain independent of CLI par
 	expect(unused.parse({ directory: "." }).entrypointGlobs).toBeUndefined();
 	expect(unused.safeParse({}).success).toBeFalse();
 	const similar = z.object(registeredSchema("similar"));
-	expect(Object.keys(registeredSchema("similar"))).toHaveLength(11);
+	expect(Object.keys(registeredSchema("similar"))).toHaveLength(16);
 	expect(Object.keys(registeredSchema("unused"))).toHaveLength(6);
 	expect(Object.keys(registeredSchema("barrel"))).toHaveLength(4);
 	expect(
@@ -678,15 +710,7 @@ test("report MCP input cardinality and optionality remain independent of CLI par
 	for (const bucket of ["", "unknown", 1]) {
 		expect(similar.safeParse({ directory: ".", bucket }).success).toBeFalse();
 	}
-	for (const key of [
-		"json",
-		"strict",
-		"workspace",
-		"onlyRelatedTo",
-		"skipDirectives",
-		"skipWrappers",
-		"format",
-	]) {
+	for (const key of ["json", "format"]) {
 		expect(registeredSchema("similar")).not.toHaveProperty(key);
 	}
 });
@@ -838,6 +862,29 @@ const EXPECTED: Record<string, string[]> = {
 };
 
 describe("MCP inputSchema ↔ CLI options parity (#129)", () => {
+	const presentationOnly = new Set(["json", "verbose", "format"]);
+	const transportNames: Record<string, string> = {
+		"no-verify": "verify",
+		"rename-specifier": "renameSpecifiers",
+		"fix-category": "fixCategories",
+	};
+	for (const command of COMMANDS) {
+		test(`${command.name} exposes every non-presentation CLI capability through MCP`, () => {
+			const keys = registeredInputKeys(command.name);
+			for (const flag of command.options) {
+				if (presentationOnly.has(flag)) {
+					continue;
+				}
+				const key =
+					transportNames[flag] ??
+					flag.replace(/-([a-z])/g, (_, letter: string) =>
+						letter.toUpperCase()
+					);
+				expect(keys, `${command.name} --${flag}`).toContain(key);
+			}
+		});
+	}
+
 	for (const [toolName, expectedKeys] of Object.entries(EXPECTED)) {
 		test(`"${toolName}" MCP schema includes every expected CLI-parity key`, () => {
 			const actualKeys = registeredInputKeys(toolName);

@@ -4,17 +4,18 @@ import { evaluateExportLiveness } from "../core/export-liveness.ts";
 import type { EntrypointGlobs } from "../core/framework-conventions.ts";
 import {
 	buildDependencyGraph,
-	buildProjectGraphs,
 	findAllReferences,
 	findBarrelReExports,
 	mergeDependencyGraphs,
 	withGraphSourceFile,
 } from "../core/graph.ts";
+import { buildProjectGraphContext } from "../core/project-context.ts";
 import {
 	scanBarrelExports,
 	scanModuleReferences,
 	scanUnresolvableImports,
 } from "../core/scanner.ts";
+import { matchesRelatedPath } from "../core/similarity.ts";
 import {
 	createFileScopeProgram,
 	parseSourceFile,
@@ -39,6 +40,8 @@ export interface AnalyzeOptions
 
 export interface AnalyzeFileOptions {
 	entrypointGlobs?: EntrypointGlobs;
+	workspace?: boolean;
+	onlyRelatedTo?: string;
 }
 
 /**
@@ -126,52 +129,18 @@ export async function analyzeCommand(options: AnalyzeOptions): Promise<void> {
 		project: projectArg,
 		searchPath: path.dirname(absolutePath),
 		targetFile: absolutePath,
-		workspace: workspace ? "projects" : "none",
 	});
 	if (!context) {
 		logger.error("Could not find tsconfig.json");
 		process.exit(1);
 	}
 
-	const { extraProjects, project, workspace: workspaceInfo } = context;
-	const result = await analyze(absolutePath, project, { entrypointGlobs });
-
-	// When workspace mode is enabled, find cross-package references
-	if (workspace && workspaceInfo && workspaceInfo.packages.length > 0) {
-		// Guard: reject if file is outside workspace root
-		if (
-			filterToWorkspaceBoundary([absolutePath], workspaceInfo.root).length === 0
-		) {
-			logger.error(`File is outside workspace root: ${workspaceInfo.root}`);
-			process.exit(1);
-		}
-		const { mapConcurrent } = await import("../core/concurrency.ts");
-		const pkgResults = await mapConcurrent(
-			extraProjects,
-			async (pkgProject) => {
-				const pkgGraph = await buildDependencyGraph(pkgProject);
-				const refs = findAllReferences(absolutePath, pkgGraph);
-				return refs.filter(
-					(r) =>
-						filterToWorkspaceBoundary([r.sourceFile], workspaceInfo.root)
-							.length > 0
-				);
-			},
-			{ onError: () => [] }
-		);
-		const crossRefs = pkgResults.flat();
-		if (crossRefs.length > 0) {
-			result.referencedBy.push(...crossRefs);
-		}
-	}
-
-	// Filter references to only related paths when requested
-	if (onlyRelatedTo) {
-		const { matchesRelatedPath } = await import("../core/similarity.ts");
-		result.referencedBy = result.referencedBy.filter((ref) =>
-			matchesRelatedPath(ref.sourceFile, onlyRelatedTo)
-		);
-	}
+	const { project } = context;
+	const result = await analyze(absolutePath, project, {
+		entrypointGlobs,
+		workspace,
+		onlyRelatedTo,
+	});
 
 	if (json) {
 		logger.json(analysisReportToJson(result, project.rootDir));
@@ -196,9 +165,18 @@ export async function analyze(
 	project: ProjectConfig,
 	options?: AnalyzeFileOptions
 ): Promise<AnalysisResult> {
-	const projectGraphs = await buildProjectGraphs(project.tsconfigPath, {
-		retainProgram: false,
-	});
+	const { graphs: projectGraphs, workspaceRoot } =
+		await buildProjectGraphContext({
+			tsconfigPath: project.tsconfigPath,
+			workspaceStart: options?.workspace ? project.rootDir : undefined,
+			retainProgram: false,
+		});
+	if (
+		workspaceRoot &&
+		filterToWorkspaceBoundary([filePath], workspaceRoot).length === 0
+	) {
+		throw new Error(`File is outside workspace root: ${workspaceRoot}`);
+	}
 	const graph =
 		projectGraphs.length > 1
 			? mergeDependencyGraphs(projectGraphs.map((result) => result.graph))
@@ -238,7 +216,14 @@ export async function analyze(
 	// just the one that owns the analyze target — otherwise a consumer living
 	// in a sibling config (e.g. tsconfig.scripts.json) leaves referencedBy
 	// empty and the export looks dead. See #66.
-	const referencedBy = findAllReferences(filePath, graph);
+	const referencedBy = findAllReferences(filePath, graph).filter(
+		(ref) =>
+			(!workspaceRoot ||
+				filterToWorkspaceBoundary([ref.sourceFile], workspaceRoot).length >
+					0) &&
+			(!options?.onlyRelatedTo ||
+				matchesRelatedPath(ref.sourceFile, options.onlyRelatedTo))
+	);
 	const barrelReExportFiles = findBarrelReExports(filePath, graph);
 
 	// Enhance barrel exports info

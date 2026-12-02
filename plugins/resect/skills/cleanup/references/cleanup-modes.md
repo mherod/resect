@@ -7,10 +7,15 @@ are not interchangeable with CLI flags:
 | --- | --- | --- | --- |
 | `alias` | `dryRun: true` | `dryRun: false` | Applies unless `--dry-run` |
 | `naming` | `fix: true, dryRun: true` | `fix: true, dryRun: false` | Reports without `--fix` |
-| `test-relocation` | `dryRun: true` | `dryRun: false` | Requires `--fix` to apply; MCP has no `fix` |
-| `mock-cleanup` | `dryRun: true` | `dryRun: false` | Requires `--fix` to apply; MCP has no `fix` |
+| `test-relocation` | `fix: true, dryRun: true` | `fix: true, dryRun: false` | Requires `--fix` to apply |
+| `mock-cleanup` | `fix: true, dryRun: true` | `fix: true, dryRun: false` | Requires `--fix` to apply |
 | `organise` | Report only | No apply mode | Use a separately previewed `move` |
 | `tidy` | `experimental: true, dryRun: true` | `experimental: true, dryRun: false` | Requires `--experimental --fix`; category selection uses `--fix=<categories>` |
+
+For `test-relocation`, `mock-cleanup`, and `tidy`, MCP `fix: false` requests an
+analysis-only report even if `dryRun: false`. Omitting `fix` preserves their
+existing MCP behavior: preview by default, apply with `dryRun: false`.
+For `naming`, `fix: true, dryRun: true` includes the planned renames.
 
 Keep every scope/filter and mode input unchanged between preview and apply.
 `verify` exists on MCP `alias` and `mock-cleanup`, not on the other tools in this
@@ -43,8 +48,9 @@ other spellings in `missedEquivalents`; report those unresolved consumers.
 }
 ```
 
-The CLI supports workspace normalization where exposed by its help; MCP `alias`
-currently has no `workspace` field. Keep source and target module resolution
+Use `workspace: true` to normalize across packages in MCP or `--workspace` in the
+CLI. Workspace normalization rejects `renameSpecifiers`; use one mode at a time.
+Keep source and target module resolution
 distinct from mere spelling changes.
 
 ## Casing, tests, mocks, and layout
@@ -56,7 +62,8 @@ Choose `includeTests` and `includeIgnored` intentionally. Review collisions and
 case-only renames, especially on case-insensitive filesystems.
 
 `test-relocation` finds stranded/misnamed tests and infers layout using
-`conventionThreshold`. Inspect source/target pairings and prevailing conventions
+`conventionThreshold`. `workspace: true` includes sibling-package graphs.
+Inspect source/target pairings and prevailing conventions
 before applying; a filename resemblance alone is not proof of test ownership.
 
 `mock-cleanup` removes factory keys no longer exported by the mocked module.
@@ -104,5 +111,7 @@ and fan-in/fan-out/export thresholds for findings. Keep a concrete `maxChanges`
 limit (default 50) and inspect the plan if it is exceeded; do not raise it merely
 to get past a refusal. Assess entrypoints and external consumers before applying
 `dead-exports`. Review selected, skipped, applied, and rolled-back results rather
-than treating every reported finding as fixed. Tidy has no MCP `fix` or `verify`
-argument; journaling is available when its clean-baseline requirement is met.
+than treating every reported finding as fixed. Tidy has no MCP `verify` argument;
+journaling is available when its clean-baseline requirement is met. An explicit
+`out` writes the JSON report to that path, including in preview/report-only mode;
+it does not authorize source changes.

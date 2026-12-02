@@ -20,6 +20,23 @@ const toCommandExport = (kebabName: string): string => {
 };
 
 describe("library API / CLI parity", () => {
+	test("exports data-returning discovery and refactoring capabilities", async () => {
+		const api: Record<string, unknown> = await import("./index.ts");
+		for (const name of [
+			"findInProject",
+			"discoverProjectReport",
+			"discoverProjects",
+			"runExtractCommon",
+			"previewExtractComponent",
+			"executeWorkspaceAlias",
+			"normalizeImports",
+			"renameImportSpecifiers",
+			"applyNamingFix",
+			"applyTidyFixes",
+		]) {
+			expect(typeof api[name]).toBe("function");
+		}
+	});
 	for (const { name } of COMMANDS) {
 		const exportName = toCommandExport(name);
 		test(`exports ${exportName} for the "${name}" command`, async () => {

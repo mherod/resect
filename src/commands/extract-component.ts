@@ -117,7 +117,7 @@ function printExtractComponentResult(
 	}
 }
 
-interface ExtractComponentPreview {
+export interface ExtractComponentPreview {
 	report: ExtractComponentReport;
 	classification: FreeVariableReport | null;
 	classificationError: string | null;

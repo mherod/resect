@@ -77,12 +77,13 @@ Use `similar` to inspect candidates, then preview `extract-common` with matching
 selection criteria. Its `group` is one-based and depends on the current scan;
 different thresholds or filters can change the numbering. It supports
 `threshold`, `nameThreshold`, `sameNameOnly`, `skipSameFile`, `minLines`,
-`skipDirectives`, `skipWrappers`, and `workspace`. Review every selected member
+`skipDirectives`, `skipWrappers`, `onlyRelatedTo`, and `workspace`. Review every selected member
 and the extraction preview instead of treating similarity as semantic proof.
 Without `output`, a canonical implementation remains in place; with `output`,
 inspect the new shared module and rewired consumers. Preserve directives and
-check dependency cycles. CLI-only scoping such as `--only-related-to` must not be
-copied into MCP. `strict` is a failing-result policy, not permission to apply.
+check dependency cycles. `onlyRelatedTo` selects groups containing a matching
+member; other members in that group can lie outside the matching path.
+`strict` is a failing-result policy, not permission to apply.
 
 For `extract-component`, use a JSX tag/component name or a one-based inclusive
 range such as `L12-40`/`12-40`. A selector must resolve to exactly one JSX node;
@@ -91,7 +92,8 @@ prop types, captured values, generated imports, and `generatedModule`.
 `classificationError` or `blocked` hook-derived values are not a valid extraction
 plan. Resolve the specific limitation within scope before applying; don't force
 an unliftable hook into a child. This tool accepts `file`, `selector`, `newFile`,
-`dryRun`, and `force` only: no `project`, `verify`, or `journal`. It performs its
+`project`, `dryRun`, and `force`; use `project` for an explicit tsconfig, including
+nonstandard filenames. It has no `verify` or `journal` argument. It performs its
 own before/after typecheck and rollback; inspect the nested `result` and run the
 target project's relevant checks.
 
@@ -119,3 +121,6 @@ planners and mutation wrappers have different responsibilities. Preserve preview
 guards, and verification deliberately; MCP field names/defaults are not a library
 contract. For example, library `moveModule` takes parsed transform rules rather
 than the MCP transform-config path.
+Data-returning entrypoints include `findInProject`, `discoverProjectReport`,
+`runExtractCommon`, `previewExtractComponent`, and `executeWorkspaceAlias`.
+`applyNamingFix` and `applyTidyFixes` expose the corresponding repair paths.

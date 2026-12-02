@@ -90,8 +90,11 @@ launch configuration and pass explicit supported values when target-repository
 defaults matter. For CLI fallback, run from the target repository. Do not assume
 that omitted `transform` means no transform when a default is configured.
 
-MCP `discover` and `workspace` currently accept only `directory`. CLI reporting
-options such as `--json`, `--verbose`, and discovery filters belong to the CLI;
-inspect its help before using them. `deps` has no `project` or `workspace` flag:
+MCP `discover` accepts `directory`, `workspace`, and `onlyRelatedTo`. Its JSON
+report includes file ownership, config references/include/exclude rules, and
+resolved Resect defaults. The filter limits reported ownership without changing
+config file counts. `workspace` itself accepts only `directory`. CLI presentation
+options such as `--json` and `--verbose` remain CLI-specific.
+`deps` has no `project` or `workspace` flag:
 its directory already selects the workspace. `package-audit` selects one package
 and optionally accepts `project` to resolve its compiler context.

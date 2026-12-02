@@ -65,6 +65,12 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Destination module the extracted component will be written to (e.g. 'src/Card.tsx')"
 					),
+				project: z
+					.string()
+					.optional()
+					.describe(
+						"Optional project directory or tsconfig.json used for prop analysis, code generation, and verification"
+					),
 				dryRun: z
 					.boolean()
 					.optional()
@@ -79,9 +85,10 @@ export function registerMutationTools(server: McpServer): void {
 					),
 			},
 		},
-		async ({ file, selector, newFile, dryRun, force }) => {
+		async ({ file, selector, newFile, project, dryRun, force }) => {
 			return withErrorHandling(async () => {
 				return extractComponentTool(file, selector, newFile, {
+					project,
 					dryRun,
 					force,
 				});
@@ -337,6 +344,12 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Specifier rewrite pairs in '<from>=<to>' form, for example '@scope/error=@scope/shared/error'. Rewrites every exact '<from>' match; when '<to>' is non-relative it also redirects other importers that resolve to the same module (e.g. relative './error'). When provided, normalization strategy is skipped"
 					),
+				workspace: z
+					.boolean()
+					.optional()
+					.describe(
+						"Normalize imports across workspace packages, verifying every package. Cannot be combined with renameSpecifiers"
+					),
 				project: z
 					.string()
 					.optional()
@@ -374,6 +387,7 @@ export function registerMutationTools(server: McpServer): void {
 			prefer,
 			extensions,
 			renameSpecifiers,
+			workspace,
 			project,
 			dryRun,
 			force,
@@ -387,6 +401,7 @@ export function registerMutationTools(server: McpServer): void {
 					prefer: prefer ?? defaults.prefer,
 					extensions,
 					renameSpecifiers,
+					workspace,
 					project,
 					dryRun: dryRun ?? true,
 					force: force ?? false,
@@ -473,6 +488,12 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Skip groups whose members all live in one file, leaving only cross-file duplication"
 					),
+				onlyRelatedTo: z
+					.string()
+					.optional()
+					.describe(
+						"Only consolidate groups with a member matching this file, folder, or glob pattern"
+					),
 				minLines: z
 					.number()
 					.optional()
@@ -512,6 +533,7 @@ export function registerMutationTools(server: McpServer): void {
 			nameThreshold,
 			sameNameOnly,
 			skipSameFile,
+			onlyRelatedTo,
 			minLines,
 			skipDirectives,
 			skipWrappers,
@@ -532,6 +554,7 @@ export function registerMutationTools(server: McpServer): void {
 					nameThreshold,
 					sameNameOnly,
 					skipSameFile,
+					onlyRelatedTo,
 					minLines,
 					skipDirectives,
 					skipWrappers,

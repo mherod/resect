@@ -29,6 +29,9 @@ export const DISCOVER_OPTION_DESCRIPTORS = [
 			description: "Scan across all workspace packages",
 			column: DISCOVER_HELP_COLUMN,
 		},
+		mcp: {
+			description: "Discover tsconfig ownership across all workspace packages",
+		},
 	},
 	{
 		name: "only-related-to",
@@ -38,6 +41,10 @@ export const DISCOVER_OPTION_DESCRIPTORS = [
 			description:
 				"Filter file ownership output to a file, folder, or glob pattern",
 			column: DISCOVER_HELP_COLUMN,
+		},
+		mcp: {
+			description:
+				"Filter file ownership to this file, folder, or glob pattern",
 		},
 	},
 	{
