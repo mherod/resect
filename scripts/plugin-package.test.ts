@@ -14,6 +14,7 @@ import codex from "../plugins/resect/.codex-plugin/plugin.json";
 import compatibilityMcp from "../plugins/resect/.mcp.json";
 import portableMcp from "../plugins/resect/mcp.json";
 import portable from "../plugins/resect/plugin.json";
+import { COMMAND_SPECS } from "../src/commands/command-spec.ts";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(repository, "plugins/resect");
@@ -28,6 +29,7 @@ const skillMetadata = z
 			.min(1)
 			.max(1024)
 			.refine((value) => !/[<>]|\[TODO:/.test(value)),
+		metadata: z.object({ "resect-commands": z.string().min(1) }).strict(),
 	})
 	.strict();
 const textResult = z.object({
@@ -35,11 +37,12 @@ const textResult = z.object({
 	content: z.array(z.object({ type: z.literal("text"), text: z.string() })),
 });
 
-test("plugin hosts share the package identity and discover the same skills", async () => {
+test("plugin hosts share identity and version and discover the same skills", async () => {
+	expect(Bun.semver.satisfies(portable.version, ">=1.0.0")).toBeTrue();
 	for (const manifest of [portable, codex, claude]) {
 		expect(manifest).toMatchObject({
 			name: "resect",
-			version: pkg.version,
+			version: portable.version,
 			description: portable.description,
 			license: pkg.license,
 			author: { name: pkg.author },
@@ -57,7 +60,13 @@ test("plugin hosts share the package identity and discover the same skills", asy
 		);
 	}
 	const skills = (await readdir(join(pluginRoot, "skills"))).sort();
-	expect(skills).toEqual(["analyze", "cleanup", "refactor"]);
+	expect(skills).toEqual([
+		"analyze",
+		"cleanup",
+		"refactor",
+		"undo",
+		"workspace",
+	]);
 	for (const name of skills) {
 		const content = await Bun.file(
 			join(pluginRoot, "skills", name, "SKILL.md")
@@ -149,20 +158,8 @@ test.each([
 				version: pkg.version,
 			});
 			const listed = await client.listTools();
-			expect(listed.tools.map((tool) => tool.name)).toEqual(
-				expect.arrayContaining([
-					"find",
-					"analyze",
-					"analyze-impact",
-					"move",
-					"rename",
-					"alias",
-					"naming",
-					"mock-cleanup",
-					"test-relocation",
-					"extract-common",
-					"extract-component",
-				])
+			expect(listed.tools.map((tool) => tool.name).sort()).toEqual(
+				COMMAND_SPECS.map((command) => command.name).sort()
 			);
 			const preview = textResult.parse(
 				await client.callTool({

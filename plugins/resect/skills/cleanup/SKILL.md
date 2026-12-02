@@ -1,6 +1,8 @@
 ---
 name: cleanup
-description: Normalize imports, repair file naming or test placement, and remove orphan mock keys with Resect. Use for scoped structural cleanup of TypeScript and JavaScript projects.
+description: Clean up TypeScript and JavaScript projects with Resect. Use to normalize or redirect import specifiers, repair filename casing and test placement, remove orphan mock keys, assess module layout, or apply selected tidy categories.
+metadata:
+  resect-commands: alias,naming,test-relocation,mock-cleanup,organise,tidy
 ---
 
 # Clean up with Resect
@@ -8,14 +10,15 @@ description: Normalize imports, repair file naming or test placement, and remove
 Use tools from the connected `resect` MCP server. Inspect the available schemas
 instead of assuming a host-specific tool prefix or copying CLI flags into MCP
 arguments. Resolve the target repository and pass absolute paths plus the
-selected `project` when supported. If the server is unavailable, report the
-missing Bun/`resect-mcp` prerequisite rather than installing it implicitly.
+selected `project` when supported. If MCP is unavailable, the installed `resect`
+CLI is a fallback: inspect its command help and preview explicitly. If neither
+is available, report the missing Bun/Resect prerequisite.
 
 Select the cleanup that matches the request:
 
 | Concern | Tool | Application detail |
 | --- | --- | --- |
-| Relative versus aliased imports | `alias` | Preserve the requested `prefer` style and the project's path mappings |
+| Import style, extensions, or module redirects | `alias` | Choose `prefer`/`extensions` or `renameSpecifiers`; see the reference for distinct modes |
 | Inconsistent filename casing | `naming` | Reporting is separate from application; preview with `fix: true, dryRun: true`, then apply with `fix: true, dryRun: false` |
 | Stranded or misnamed tests | `test-relocation` | Review proposed source/target moves and test conventions |
 | Mock factory keys no longer exported | `mock-cleanup` | Review orphan keys and skipped factories; preserve mock side effects |
@@ -23,8 +26,10 @@ Select the cleanup that matches the request:
 
 Prefer focused tools for focused requests. Use the experimental `tidy`
 orchestrator only when a grouped cleanup is appropriate to the user's request;
-inspect its schema and select the relevant categories. Its CLI requires
-`--experimental`, while MCP arguments follow the MCP schema.
+pass `experimental: true` in MCP or `--experimental` in the CLI. Select categories
+explicitly and set a suitable `maxChanges` bound. Read
+[cleanup modes](references/cleanup-modes.md) before a repair: it covers every
+category, mode-specific inputs, and the CLI/MCP differences for application.
 
 Start with a report or `dryRun: true`. Keep `includeIgnored`, `includeTests`,
 scope filters, and other source-selection options unchanged between preview
@@ -38,3 +43,7 @@ and conflict guards; do not enable `force` or disable verification as a generic
 retry. Review MCP errors and payload failures, skipped cases, the resulting
 diff, and any diagnostic delta or incomplete verification. Run the project's
 relevant checks for the affected behavior and report partial outcomes honestly.
+
+`alias` and `tidy` can journal an applied operation with `journal: true` when a
+clean committed Git baseline exists. The other cleanup tools do not expose
+journaling. Preserve the returned entry ID if reversible cleanup was requested.

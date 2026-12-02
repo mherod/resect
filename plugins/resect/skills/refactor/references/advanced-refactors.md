@@ -1,0 +1,121 @@
+# Advanced refactoring modes
+
+Use the live MCP schema or installed CLI help for exact arguments. Examples use
+absolute placeholder paths and explicit previews; replace paths with the user's
+repository. Reuse the reviewed inputs when applying an authorized change.
+
+## Moves, batches, and package boundaries
+
+`move` accepts either `source` plus `target`, or a nonempty ordered `batch` of
+those pairs. A batch reuses the project graph and runs a shared before/after
+verification gate. It applies moves sequentially; do not assume atomicity or
+retry the entire batch after a partial result without inspecting actual paths.
+
+```json mcp-call
+{
+  "name": "move",
+  "arguments": {
+    "batch": [
+      { "source": "/repo/src/a.ts", "target": "/repo/src/shared/a.ts" },
+      { "source": "/repo/src/b.ts", "target": "/repo/src/shared/b.ts" }
+    ],
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+The CLI reads the array from `--batch=<moves.json>`. Include case-only renames,
+destination collisions, aliases, barrels, dynamic imports, `require`, and mock
+specifier rewrites in the preview review when they occur. `rename` changes an
+exported symbol and its consumers; `move` changes the file path.
+
+For cross-package moves, use `workspace`, `analyze-impact`, and `package-audit`
+as appropriate. Review destination public subpaths, source barrel changes,
+dependency additions, and `restrictedDependencies` refusals. Set `workspace`
+when the tool exposes it and consumer coverage spans packages. A guessed root
+package import can be wrong when the manifest exposes a dedicated subpath.
+
+Same-package moves preserve each importer's existing style unless `prefer` is
+explicitly `alias`, `relative`, or `shortest`. `extensions: "explicit"` adds the
+target's real extension to rewritten relative specifiers; `preserve` is the
+default. Explicit does not mean synthesizing `.js` for a `.ts` target. Check the
+actual loader: Node's type stripping does not resolve tsconfig path aliases.
+
+## AST transforms during a move
+
+`transform` names a trusted config that exports `{ transforms: [{ from, to }] }`
+or the rule array. Rules match normalized property/element-access AST expressions
+in the moved file, for example `import.meta.env.MODE` to `process.env.NODE_ENV`.
+They are not arbitrary substring replacements across the repository.
+
+```json mcp-call
+{
+  "name": "move",
+  "arguments": {
+    "source": "/repo/src/config.ts",
+    "target": "/repo/packages/shared/src/config.ts",
+    "transform": "/repo/.resect/transforms.js",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+Loading JavaScript configs executes them, including during preview; use only
+trusted configs. Inspect project defaults too: `transformConfigPath` can supply
+a transform when the argument is omitted. Review `transformRewrites`, import
+normalization, and diagnostic deltas. Transformed moves support verification
+rollback; plain moves can remain applied after failed verification. Check the
+reported rollback outcome and on-disk state, especially after an explicitly
+authorized dirty-worktree operation disables whole-file Git rollback.
+
+## Shared code and JSX extraction
+
+Use `similar` to inspect candidates, then preview `extract-common` with matching
+selection criteria. Its `group` is one-based and depends on the current scan;
+different thresholds or filters can change the numbering. It supports
+`threshold`, `nameThreshold`, `sameNameOnly`, `skipSameFile`, `minLines`,
+`skipDirectives`, `skipWrappers`, and `workspace`. Review every selected member
+and the extraction preview instead of treating similarity as semantic proof.
+Without `output`, a canonical implementation remains in place; with `output`,
+inspect the new shared module and rewired consumers. Preserve directives and
+check dependency cycles. CLI-only scoping such as `--only-related-to` must not be
+copied into MCP. `strict` is a failing-result policy, not permission to apply.
+
+For `extract-component`, use a JSX tag/component name or a one-based inclusive
+range such as `L12-40`/`12-40`. A selector must resolve to exactly one JSX node;
+use reported candidates to narrow ambiguous tags. Review `classification`,
+prop types, captured values, generated imports, and `generatedModule`.
+`classificationError` or `blocked` hook-derived values are not a valid extraction
+plan. Resolve the specific limitation within scope before applying; don't force
+an unliftable hook into a child. This tool accepts `file`, `selector`, `newFile`,
+`dryRun`, and `force` only: no `project`, `verify`, or `journal`. It performs its
+own before/after typecheck and rollback; inspect the nested `result` and run the
+target project's relevant checks.
+
+## Barrel inlining
+
+`inline` requires a pure re-export barrel and rewrites eligible importers to
+canonical sources. It leaves the barrel file in place. Review aliases and
+type-only imports, plus namespace/dynamic/mixed-source cases that cannot be
+rewritten. An unforced conflicted plan refuses writes; `force` does not make
+unsupported forms supported. Report skipped consumers or partial completion.
+Use a separate `unused` assessment before any requested barrel deletion.
+
+## CLI and library integration
+
+Use MCP for connected agent work and CLI help for shell/CI automation. CLI
+`--dry-run --json` can expose structured edits on commands that support it;
+do not both write those edits manually and execute the applying command.
+
+When asked to integrate the library, import public APIs and option/report types
+from `@mherod/resect`, not private source paths. Under Node, call
+`setRuntime(nodeRuntime)` before filesystem-touching APIs; Bun is the default.
+Runtime adapters are also exported from `/node`, `/bun`, and `/runtime` package
+subpaths. Inspect the installed declarations for the chosen API: lower-level
+planners and mutation wrappers have different responsibilities. Preserve preview,
+guards, and verification deliberately; MCP field names/defaults are not a library
+contract. For example, library `moveModule` takes parsed transform rules rather
+than the MCP transform-config path.

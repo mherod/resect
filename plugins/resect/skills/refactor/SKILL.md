@@ -1,6 +1,8 @@
 ---
 name: refactor
 description: Move or rename TypeScript and JavaScript modules and exports, inline barrels, or extract shared code and JSX components with Resect while updating imports. Use for requested structural code changes.
+metadata:
+  resect-commands: move,rename,inline,extract-common,extract-component
 ---
 
 # Refactor with Resect
@@ -8,8 +10,10 @@ description: Move or rename TypeScript and JavaScript modules and exports, inlin
 Use the connected `resect` MCP tools and inspect their schemas; host-specific
 tool prefixes vary. Work with absolute paths in the user's target repository,
 not paths relative to the plugin installation or MCP process. If the server is
-unavailable, explain that Bun and the installed `resect-mcp` executable must be
-on the host's PATH.
+unavailable, use the installed `resect` CLI with command-specific `--help`, an
+explicit `--dry-run` preview, and `--verify` where supported. CLI mutations can
+apply by default; do not copy MCP's preview defaults to the CLI. If neither
+surface is available, report the missing Bun/Resect prerequisite.
 
 Use `analyze` to inspect the source and its consumers. For a cross-package move,
 use `analyze-impact` and, when needed, `workspace` to check package boundaries
@@ -19,10 +23,14 @@ and destination resolution before choosing a target.
 | --- | --- |
 | Move a module | `move`: `source`, `target`, and the relevant `project` |
 | Move several modules | `move`: ordered `batch` entries containing `source`/`target`; do not also supply top-level `source`/`target` |
-| Rename an exported symbol | `rename`: inspect its schema for the file and old/new symbol names |
-| Remove a re-export-only barrel | `inline`: `barrelFile` |
+| Rename an exported symbol | `rename`: `file`, `oldName`, `newName`; use `move` for a filename change |
+| Bypass a re-export-only barrel in consumers | `inline`: `barrelFile`; leaves the barrel in place |
 | Consolidate duplicate implementations | `extract-common`: select the reviewed group/canonical destination using the schema |
 | Extract JSX into a component | `extract-component`: `file`, `selector`, `newFile` |
+
+Read [advanced refactors](references/advanced-refactors.md) for batch ordering,
+cross-package policies, import style/extensions, AST transforms, extraction
+selectors and filters, unsupported barrel forms, or library integration.
 
 Preview the chosen operation with explicit `dryRun: true`. Check the reported
 edits, affected importers, barrel changes, conflicts, and skipped cases against
@@ -45,11 +53,14 @@ report the specific blocker. A user-requested preview remains a preview.
 Inspect both MCP `isError` and the result payload. Check `success`, conflicts,
 skipped operations, `typecheck.newErrors`, and `verificationIncomplete` when
 present. Do not claim complete success for partial results or assume every tool
-has identical rollback behavior. Review the resulting Git diff and run the
-target project's proportionate tests/build checks.
+has identical rollback behavior: a plain move can remain applied after failed
+verification. Inspect `rolledBack`, `worktreeDirtyRollbackDisabled`, and the
+actual filesystem before retrying or recovering. Review the resulting Git diff
+and run the target project's proportionate tests/build checks.
 
-For supported operations, `journal: true` records an undo entry when its clean
-Git baseline requirement is met. Use it when the user requests reversible
-journaling; it is not a substitute for Git. Preview `undo` before restoring an
-entry, because later edits may conflict. Report what changed and the actual
-verification outcome; applying a refactor does not authorize a push or release.
+`move`, `rename`, and `inline` support `journal: true`; `alias` and `tidy` also
+support it. Extraction tools do not. Use journaling when requested and the clean,
+committed Git baseline requirement is met; it is not a substitute for Git.
+Record the returned entry ID and use the `undo` skill for recovery. Report what
+changed and the actual verification outcome; applying a refactor does not
+authorize a push or release.

@@ -636,9 +636,17 @@ In the 1.x series, `--experimental` is required. The JSON schema is versioned as
 ## Codex and Claude Code plugin
 
 The shared plugin in [`plugins/resect`](plugins/resect) packages Resect's MCP
-connection and three skills: `analyze`, `refactor`, and `cleanup`. It supports
+connection and five skills covering all 24 commands. It supports
 Codex's portable Agent Plugins format, its compatibility manifest, and Claude
 Code's plugin format. Both marketplace catalogs point to this same directory.
+
+| Skill | Capabilities |
+| --- | --- |
+| [`analyze`](plugins/resect/skills/analyze/SKILL.md) | Symbol lookup, dependency/impact analysis, affected files, coupling, unused code, similarity, and barrels |
+| [`refactor`](plugins/resect/skills/refactor/SKILL.md) | Single/batch moves, export renames, barrel inlining, shared-code and JSX extraction, transforms, and library integration |
+| [`cleanup`](plugins/resect/skills/cleanup/SKILL.md) | Import normalization/redirects, filename casing, test relocation, mock cleanup, layout suggestions, and every tidy category |
+| [`workspace`](plugins/resect/skills/workspace/SKILL.md) | Tsconfig/default discovery, package maps, consumer dependency repairs, and restricted public-export audits |
+| [`undo`](plugins/resect/skills/undo/SKILL.md) | Journal setup, entry selection, guarded recovery, and verification |
 
 ### Prerequisites
 
@@ -675,11 +683,12 @@ source can instead be `mherod/resect` for either client. Refresh/restart the
 client after installation. Claude Code can also load the bundle for a single
 session with `claude --plugin-dir ./plugins/resect`.
 
-Ask the agent to use Resect to analyze a module, move or rename an export, or
-clean up imports. In Claude Code the skills are `/resect:analyze`,
-`/resect:refactor`, and `/resect:cleanup`. The refactoring skills preview changes
-before applying an authorized operation, preserve scope, and retain Resect's
-verification and worktree guards.
+Ask the agent to use Resect to analyze a module, move or rename an export, repair
+workspace contracts, clean up imports, or undo a journaled change. In Claude Code
+the skills are `/resect:analyze`, `/resect:refactor`, `/resect:cleanup`,
+`/resect:workspace`, and `/resect:undo`. They preview authorized changes, preserve
+scope, and retain Resect's verification and worktree guards. Focused references
+explain advanced modes and differences between MCP, CLI, and library calls.
 
 If you already registered Resect directly with `claude mcp add` or
 `codex mcp add`, use either that registration or the plugin's server to avoid
@@ -698,24 +707,33 @@ plugins/resect/
 ├── .claude-plugin/plugin.json        Claude Code manifest
 ├── .mcp.json                         Shared compatibility stdio configuration
 ├── assets/logo.png                   Shared plugin and README logo
-└── skills/{analyze,refactor,cleanup}/SKILL.md
+└── skills/{analyze,refactor,cleanup,workspace,undo}/
+    ├── SKILL.md
+    └── references/                   Advanced guidance where needed
 ```
 
-The npm tarball includes the plugin bundle and both catalogs. Plugin metadata
-uses the package version; update all three manifests when bumping it. Validate
-the package with:
+The npm tarball includes the plugin bundle and both catalogs. The plugin version
+advances independently of the CLI package so skill-only updates can be delivered;
+keep all three plugin manifests in sync. Each skill declares its primary commands
+in `metadata.resect-commands`; the coverage test requires every public command
+to have exactly one primary skill. Validate the package with:
 
 ```bash
-bun test scripts/plugin-package.test.ts
+bun test scripts/plugin-package.test.ts scripts/plugin-skills.test.ts --parallel=4
 pnpm run verify:size
 claude plugin validate ./plugins/resect
 claude plugin validate ./.claude-plugin/marketplace.json
 ```
 
-The tests check manifest/catalog agreement and exercise an MCP handshake and
-refactoring preview through the configured executable. The size guard also
-checks that the tarball contains the plugin files. A missing executable or an
-empty MCP response is a setup failure, not a successful connection.
+The tests check manifest/catalog agreement, command coverage, bundled references,
+and MCP examples against registered schemas. They also exercise an MCP handshake,
+complete tool discovery, and a refactoring preview through the configured
+executable. The size guard checks that the tarball contains the plugin files.
+A missing executable or an empty MCP response is a setup failure, not a successful
+connection.
+
+Use a `json mcp-call` code fence for skill examples containing MCP `name` and
+`arguments`; the schema check rejects unknown tools and unsupported inputs.
 
 See the [OpenAI packaging guide](https://developers.openai.com/plugins/build/plugins)
 and [Claude Code manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)

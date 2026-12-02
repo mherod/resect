@@ -19,7 +19,13 @@ async function setupFixtures(dir: string): Promise<void> {
 	await Bun.write(
 		path.join(dir, "tsconfig.json"),
 		JSON.stringify({
-			compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+			// These fixtures use standard JavaScript globals, not host Bun/Node types.
+			compilerOptions: {
+				target: "ES2020",
+				module: "ESNext",
+				strict: true,
+				types: [],
+			},
 			include: ["*.ts"],
 		})
 	);
@@ -189,6 +195,7 @@ describe("extract-common", () => {
 					target: "ES2020",
 					module: "ESNext",
 					strict: true,
+					types: [],
 				},
 				include: ["*.ts"],
 			})
@@ -232,7 +239,12 @@ describe("extract-common", () => {
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -284,7 +296,12 @@ export function otherUtil(): number {
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -344,6 +361,7 @@ export function otherB(): number {
 					moduleResolution: "bundler",
 					allowImportingTsExtensions: true,
 					strict: true,
+					types: [],
 				},
 				include: ["*.ts"],
 			})
@@ -397,7 +415,12 @@ export function otherB(): number {
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -467,7 +490,12 @@ export function run(): void {
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -670,7 +698,12 @@ export const contactsRegistry = { reAuth: async () => {} };
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -694,6 +727,26 @@ export const contactsRegistry = { reAuth: async () => {} };
 	test("--workspace: deduplicates across packages in a workspace", async () => {
 		const dir = nextFixtureDir();
 
+		// Own the verification scope instead of inheriting the repository tsconfig.
+		await Bun.write(
+			path.join(dir, "tsconfig.json"),
+			JSON.stringify({
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					moduleResolution: "Bundler",
+					strict: true,
+					types: [],
+					baseUrl: ".",
+					paths: {
+						"pkg-a/*": ["packages/pkg-a/*"],
+						"pkg-b/*": ["packages/pkg-b/*"],
+					},
+				},
+				include: ["packages/**/*.ts"],
+			})
+		);
+
 		// Minimal pnpm workspace with two packages sharing a duplicate function
 		await Bun.write(
 			path.join(dir, "pnpm-workspace.yaml"),
@@ -710,7 +763,12 @@ export const contactsRegistry = { reAuth: async () => {} };
 		await Bun.write(
 			path.join(pkgA, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -731,7 +789,12 @@ export const contactsRegistry = { reAuth: async () => {} };
 		await Bun.write(
 			path.join(pkgB, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -780,7 +843,12 @@ export function otherHelper(): number {
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
@@ -843,7 +911,12 @@ describe("extract-common --output duplicate guard", () => {
 		await Bun.write(
 			path.join(dir, "tsconfig.json"),
 			JSON.stringify({
-				compilerOptions: { target: "ES2020", module: "ESNext", strict: true },
+				compilerOptions: {
+					target: "ES2020",
+					module: "ESNext",
+					strict: true,
+					types: [],
+				},
 				include: ["*.ts"],
 			})
 		);
