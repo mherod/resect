@@ -5,6 +5,7 @@
   "author": { "name": "Matthew Herod" },
   "repository": "https://github.com/mherod/resect",
   "license": "PolyForm-Noncommercial-1.0.0",
+  "icon": "./assets/logo.png",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json"
 }

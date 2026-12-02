@@ -11,6 +11,8 @@
   "interface": {
     "displayName": "Resect",
     "shortDescription": "Analyze dependencies and refactor TypeScript safely",
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png",
     "category": "Developer Tools"
   }
 }

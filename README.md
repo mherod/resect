@@ -1,3 +1,5 @@
+<img src="plugins/resect/assets/logo.png" alt="Resect logo" width="128" height="128">
+
 # resect
 
 **The surgical refactoring tool for TypeScript monorepos.** Move files between packages, rename exports, and watch every import update automatically — with zero breaking changes.
@@ -695,6 +697,7 @@ plugins/resect/
 ├── .codex-plugin/plugin.json         Codex compatibility manifest
 ├── .claude-plugin/plugin.json        Claude Code manifest
 ├── .mcp.json                         Shared compatibility stdio configuration
+├── assets/logo.png                   Shared plugin and README logo
 └── skills/{analyze,refactor,cleanup}/SKILL.md
 ```
 
