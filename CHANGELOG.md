@@ -25,6 +25,17 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Selected-statement extraction**: `extract-function <file> <name> --start
+  <offset> --end <offset>` creates a typed private helper in the same TypeScript
+  module. Supports stable local inputs and zero or one escaping value, preserves
+  lexical identity and evaluation order, and refuses unsupported control flow,
+  captures, writes and type context. CLI, MCP and library share exact previews,
+  stale-input checks, verification/recovery and opt-in journal/undo. MCP previews
+  by default. (#289)
+- **Shorthand value references**: Declaration movement treats `{ selected }`
+  as a read of `selected`, while retaining write detection for destructuring
+  assignments. The same binding-aware check protects statement extraction.
+
 - **`move --transform` AST transform pipelines**: `resect move <src> <dst>
   --transform=.resect/transforms.js` applies a declarative set of
   property/element-access node rewrites to the moved file as part of the move,

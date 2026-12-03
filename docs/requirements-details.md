@@ -145,6 +145,8 @@ Propagated rename refuses incomplete coverage, semantic conflicts and stale inpu
 REN-011, REN-012, REN-016. Force does not override those boundaries.
 Export conversion has the same direct-attempt refusal boundary; EXPC-006, EXPC-007, EXPC-010.
 Declaration movement also rechecks destination absence, ancestry and package scope; MDEC-013.
+Statement extraction rejects invalid selections, unsafe data flow and stale inputs;
+EFUN-005, EFUN-006, EFUN-009, EFUN-010.
 
 **Passive perspective**
 
@@ -159,6 +161,7 @@ Declared subpath moves and inline output preserve package and execution semantic
 MOVE-007, INLN-001, INLN-002.
 Propagated rename previews expose every affected file, symbol and exact edit; REN-013.
 Export conversion previews identify the selected export and every exact edit; EXPC-008.
+Statement extraction exposes the complete helper and replacement; EFUN-007, EFUN-008.
 
 ## API Consumer
 
@@ -176,6 +179,8 @@ ROLL-002, ROLL-003, ROLL-004. Explicit MCP source selection survives execution; 
 Propagated rename shares coverage, semantic and stale-input refusal across direct API calls;
 REN-011, REN-012, REN-016.
 Export conversion shares direct API scope, semantic and stale-input refusal; EXPC-006, EXPC-007, EXPC-010.
+Statement extraction shares selection, semantic, freshness and recovery outcomes;
+EFUN-005, EFUN-006, EFUN-008, EFUN-009, EFUN-011, EFUN-012.
 
 **Passive perspective**
 
@@ -274,6 +279,54 @@ retained failure and restoration outcomes truthfully.
 
 SRC-046 — https://github.com/mherod/resect/issues/288
 
+## DR-019
+
+**Decision**
+
+Extract a complete contiguous range of supported straight-line variable or expression
+statements inside an ordinary synchronous function in a TypeScript module into one
+non-exported helper in the same file. Require a complete, valid selected-file type context.
+Use zero-based UTF-16 half-open source offsets and an explicit collision-free helper name.
+Nested block placement and shadowing retain symbol identity. Stable enclosing local reads
+become typed parameters; module bindings retain their live module access. Preserve required
+representable type parameters or refuse with the concrete unsupported type dependency.
+
+Replace a range with no escaping value by a call. For one selected const/let binding used
+afterward, return that value and initialize the original binding from the helper call,
+preserving declaration kind. Preserve statement evaluation order, narrow input and const
+output types, and observable results.
+
+Refuse empty, malformed, partial, cross-block or out-of-project selections, invalid names,
+name capture, multiple outputs, outer-binding writes, reassigned incoming locals, unsafe
+closure capture and ambiguous or unrepresentable dependencies. The first slice does not
+relocate var declarations, nested function/class declarations, directives, dynamic scope
+or control-flow statements. Await, yield, this, super and arguments dependence refuse.
+Force never overrides semantic refusals. Automatic duplicate replacement, cross-file
+helpers, async/generator helpers and method extraction remain outside this slice.
+
+CLI and library apply by default; MCP previews by default. Exact previews never write or
+create applied history. Recheck required source, type context, configuration and resolution
+before writing. Retain shared worktree, before/after diagnostics, opt-in history, guarded
+undo and exception-recovery policies. Recovery restores original contents only when enabled;
+forced dirty-worktree failures retain edits and report disabled rollback truthfully.
+
+**Source**
+
+SRC-047 — https://github.com/mherod/resect/issues/289
+
+## Statement extraction lifecycle
+
+**Scenario IDs**
+
+EFUN-001, EFUN-002, EFUN-003, EFUN-004, EFUN-005, EFUN-006, EFUN-007,
+EFUN-008, EFUN-009, EFUN-010, EFUN-011, EFUN-012, EFUN-013, EFUN-014
+
+**Decision or rationale**
+
+Selection, typing and exact preview precede apply. Invalid or unsupported requests and
+stale inputs refuse without writes. Successful recorded operations support guarded undo;
+failed operations preserve truthful restoration or deliberate leave-applied outcomes.
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -358,6 +411,8 @@ Missing undo history and config are handled explicitly, and empty batches are re
 An unchanged propagated export name succeeds without edits or applied history.
 A supported export conversion still changes its root when no consumers exist; DR-017.
 A supported private declaration can move without consumers to a newly created destination; DR-018.
+Statement extraction rejects an empty range and supports a range with no escaping value;
+EFUN-001, EFUN-005.
 
 ## concern-10
 
@@ -379,6 +434,8 @@ exceptions preserve the original failure and actual restoration outcome after pe
 Propagated rename refuses unknown coverage, semantic conflicts and changed inputs before writing.
 Export conversion has the same whole-operation refusal boundary; DR-017.
 Declaration movement also refuses unproven initialization and restores created-file absence when recovery is enabled; DR-018.
+Statement extraction refuses unsafe selection or data flow and preserves the established
+enabled-recovery and forced-dirty outcomes; EFUN-005, EFUN-006, EFUN-011, EFUN-012.
 
 ## concern-11
 
@@ -397,7 +454,8 @@ Performance, freshness, and stale-data behavior
 
 CFG-001, BATCH-002, BATCH-003, NAM-004, AUDIT-001, AUDIT-002, AUDIT-003, ANLY-001, ANLY-003,
 ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003, REN-016,
-EXPC-010, MDEC-013
+EXPC-010, MDEC-013,
+EFUN-009
 
 **Reason or decision**
 

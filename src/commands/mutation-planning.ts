@@ -19,6 +19,10 @@ import type {
 	planConvertExport,
 } from "./convert-export-plan.ts";
 import type {
+	ExtractFunctionPlan,
+	planExtractFunction,
+} from "./extract-function-plan.ts";
+import type {
 	MoveDeclarationPlan,
 	planMoveDeclaration,
 } from "./move-declaration-plan.ts";
@@ -36,6 +40,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "extract-function";
+			args: Parameters<typeof planExtractFunction>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "move-declaration";
 			args: Parameters<typeof planMoveDeclaration>;
@@ -79,7 +89,12 @@ export interface PlanningLog {
 }
 
 export interface MutationPlanningReply {
-	plan: MoveModulePlan | RenamePlan | ConvertExportPlan | MoveDeclarationPlan;
+	plan:
+		| MoveModulePlan
+		| RenamePlan
+		| ConvertExportPlan
+		| MoveDeclarationPlan
+		| ExtractFunctionPlan;
 	logs: PlanningLog[];
 }
 
@@ -159,6 +174,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "extract-function" }>
+): Promise<ExtractFunctionPlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "move-declaration" }>
 ): Promise<MoveDeclarationPlan>;
 export function runMutationPlanning(
@@ -176,7 +194,11 @@ export function runMutationPlanning(
 export async function runMutationPlanning(
 	job: MutationPlanningJob
 ): Promise<
-	MoveModulePlan | RenamePlan | ConvertExportPlan | MoveDeclarationPlan
+	| MoveModulePlan
+	| RenamePlan
+	| ConvertExportPlan
+	| MoveDeclarationPlan
+	| ExtractFunctionPlan
 > {
 	const [reply] = await runAnalysisJobs<
 		MutationWorkerJob,
@@ -206,6 +228,7 @@ export async function loadMutationPlanningGraphs(
 	if (
 		job.kind === "rename-binding" ||
 		job.kind === "rename-propagation" ||
+		job.kind === "extract-function" ||
 		job.kind === "move-declaration" ||
 		job.kind === "convert-export"
 	) {

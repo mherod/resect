@@ -23,6 +23,8 @@ import {
 import { discoverCommand } from "./discover.ts";
 import { extractCommonCommand } from "./extract-common.ts";
 import { extractComponentCommand } from "./extract-component.ts";
+import { extractFunctionCommand } from "./extract-function.ts";
+import { EXTRACT_FUNCTION_OPTIONS } from "./extract-function-descriptors.ts";
 import { findCommand } from "./find.ts";
 import { inlineCommand } from "./inline.ts";
 import { mockCleanupCommand } from "./mock-cleanup.ts";
@@ -254,6 +256,25 @@ export const COMMANDS: CommandDef[] = [
 				...options,
 				file,
 				target,
+				verify: !noVerify,
+			});
+		},
+	},
+	{
+		name: "extract-function",
+		helpText: cliHelp("extract-function"),
+		options: EXTRACT_FUNCTION_OPTIONS.map((option) => option.name),
+		run: async ([file, name], values) => {
+			requireArg("extract-function", "<file>", file);
+			requireArg("extract-function", "<name>", name);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				EXTRACT_FUNCTION_OPTIONS,
+				values
+			);
+			await extractFunctionCommand({
+				...options,
+				file,
+				name,
 				verify: !noVerify,
 			});
 		},

@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
-  "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
-  "generatedAt": "2026-12-03T22:56:54Z",
+  "requirementsSha256": "7086e697e39b4f30d83381366d08fba71f9133e0bf6598bce96ce6de61ec198d",
+  "sourceCommit": "0d4e24a2ba2cee1744252aaa41d576dadece07f5",
+  "generatedAt": "2026-12-03T23:15:28Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,42 +14,42 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261203-009",
+      "receiptId": "STRUCT-20261203-010",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
-      "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
-      "generatedAt": "2026-12-03T22:56:54Z",
+      "requirementsSha256": "7086e697e39b4f30d83381366d08fba71f9133e0bf6598bce96ce6de61ec198d",
+      "sourceCommit": "0d4e24a2ba2cee1744252aaa41d576dadece07f5",
+      "generatedAt": "2026-12-03T23:15:28Z",
       "counts": {
-        "checked": 145,
+        "checked": 159,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 and canonical assertion pass the reconciled 145-scenario, 560-clause document; paired-status validation is repeated after generation.",
-        "All stable IDs, clauses, actor/source references and the exact BATCH-004/MOVE-002/TIDY-001/TIDY-002 critical set are preserved. No new scenario or retirement is introduced.",
-        "The selected EXPT-001/002/003 slice and DR-009 move from LATER to V1 under the owner-selected roadmap. Historical migration artifacts and prior audit reports are untouched."
+        "Installed validate-bdd 2.0.0 and canonical assertion validate 159 scenarios and 616 clauses; paired status validation is repeated after generation.",
+        "All 145 pre-existing scenario blocks are byte-identical. EFUN-001 through EFUN-014, SRC-047 and DR-019 add only the selected issue 289 contract; the four-scenario critical path is unchanged.",
+        "The human-readable receipt table is synchronized with the new structural and document-quality receipt identities. Historical migration and focused implementation audit artifacts are unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261203-009",
+      "receiptId": "QUALITY-20261203-010",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
-      "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
-      "generatedAt": "2026-12-03T22:56:54Z",
+      "requirementsSha256": "7086e697e39b4f30d83381366d08fba71f9133e0bf6598bce96ce6de61ec198d",
+      "sourceCommit": "0d4e24a2ba2cee1744252aaa41d576dadece07f5",
+      "generatedAt": "2026-12-03T23:15:28Z",
       "counts": {
-        "checked": 145,
+        "checked": 159,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Targeted manual reconciliation follows issue 251's complete body and one comment, roadmap 283 rank 8 and the owner's priority-order implementation instruction. SRC-029 retains the accepted optional literal provenance contract.",
-        "All 142 unrelated scenario blocks are byte-identical. The three EXPT blocks change only Delivery and the two refreshed missing-evidence locators; all twelve focused clauses are unchanged and remain atomic and observable.",
-        "Ground truth, DR-009, lifecycle and API Consumer coverage remove obsolete deferred wording consistently. Actor, source, boundary, empty/local/bare-star and no-resolution outcomes remain explicit. ANLY-005 and ANLY-006 are unchanged.",
-        "The full word diff was reviewed for semantic preservation. No independent transition, permission, service, mutation, concurrency, telemetry or ownership-tracing promise is added. Existing document-quality evidence is reused only for unchanged normative text.",
-        "The single V1/P1 distribution warning is accepted for the source-backed reason in receipts.prioritySkew. The now-empty LATER slice produces no skew warning."
+        "Issue 289's complete body and empty discussion, parent priority order and owner instruction ground this bounded statement-extraction slice. The accepted source specifies typed inputs, zero/one output, semantic refusals, exact previews and the established transaction contract.",
+        "Manual review confirms one observable outcome per scenario, exact Refactor Consumer membership, preserved source locators and metadata ordering, and explicit invalid/empty input, direct-attempt, preview, surface, freshness, worktree, recovery, journal and undo coverage.",
+        "The detailed decision records routine selection and conservative safety boundaries without adding a remote product surface, dependency, privilege, workflow service, telemetry or cross-process transaction promise. Existing clauses and unrelated decisions remain unchanged.",
+        "All fourteen new scenarios contain four clauses. No atomicity waiver, retirement or critical-path change is introduced. Lifecycle and actor references include the new boundaries; the accepted priority-skew warning is recorded separately.",
+        "Existing manual quality evidence is reused only for unchanged text. This targeted contract review is separate from automated structural validation and is not an implementation audit."
       ]
     },
     "implementation": {
@@ -57,45 +57,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
-      "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
-      "generatedAt": "2026-12-03T22:56:54Z",
+      "requirementsSha256": "7086e697e39b4f30d83381366d08fba71f9133e0bf6598bce96ce6de61ec198d",
+      "sourceCommit": "0d4e24a2ba2cee1744252aaa41d576dadece07f5",
+      "generatedAt": "2026-12-03T23:15:28Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. Fresh source inspection at a8ca7de confirms EXPT-001 and EXPT-003 remain MISSING: ExportInfo/scanExports lack literal from metadata and analyze/find explicitly omit it.",
-        "The pre-implementation scanner baseline passes 10 tests with 15 assertions. EXPT-002 retains VERIFIED for existing local/star omission and visible-export membership; it is not a provenance implementation claim.",
-        "Unrelated Fidelity remains historical. MDEC-001 through MDEC-016 retain their explicit pre-implementation snapshot at 21b77be; the delivered declaration-movement commit and its passing CI are not silently substituted for a clause audit.",
-        "Existing conversion, propagation, lexical and migration audit artifacts retain their original hashes and source revisions. Coverage percentages summarize the current metadata, not a fresh full implementation review."
+        "No whole-document implementation audit is claimed. The current source has no extract-function command; the baseline request fails on its unregistered start option. All new EFUN scenarios remain MISSING until implementation evidence is audited.",
+        "Existing Fidelity metadata remains historical and source-qualified. Passing code delivery and CI are not silently substituted for clause-level implementation audits.",
+        "All prior migration, lexical, propagation and conversion evidence objects retain their original source revisions and artifact hashes. Coverage metrics summarize metadata, not a fresh full audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 145,
+    "totalScenarios": 159,
     "byDelivery": {
-      "V1": 145,
+      "V1": 159,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 145,
+      "DECIDED": 159,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 98,
-      "P2": 43,
+      "P1": 109,
+      "P2": 46,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 98,
-        "P2": 43,
+        "P1": 109,
+        "P2": 46,
         "P3": 0
       },
       "V2": {
@@ -120,14 +119,14 @@
     "byFidelity": {
       "VERIFIED": 127,
       "DRIFTED": 0,
-      "MISSING": 18,
+      "MISSING": 32,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 145,
+        "eligible": 159,
         "verified": 127,
-        "percentage": 87.6
+        "percentage": 79.9
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -168,8 +167,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 181,
-      "percentageBeforeFirstScenario": 11.6,
+      "linesBeforeFirstScenario": 184,
+      "percentageBeforeFirstScenario": 10.7,
       "warning": false,
       "disposition": null
     },
@@ -177,11 +176,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 98,
-        "total": 145,
-        "percentage": 67.6,
+        "count": 109,
+        "total": 159,
+        "percentage": 68.6,
         "warning": true,
-        "disposition": "Accepted source-backed priorities remain unchanged; scheduling the three existing P2 provenance scenarios does not justify lowering unrelated P1 safety or refactoring contracts."
+        "disposition": "Accepted existing priorities remain unchanged. The bounded extraction slice adds P2 functionality and P1 semantic/mutation safety; lowering those safety contracts merely to balance the distribution would misstate product risk."
       }
     ]
   },

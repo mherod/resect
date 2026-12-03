@@ -34,6 +34,10 @@ import {
 	serializeConvertExportOutcome,
 } from "../commands/convert-export.ts";
 import { runExtractCommon } from "../commands/extract-common.ts";
+import {
+	executeExtractFunction,
+	serializeExtractFunctionOutcome,
+} from "../commands/extract-function.ts";
 import { inlineBarrel, isInlinePlanBlocked } from "../commands/inline.ts";
 import {
 	moveModuleWithRecovery,
@@ -382,6 +386,11 @@ export const convertExportTool = createModuleMutationTool(
 export const moveDeclarationTool = createModuleMutationTool(
 	executeMoveDeclaration,
 	serializeMoveDeclarationOutcome
+);
+
+export const extractFunctionTool = createModuleMutationTool(
+	executeExtractFunction,
+	serializeExtractFunctionOutcome
 );
 
 export async function aliasTool(args: {

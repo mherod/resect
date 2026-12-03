@@ -68,6 +68,14 @@ test("[BDD:MDEC-003] distinguishes dependencies retained by the remaining source
 	]);
 });
 
+test("[BDD:MDEC-003] a shorthand value reference reads the declaration without assigning it", () => {
+	const result = analyze(
+		"export function selected() { return 1; } export const registry = { selected };"
+	);
+	expect(result.error).toBeUndefined();
+	expect(result.selection?.sourceReferences).toBe(true);
+});
+
 for (const content of [
 	"const captured = 1; export function selected() { return captured; }",
 	"interface Local {} export function selected(value: Local) { return value; }",

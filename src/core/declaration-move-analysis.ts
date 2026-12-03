@@ -4,6 +4,7 @@ import {
 	identifierAt,
 	identifierSymbol,
 	isLexicalIdentifier,
+	isLexicalWriteReference,
 } from "./lexical-identifiers.ts";
 import type { RenameRefusal } from "./lexical-rename.ts";
 import { moduleStatementBindings } from "./module-statement-partition.ts";
@@ -320,7 +321,7 @@ export function analyzeDeclarationMove(
 					entry.textSpan.start >= declaration.getEnd())
 		);
 		for (const entry of outside) {
-			if (entry.isWriteAccess) {
+			if (isLexicalWriteReference(source, entry)) {
 				fail(
 					"Writes to the selected binding outside its declaration cannot move."
 				);

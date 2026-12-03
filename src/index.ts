@@ -143,6 +143,16 @@ export {
 	resolveJsxTsNode,
 	toPascalCase,
 } from "./commands/extract-component.ts";
+export type {
+	ExtractFunctionExecutionContext,
+	ExtractFunctionOptions,
+	ExtractFunctionResult,
+} from "./commands/extract-function.ts";
+export {
+	executeExtractFunction,
+	extractFunctionCommand,
+	serializeExtractFunctionOutcome,
+} from "./commands/extract-function.ts";
 // ── Commands: find ──────────────────────────────────────────────────
 export type {
 	ExportMatch,
@@ -291,6 +301,7 @@ export type {
 	ExportLivenessResult,
 } from "./core/export-liveness.ts";
 export { evaluateExportLiveness } from "./core/export-liveness.ts";
+export type { FunctionExtractionSelection } from "./core/function-extraction.ts";
 export type { DependencyGraph, GraphBuildOptions } from "./core/graph.ts";
 export {
 	buildDependencyGraph,

@@ -53,6 +53,10 @@ import {
 	WORKSPACE_POSITIONAL_DESCRIPTORS,
 } from "./directory-descriptors.ts";
 import {
+	EXTRACT_FUNCTION_OPTIONS,
+	EXTRACT_FUNCTION_POSITIONALS,
+} from "./extract-function-descriptors.ts";
+import {
 	MOVE_DECLARATION_OPTIONS,
 	MOVE_DECLARATION_POSITIONALS,
 } from "./move-declaration-descriptors.ts";
@@ -612,6 +616,47 @@ Examples:
 `,
 		mcpDescription:
 			"Move one top-level TypeScript function with a body, type alias or interface to a new or existing module in the same project and package. Position is a required zero-based UTF-16 offset inside the declaration name. Supports private or directly named-exported roots; preserves declaration text, documentation, generics, recursion, required imports, consumer aliases and explicit barrel APIs, adding a source import when needed. Types require explicit type-only edges. Function source/destination runtime closures must have inert initialization. Refuses local captures, new cycles, conflicts, unsafe paths, unsupported roots/consumers and incomplete or stale coverage even with force. Workspace expansion is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Preview creates no files/directories/history. Returns movedDeclaration, createdDestination, exact edits, references, structured refusals, recovery status and diagnostic delta. Undo restores prior contents and removes a newly created destination.",
+	},
+	{
+		name: "extract-function",
+		usage: "<file> <name> --start <offset> --end <offset>",
+		summary: "Extract selected statements into a typed same-file helper",
+		options: EXTRACT_FUNCTION_OPTIONS,
+		positionals: EXTRACT_FUNCTION_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} extract-function <file> <name> --start <offset> --end <offset> [options]
+
+Extract complete contiguous const/let declarations and expression statements from
+one block inside an ordinary synchronous function in a TypeScript module.
+Offsets are zero-based UTF-16; end is exclusive. The selected file needs a valid
+type context. CLI and library calls apply by default; MCP previews by default.
+
+Arguments:
+  file       TypeScript module in the selected project
+  name       Available identifier for the new non-exported helper
+
+Options:
+${toCliHelpOptions(EXTRACT_FUNCTION_OPTIONS)}
+
+Preserves:
+  Typed stable local inputs, representable generics, shadowing and evaluation order.
+  Live module references and zero or one escaping const/let value.
+  Exact previews, opt-in journal/undo, verification and existing recovery policy.
+
+Safety limits:
+  Refuses partial ranges, conflicts, outer writes, multiple escaping values,
+  reassigned inputs, unsafe closures, dynamic scope and unrepresentable types.
+  Control flow, directives, var/using, nested functions/classes, async/generators,
+  methods, this/super/arguments, JavaScript, global scripts and workspace expansion
+  are unsupported. --force never overrides these semantic refusals.
+  Changed source, type inputs or project configuration invalidate an apply plan.
+
+Examples:
+  ${CLI_NAME} extract-function src/total.ts calculateTotal --start 80 --end 150 --dry-run --json
+  ${CLI_NAME} extract-function src/total.ts calculateTotal --start 80 --end 150 --journal
+`,
+		mcpDescription:
+			"Extract complete contiguous const/let declarations and expression statements inside an ordinary synchronous function in a TypeScript module into one non-exported same-file helper. Requires an available name and zero-based UTF-16 start/exclusive-end offsets. Preserves stable typed local inputs, representable generics, shadowing, evaluation order and live module access; returns zero or one escaping binding while preserving const/let. The selected file needs a complete valid type context. Refuses invalid ranges/names, outer writes, multiple outputs, reassigned inputs, unsafe closures, dynamic scope, control flow, var/using, nested functions/classes, async/generators, methods, this/super/arguments, JavaScript, scripts, workspace expansion and stale inputs, even with force. Defaults to dryRun:true and verify:true; journal is opt-in. Returns extractedFunction, exact edits, references, structured refusals, diagnostic delta and recovery status. Undo protects later edits.",
 	},
 	{
 		name: "undo",

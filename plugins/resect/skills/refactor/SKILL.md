@@ -1,8 +1,8 @@
 ---
 name: refactor
-description: Move or rename TypeScript and JavaScript modules and exports, relocate a selected TypeScript declaration, convert named/default exports, inline barrels, or extract shared code and JSX components with Resect while updating imports. Use for requested structural code changes.
+description: Move or rename TypeScript and JavaScript modules and exports, relocate a selected TypeScript declaration, convert named/default exports, inline barrels, or extract statements, shared code and JSX components with Resect. Use for requested structural code changes.
 metadata:
-  resect-commands: move,move-declaration,rename,convert-export,inline,extract-common,extract-component
+  resect-commands: move,move-declaration,rename,convert-export,inline,extract-common,extract-component,extract-function
 ---
 
 # Refactor with Resect
@@ -29,9 +29,10 @@ and destination resolution before choosing a target.
 | Bypass a re-export-only barrel in consumers | `inline`: `barrelFile`; leaves the barrel in place |
 | Consolidate duplicate implementations | `extract-common`: select the reviewed group/canonical destination using the schema |
 | Extract JSX into a component | `extract-component`: `file`, `selector`, `newFile` |
+| Extract statements into a typed helper | `extract-function`: `file`, `name`, and UTF-16 half-open `start`/`end` offsets |
 
 Read [advanced refactors](references/advanced-refactors.md) for batch ordering,
-cross-package policies, import style/extensions, declaration movement, export conversion, AST transforms, extraction
+cross-package policies, import style/extensions, declaration movement, export conversion, AST transforms, statement extraction,
 selectors and filters, unsupported barrel forms, or library integration.
 
 Preview the chosen operation with explicit `dryRun: true`. Check the reported
@@ -60,7 +61,7 @@ verification. Inspect `rolledBack`, `worktreeDirtyRollbackDisabled`, and the
 actual filesystem before retrying or recovering. Review the resulting Git diff
 and run the target project's proportionate tests/build checks.
 
-`move`, `move-declaration`, `rename`, `convert-export`, `inline`, `extract-component`, and `extract-common` support
+`move`, `move-declaration`, `rename`, `convert-export`, `inline`, `extract-component`, `extract-function`, and `extract-common` support
 `journal: true`; `alias` and `tidy` also support it. Use journaling when requested
 and the clean, committed Git baseline requirement is met; it is not a substitute
 for Git. For extraction, review every planned `writes` entry. All destinations

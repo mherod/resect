@@ -306,10 +306,19 @@ small command peaks do not establish bounded server retention.
 
 `module-mutation-inventory.ts` owns complete source membership, plain module
 identities and hash/configuration/resolution preflight for propagation, declaration
-movement and export conversion. DO extend that owner rather than adding another module scanner.
+movement, statement extraction and export conversion. DO extend that owner rather than adding another module scanner.
 `export-conversion.ts` plans exact syntax changes without renaming private or
 consumer bindings. Keep every compiler scope confined to one file and dispose
 original and virtual snapshots before returning plain changes.
+
+`function-extraction.ts` uses a selected-file typed language service, including
+its real imported/library context. DO validate the bounded statement/data-flow
+contract before accepting compiler refactor edits; compiler availability alone
+is not semantic approval. Preserve flow/literal types and inspect the generated
+helper/call. Record reads, missing resolution candidates, ambient directories and
+physical paths for the shared stale-input guard, then dispose the service.
+Use `isLexicalWriteReference()` for binding writes: object shorthand reads the
+binding even when TypeScript marks the property as a write.
 
 `module-statement-partition.ts` owns exact import/re-export splitting, including
 aliases, comments, type flags and attributes; reuse it from updater and declaration

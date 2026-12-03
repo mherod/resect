@@ -65,3 +65,50 @@ export function identifierSymbol(
 	}
 	return checker.getSymbolAtLocation(node);
 }
+
+/** ReferenceEntry marks an object shorthand as a property write, although its
+ * lexical binding is read. Keep true destructuring assignment targets writable. */
+export function isLexicalWriteReference(
+	source: ts.SourceFile,
+	reference: Pick<ts.ReferenceEntry, "isWriteAccess" | "textSpan">
+): boolean {
+	if (!reference.isWriteAccess) {
+		return false;
+	}
+	const identifier = identifierAt(source, reference.textSpan.start);
+	const property = parentOf(identifier);
+	if (!(property && ts.isShorthandPropertyAssignment(property))) {
+		return true;
+	}
+	let current: ts.Node = property;
+	let parent = parentOf(current);
+	while (parent) {
+		if (
+			(ts.isBinaryExpression(parent) &&
+				parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+				parent.left === current) ||
+			((ts.isForInStatement(parent) || ts.isForOfStatement(parent)) &&
+				parent.initializer === current)
+		) {
+			return true;
+		}
+		if (
+			!(
+				ts.isObjectLiteralExpression(parent) ||
+				ts.isArrayLiteralExpression(parent) ||
+				ts.isPropertyAssignment(parent) ||
+				ts.isSpreadAssignment(parent) ||
+				ts.isSpreadElement(parent) ||
+				ts.isParenthesizedExpression(parent) ||
+				ts.isAsExpression(parent) ||
+				ts.isTypeAssertionExpression(parent) ||
+				ts.isNonNullExpression(parent)
+			)
+		) {
+			return false;
+		}
+		current = parent;
+		parent = parentOf(current);
+	}
+	return false;
+}

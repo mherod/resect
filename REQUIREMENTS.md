@@ -22,7 +22,7 @@ liveness for long file scans without changing machine-readable or non-interactiv
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
-literal re-export provenance. Other
+literal re-export provenance and selected-statement function extraction. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -78,6 +78,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-044 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/286 | Opted-in export propagation with preserved aliases and complete safe coverage |
 | SRC-045 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/287 | Named/default export conversion with preserved live and local bindings |
 | SRC-046 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/288 | Single-declaration movement with binding, initialization and recovery safety |
+| SRC-047 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/289 | Typed same-file statement extraction with binding, evaluation-order and recovery safety |
 
 ## Delivery and Decision Register
 
@@ -101,6 +102,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-016 | Propagate within one selected project; preserve explicit aliases and refuse incomplete coverage. | DECIDED | V1 | SRC-044 | The owner expands propagation scope or alias policy. |
 | DR-017 | [Details](docs/requirements-details.md#dr-017) | DECIDED | V1 | SRC-045 | The owner expands conversion syntax, scope or naming policy. |
 | DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
+| DR-019 | [Details](docs/requirements-details.md#dr-019) | DECIDED | V1 | SRC-047 | The owner expands extraction data flow or execution context with equivalent safety proof. |
 
 ## User Roles
 
@@ -156,6 +158,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
 | Conflict and exception recovery | INLN-003, ROLL-002, ROLL-003, ROLL-004 | Refusal precedes writes; enabled restoration waits for pending writes to settle. |
 | Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Literal metadata describes authored re-exports without changing membership. |
+| Statement extraction | [Details](docs/requirements-details.md#statement-extraction-lifecycle) | Selection, preview, apply, refusal and recovery retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -1544,12 +1547,168 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
 
+## Feature: Selected Statement Extraction
+
+### EFUN-001 — Refactor Consumer — Extract statements with no escaping value
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** a complete contiguous range of supported straight-line statements inside a TypeScript function has no declared value used outside the selection
+**When** a Refactor Consumer extracts the range using an available helper name
+**Then** a non-exported helper in the same file contains the selected statements
+**And** a call at the original location replaces the selected range
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-002 — Refactor Consumer — Return the single escaping value
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** exactly one supported value declared in the selected statements is used afterward
+**When** a Refactor Consumer extracts the range
+**Then** the helper returns that value
+**And** the replacement initializes the original binding from the helper call while preserving its declaration kind
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-003 — Refactor Consumer — Preserve typed read dependencies
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** selected statements read stable enclosing local bindings whose types and required type parameters can be represented safely
+**When** a Refactor Consumer extracts the range
+**Then** those read dependencies become explicit typed helper parameters with corresponding call arguments
+**And** required representable type parameters remain available to the extracted code
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-004 — Refactor Consumer — Preserve lexical identity and evaluation order
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** supported selected statements use nested lexical bindings, shadowed names or observable side effects
+**When** a Refactor Consumer extracts the range
+**Then** the transformed program resolves each retained dependency to the same value or binding
+**And** the selected operations keep their observable evaluation order and result
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-005 — Refactor Consumer — Refuse an invalid statement selection
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** the range is empty, malformed, partial, outside one supported function block or outside the selected project, or the helper name is invalid or conflicts
+**When** a Refactor Consumer requests statement extraction, including with force
+**Then** the operation returns a structured selection, scope or name refusal
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-006 — Refactor Consumer — Refuse unsupported data flow or execution context
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** the range has multiple escaping values, outer-binding writes, cross-boundary control flow, await or yield, this or super or arguments dependence, or unproven capture or type semantics
+**When** a Refactor Consumer requests statement extraction, including with force
+**Then** the entire operation refuses with the unsupported dependency or construct identified
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-007 — Refactor Consumer — Preview the exact helper and replacement
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** a supported statement selection and helper name
+**When** a Refactor Consumer requests dry-run extraction
+**Then** the result includes the complete helper and exact replacement as structured edits
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-008 — Refactor Consumer — Use matching extraction surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** equivalent file, helper name, range and execution options
+**When** a Refactor Consumer requests extraction through CLI, MCP or the library
+**Then** each surface exposes the same supported selection, edits and structured outcome
+**And** MCP defaults to preview while CLI and library apply by default
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-009 — Refactor Consumer — Refuse a stale extraction plan
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** source, required type context, project configuration or resolution changes after an extraction plan is computed
+**When** a Refactor Consumer attempts to apply the plan
+**Then** extraction refuses before its first write and reports the changed input
+**And** the later edit and existing applied history remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-010 — Refactor Consumer — Guard a dirty extraction worktree
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** extraction would change a dirty Git worktree without force
+**When** a Refactor Consumer applies the extraction
+**Then** the established worktree policy blocks the operation
+**And** existing source edits and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-011 — Refactor Consumer — Recover an extraction failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** extraction has an enabled recovery checkpoint in a clean worktree or a supported non-Git directory
+**When** a write fails or before-and-after verification detects new diagnostics or cannot complete
+**Then** the operation reports the failure and actual recovery result
+**And** successful recovery restores the original source and creates no applied history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-012 — Refactor Consumer — Preserve forced dirty-worktree edits on failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** force allows extraction on a dirty worktree and the established policy disables rollback
+**When** verification fails after extraction writes
+**Then** the report explicitly says rollback was disabled and the writes remain applied
+**And** no recovery action discards the pre-existing user edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-013 — Refactor Consumer — Record a successful extraction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** extraction is supported and journaling has an eligible clean tracked baseline
+**When** a Refactor Consumer applies extraction with journaling enabled
+**Then** a single applied operation records the complete modified-file scope
+**And** its recorded content matches the actual successful extraction
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
+### EFUN-014 — Refactor Consumer — Undo a recorded extraction safely
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-047
+
+**Given** an applied extraction is recorded in operation history
+**When** a Refactor Consumer requests undo
+**Then** unchanged recorded output is restored to the pre-extraction source
+**And** conflicting later edits cause a refusal that preserves those edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-009 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-009 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-010 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-010 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

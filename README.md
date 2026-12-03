@@ -90,7 +90,7 @@ resect move apps/web/src/utils/helper.ts packages/shared/src/helper.ts
 
 ### Dry-run diffs and structured edits
 
-`move`, `move-declaration`, `rename`, `convert-export`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this same schema. No dry-run path
 writes files.
@@ -118,12 +118,12 @@ relocation first; an edit whose `file` is the destination then applies to the
 content moved from the source. Applying the reported relocation and edits
 verbatim produces the same file contents as the real command.
 
-The MCP `move`, `move-declaration`, `rename`, `convert-export`, `alias`, and `tidy` tools return the identical
+The MCP `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `move-declaration`, `rename`, `convert-export`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -563,6 +563,40 @@ resect similar src --workspace                        # Scan across all packages
 
 Uses bigram Jaccard similarity on normalized function bodies. Groups are classified as `exact`, `high`, or `medium` similarity. Supports camelCase token comparison for name filtering.
 
+### `extract-function <file> <name> --start <offset> --end <offset>`
+
+Turn complete, contiguous statements inside a synchronous TypeScript function
+into a private helper in the same file. `start` and `end` are zero-based UTF-16
+offsets; `end` is exclusive. Select whole `const`/`let` declarations or expression
+statements in one block. Nested blocks and shadowed bindings are supported.
+
+```bash
+resect extract-function src/cart.ts calculateTotal --start 130 --end 197 --dry-run --json
+resect extract-function src/cart.ts calculateTotal --start 130 --end 197 --journal
+```
+
+Stable local reads become typed parameters. Module bindings keep their live
+module access. With no escaping value, the replacement is a plain call. With
+one selected value used afterward, the helper returns it and the replacement
+preserves its `const` or `let` declaration. Representable generic and narrow
+literal types are retained. The selected file needs a valid type context.
+
+Extraction refuses partial ranges, name capture, multiple escaping values,
+outer-binding writes, reassigned inputs, unsafe closures, unavailable types,
+directives, `var`/resource declarations and control-flow statements. Async and
+generator functions, nested function/class declarations, `this`, `super`,
+`arguments` and dynamic evaluation are outside this slice. `--force` permits
+the usual dirty-worktree policy; it cannot override semantic refusals. Source,
+configuration and type dependencies are rechecked before writing.
+
+The library exports `extractFunctionCommand`,
+`executeExtractFunction(options, project, context?)`, `ExtractFunctionOptions`,
+`ExtractFunctionResult` and `ExtractFunctionExecutionContext`. Results contain
+`extractedFunction` selection/type metadata, exact `edits`, `updatedReferences`
+and structured `errors`. CLI and library apply by default; MCP
+`extract-function` accepts the same fields and defaults to preview. Apply uses
+the shared verification/recovery policy and supports opt-in journal and undo.
+
 ### `extract-common <directory>`
 
 Consolidate duplicate functions found by `similar` into shared modules.
@@ -876,17 +910,18 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 | `mock-cleanup` | Remove orphan mock factory keys with typecheck rollback |
 | `tidy` | Apply safe grouped tidy fixes with typecheck rollback |
 | `extract-common` | Consolidate duplicate functions into one canonical copy and rewrite callers |
+| `extract-function` | Turn selected statements into a typed same-file helper with zero or one returned value |
 | `extract-component` | Split a JSX subtree into a typed sub-component, threading captured values as props |
 
 Each mutating tool:
 
 - Defaults to `dryRun: true`; pass `dryRun: false` to apply.
-- `move`, `move-declaration`, `rename`, `convert-export`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
-- `move`, `move-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
+- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
+- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
 - When `dryRun: false` and `verify: true` (the default), runs `tsc --noEmit` before AND after and returns the diagnostic delta as `typecheck: { success, errorsBefore, errorsAfter, newErrors, fixedErrors, verificationIncomplete }` — the caller sees exactly which type errors the refactor introduced or fixed and whether both checks completed.
 - Refuses to mutate a dirty worktree unless `force: true` (returned as a structured error, never as a process exit).
 
-`extract-common` defaults to `dryRun: true` like the other mutating tools and returns the extraction plan (canonical copy, removed duplicates, complete planned `writes`, modified files, and the typecheck delta when applied). Both extraction tools accept opt-in `journal: true` and report the recorded `journalEntryId` after successful application. `extract-common` skips any group whose consolidation would create a circular import.
+`extract-common` defaults to `dryRun: true` like the other mutating tools and returns the extraction plan (canonical copy, removed duplicates, complete planned `writes`, modified files, and the typecheck delta when applied). All extraction tools accept opt-in `journal: true` and report the recorded `journalEntryId` after successful application. `extract-common` skips any group whose consolidation would create a circular import.
 
 ### Setup
 
@@ -1031,6 +1066,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--only-related-to` | | Scope results to a file, folder, or glob pattern |
 | `--max-groups` | | Maximum groups to display (similar) |
 | `--group` | | Target a specific group number (extract-common) |
+| `--start` / `--end` | | Required UTF-16 half-open statement range (extract-function) |
 | `--output` | `-o` | Write extracted functions to this file (extract-common) |
 | `--workspace` | | Scan across all workspace packages |
 | `--skip-wrappers` | | Skip thin wrapper functions (similar/extract-common) |

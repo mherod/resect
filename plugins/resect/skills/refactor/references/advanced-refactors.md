@@ -183,6 +183,43 @@ before/after typecheck and rollback. Opt into `journal` for undo of a successful
 extraction; inspect the nested `result` and run the target project's relevant
 checks.
 
+## Selected statement extraction
+
+`extract-function` takes `file`, an available helper `name`, and zero-based
+UTF-16 half-open `start`/`end` offsets computed from the current source. Select
+complete contiguous variable or expression statements in one block inside an
+ordinary synchronous function in a TypeScript module. The helper remains private
+in the same file; no destination path is accepted.
+
+```json mcp-call
+{
+  "name": "extract-function",
+  "arguments": {
+    "file": "/repo/src/cart.ts",
+    "name": "calculateTotal",
+    "start": 80,
+    "end": 145,
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+The example offsets are placeholders. Review `extractedFunction`, its typed
+parameters and optional returned value, exact `edits`, and structured `errors`.
+Stable enclosing local reads become parameters; existing module bindings stay
+live. No escaping value produces a plain call; one escaping `const` or `let`
+value initializes the original binding from the helper result.
+
+Multiple outputs, outer writes, reassigned inputs, unsafe capture or type context,
+partial selections, control-flow statements, directives, methods, async/generator
+contexts and `this`/`super`/`arguments` dependencies refuse before writes. Force
+cannot override these refusals. Required source/type/configuration/resolution
+inputs are rechecked before apply. Use the shared verification and recovery flow;
+opt-in history records a successful extraction for guarded undo. MCP previews by
+default; CLI and library apply by default.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to
@@ -208,6 +245,6 @@ guards, and verification deliberately; MCP field names/defaults are not a librar
 contract. For example, library `moveModule` takes parsed transform rules rather
 than the MCP transform-config path.
 Data-returning entrypoints include `findInProject`, `discoverProjectReport`,
-`runExtractCommon`, `previewExtractComponent`, `executeConvertExport`, `executeMoveDeclaration`, and
+`runExtractCommon`, `previewExtractComponent`, `executeExtractFunction`, `executeConvertExport`, `executeMoveDeclaration`, and
 `executeWorkspaceAlias`.
 `applyNamingFix` and `applyTidyFixes` expose the corresponding repair paths.

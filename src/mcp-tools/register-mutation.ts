@@ -18,6 +18,10 @@ import {
 	CONVERT_EXPORT_POSITIONALS,
 } from "../commands/convert-export-descriptors.ts";
 import {
+	EXTRACT_FUNCTION_OPTIONS,
+	EXTRACT_FUNCTION_POSITIONALS,
+} from "../commands/extract-function-descriptors.ts";
+import {
 	MOVE_DECLARATION_OPTIONS,
 	MOVE_DECLARATION_POSITIONALS,
 } from "../commands/move-declaration-descriptors.ts";
@@ -35,6 +39,7 @@ import {
 	aliasTool,
 	convertExportTool,
 	extractCommonTool,
+	extractFunctionTool,
 	inlineTool,
 	moveBatchTool,
 	moveDeclarationTool,
@@ -367,6 +372,46 @@ export function registerMutationTools(server: McpServer): void {
 					file,
 					target,
 					position,
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+				});
+			})
+	);
+
+	server.registerTool(
+		"extract-function",
+		{
+			description: mcpDescription("extract-function"),
+			inputSchema: {
+				...toZodShape(EXTRACT_FUNCTION_POSITIONALS),
+				...toZodShape(EXTRACT_FUNCTION_OPTIONS),
+			},
+		},
+		async ({
+			file,
+			name,
+			start,
+			end,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("extract-function");
+				return extractFunctionTool({
+					file,
+					name,
+					start,
+					end,
 					project,
 					workspace,
 					dryRun: dryRun ?? true,

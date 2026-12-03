@@ -35,24 +35,194 @@ export function createFileScopeLanguageService(
 	content: string,
 	compilerOptions: ts.CompilerOptions
 ): { service: ts.LanguageService; update: (next: string) => void } {
-	const options = fileScopeCompilerOptions(compilerOptions);
+	return createSnapshotLanguageService(
+		filePath,
+		content,
+		fileScopeCompilerOptions(compilerOptions)
+	);
+}
+
+export interface CompilerFileProbe {
+	file: string;
+	kind: "file" | "directory";
+	exists: boolean;
+}
+
+export interface CompilerContextProof {
+	probes: CompilerFileProbe[];
+	directories: { file: string; names: readonly string[] }[];
+	realPaths: { file: string; target: string }[];
+}
+
+/** Recheck the compiler's negative candidates and ambient-type membership as
+ * well as its successful reads. A newly available input can change inference. */
+export function changedCompilerContext(
+	proof: CompilerContextProof
+): string | undefined {
+	for (const probe of proof.probes) {
+		const exists =
+			probe.kind === "file"
+				? ts.sys.fileExists(probe.file)
+				: ts.sys.directoryExists(probe.file);
+		if (exists !== probe.exists) {
+			return probe.file;
+		}
+	}
+	for (const { file, names } of proof.directories) {
+		if (
+			JSON.stringify([...ts.sys.getDirectories(file)].sort()) !==
+			JSON.stringify(names)
+		) {
+			return file;
+		}
+	}
+	for (const { file, target } of proof.realPaths) {
+		if ((ts.sys.realpath?.(file) ?? file) !== target) {
+			return file;
+		}
+	}
+	return undefined;
+}
+
+/** A selected-file language service with real types and recorded read context.
+ * It does not add every project source as a root or retain a process-wide cache.
+ * Callers dispose it after producing plain edits and validating its input proof. */
+export function createTypeAwareLanguageService(
+	filePath: string,
+	content: string,
+	compilerOptions: ts.CompilerOptions,
+	currentDirectory: string
+) {
+	return createSnapshotLanguageService(
+		filePath,
+		content,
+		compilerOptions,
+		currentDirectory
+	);
+}
+
+function createSnapshotLanguageService(
+	filePath: string,
+	content: string,
+	options: ts.CompilerOptions,
+	typedDirectory?: string
+) {
 	let snapshot = ts.ScriptSnapshot.fromString(content);
 	let version = 0;
+	const reads = new Map<string, string>([[filePath, content]]);
+	const probes = new Map<string, CompilerFileProbe>();
+	const directories = new Map<string, readonly string[]>();
+	const realPaths = new Map<string, string>();
+	const snapshots = new Map<string, ts.IScriptSnapshot>();
+	const realpath = (file: string): string => {
+		const target = ts.sys.realpath?.(file) ?? file;
+		const prior = realPaths.get(file);
+		if (prior !== undefined && prior !== target) {
+			throw new Error(
+				`Compiler input changed physical path during planning: ${file}`
+			);
+		}
+		realPaths.set(file, target);
+		return target;
+	};
+	const probe = (file: string, kind: CompilerFileProbe["kind"]): boolean => {
+		const exists =
+			kind === "file" ? ts.sys.fileExists(file) : ts.sys.directoryExists(file);
+		const prior = probes.get(`${kind}:${file}`);
+		if (prior && prior.exists !== exists) {
+			throw new Error(`Compiler input changed during planning: ${file}`);
+		}
+		probes.set(`${kind}:${file}`, { file, kind, exists });
+		if (exists) {
+			realpath(file);
+		}
+		return exists;
+	};
+	const readFile = (file: string): string | undefined => {
+		if (file === filePath) {
+			return snapshot.getText(0, snapshot.getLength());
+		}
+		if (typedDirectory === undefined) {
+			return undefined;
+		}
+		const cached = reads.get(file);
+		if (cached !== undefined) {
+			return cached;
+		}
+		if (!probe(file, "file")) {
+			return undefined;
+		}
+		const value = ts.sys.readFile(file);
+		realpath(file);
+		if (value !== undefined) {
+			reads.set(file, value);
+		}
+		return value;
+	};
+	if (typedDirectory !== undefined) {
+		probe(filePath, "file");
+	}
 	const service = ts.createLanguageService({
 		getCompilationSettings: () => options,
 		getScriptFileNames: () => [filePath],
-		getScriptVersion: () => String(version),
-		getScriptSnapshot: (file) => (file === filePath ? snapshot : undefined),
-		getCurrentDirectory: () => path.dirname(filePath),
-		getDefaultLibFileName: () => "",
-		fileExists: (file) => file === filePath,
-		readFile: (file) =>
-			file === filePath ? snapshot.getText(0, snapshot.getLength()) : undefined,
+		getScriptVersion: (file) => (file === filePath ? String(version) : "0"),
+		getScriptSnapshot(file) {
+			if (file === filePath) {
+				return snapshot;
+			}
+			const cached = snapshots.get(file);
+			if (cached) {
+				return cached;
+			}
+			const value = readFile(file);
+			if (value === undefined) {
+				return undefined;
+			}
+			const created = ts.ScriptSnapshot.fromString(value);
+			snapshots.set(file, created);
+			return created;
+		},
+		getCurrentDirectory: () => typedDirectory ?? path.dirname(filePath),
+		getDefaultLibFileName: () =>
+			typedDirectory === undefined ? "" : ts.getDefaultLibFilePath(options),
+		fileExists: (file) =>
+			file === filePath ||
+			(typedDirectory !== undefined && probe(file, "file")),
+		readFile,
 		useCaseSensitiveFileNames: () => true,
+		...(typedDirectory === undefined
+			? {}
+			: {
+					directoryExists: (file: string) => probe(file, "directory"),
+					getDirectories(file: string) {
+						if (probe(file, "directory")) {
+							realpath(file);
+						}
+						const value = ts.sys.getDirectories(file);
+						const sorted = [...value].sort();
+						const prior = directories.get(file);
+						if (prior && JSON.stringify(prior) !== JSON.stringify(sorted)) {
+							throw new Error(
+								`Compiler directory changed during planning: ${file}`
+							);
+						}
+						directories.set(file, sorted);
+						return value;
+					},
+					realpath,
+				}),
 	});
 	return {
 		service,
-		update(next) {
+		reads,
+		contextProof(): CompilerContextProof {
+			return {
+				probes: [...probes.values()],
+				directories: [...directories].map(([file, names]) => ({ file, names })),
+				realPaths: [...realPaths].map(([file, target]) => ({ file, target })),
+			};
+		},
+		update(next: string) {
 			snapshot = ts.ScriptSnapshot.fromString(next);
 			version++;
 		},

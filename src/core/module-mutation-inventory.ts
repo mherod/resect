@@ -24,7 +24,11 @@ import {
 	resolveModuleSpecifier,
 } from "./resolver.ts";
 import { getModuleUsage, type ModuleUsage } from "./scanner.ts";
-import { createFileScopeLanguageService } from "./source-file.ts";
+import {
+	type CompilerContextProof,
+	changedCompilerContext,
+	createFileScopeLanguageService,
+} from "./source-file.ts";
 import { detachText, hashPlannedContent } from "./text-changes.ts";
 
 export interface ModuleMutationRefusal extends RenameRefusal {
@@ -97,6 +101,7 @@ export interface ModuleMutationScope {
 	resolutions: ModuleMutationInventory["resolutions"];
 	operation?: string;
 	filesystem?: FileSystemProof;
+	compilerContext?: CompilerContextProof;
 	createdSources?: string[];
 	plannedResolutions?: ModuleMutationResolution[];
 }
@@ -170,6 +175,22 @@ export async function validateModuleMutationInputs(
 		code: "StaleSource",
 		message,
 	});
+	if (scope.compilerContext) {
+		try {
+			const changed = changedCompilerContext(scope.compilerContext);
+			if (changed) {
+				return stale(
+					changed,
+					"Required compiler input or type resolution changed after planning."
+				);
+			}
+		} catch (error) {
+			return stale(
+				scope.tsconfigPath,
+				`Required compiler context is unavailable: ${error instanceof Error ? error.message : String(error)}`
+			);
+		}
+	}
 	for (const input of inputs) {
 		try {
 			if (

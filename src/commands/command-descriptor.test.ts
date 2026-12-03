@@ -183,6 +183,8 @@ describe("command option descriptors", () => {
 			"dry-run",
 			"project",
 			"position",
+			"start",
+			"end",
 			"propagate",
 			"type",
 			"prefer",

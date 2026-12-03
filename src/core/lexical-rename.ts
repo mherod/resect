@@ -243,7 +243,7 @@ function hasCatchVarAlias(
 }
 
 /** Reject runtime scopes the compiler's ordinary lexical symbols cannot prove. */
-function hasUnsafeScope(source: ts.SourceFile): boolean {
+export function hasUnsafeLexicalScope(source: ts.SourceFile): boolean {
 	const script = !ts.isExternalModule(source);
 	const visit = (node: ts.Node): boolean => {
 		if (
@@ -627,7 +627,7 @@ function selectRenameTarget(
 		hasForbiddenContainer(declaration, moduleBinding) ||
 		isGlobalScriptBinding(declaration, source) ||
 		(!moduleBinding && isExported(symbol, source, checker)) ||
-		hasUnsafeScope(source)
+		hasUnsafeLexicalScope(source)
 	) {
 		return {
 			code: "UnsupportedTarget",
@@ -754,7 +754,7 @@ function planInScope(
 			"The selected file must parse successfully before binding renaming."
 		);
 	}
-	if (source.isDeclarationFile || hasUnsafeScope(source)) {
+	if (source.isDeclarationFile || hasUnsafeLexicalScope(source)) {
 		return refusal(
 			"UnsupportedTarget",
 			"Ambient files and dynamic-scope hazards are not supported by binding rename."
@@ -870,7 +870,7 @@ function validateChanges(
 			)
 	);
 	if (
-		hasUnsafeScope(updated) ||
+		hasUnsafeLexicalScope(updated) ||
 		merged ||
 		!preservesIdentities(identities, updated, updatedChecker, changes, newName)
 	) {

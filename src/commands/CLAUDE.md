@@ -11,6 +11,10 @@ Every command must reach:
 3. Library: `src/index.ts` exports its `*Command`, options, and report types.
 
 `src/index.test.ts` enforces CLI/library parity. Declare global flags in `OPTION_FLAGS` (`src/commands/option-flags.ts`); `option-flags.test.ts` guards drift.
+DO add new flags to global CLI help and the independent flag-order expectations.
+Register each new command in one portable plugin skill and document its inputs;
+include `scripts/plugin-skills.test.ts`, `src/cli.test.ts`, and
+`command-descriptor.test.ts` in new-command focused checks.
 
 `command-descriptor.ts` is the zod-free owner for phased option declaration.
 Keep `OptionDescriptor.name` constrained to `OptionName`.
@@ -66,6 +70,7 @@ bun src/cli.ts move --batch <moves.json> [--dry-run]
 bun src/cli.ts move-declaration <file> <target> --position <offset> [--dry-run]
 bun src/cli.ts rename <file> <old> <new> [--dry-run]
 bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
+bun src/cli.ts extract-function <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 
@@ -260,6 +265,12 @@ Use `createModuleMutationExecutor()` for scope refusal, worker selection and
 pipeline options; operation adapters supply selection, planners and journal args.
 Keep refusal clearing and JSON/MCP policy in the shared plan/presentation/tool
 factories so operation-specific metadata cannot change those contracts.
+
+`extract-function` selects complete statements with a UTF-16 half-open range.
+DO keep typed selection and data-flow proof in core, and compose only the chosen
+source's write through the shared module mutation executor. Include every
+compiler read and resolution probe in pre-apply validation, including dependencies
+outside project source membership. Force cannot override a semantic refusal.
 
 `src/commands/rename.ts` extends scanner coverage:
 
