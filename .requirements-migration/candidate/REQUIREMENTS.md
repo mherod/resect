@@ -1,0 +1,1194 @@
+# Requirements
+
+## Document Contract
+
+- Contract version: 2.0
+- Last updated: 2026-12-03
+- Requirements owner: Repository owner
+- Canonical artifact: `REQUIREMENTS.md`; derived review evidence: `.requirements-status.json`
+
+## Product Ground Truth
+
+Resect is a local TypeScript and JavaScript refactoring tool exposed through a CLI, an MCP server, and
+a programmatic API. This baseline covers safe move failures, staged Git renames for successful
+single and batch moves, CommonJS-interop-safe moves and renames, truthful tidy rollback, reusable
+rollback behavior, opt-in operation journaling including retained failed moves and successful extractions,
+user-initiated undo, project-wide defaults,
+transform configuration trust and import preference, shared-context batch moves, explicit
+filename-casing enforcement, framework-aware naming safety, source-focused read-only analysis,
+framework-dispatched entrypoint safety, package public API protection, framework-aware barrel
+findings, quiet CLI termination when a downstream stdout consumer closes normally, and interactive
+liveness for long file scans without changing machine-readable or non-interactive output. It also
+covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
+execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
+position-selected lexical bindings, and
+deferred literal re-export provenance. Other
+behaviours remain outside this baseline until they receive source-backed scenarios. The host
+operating system controls filesystem and process access; resect adds validation, dirty-worktree
+protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
+operation history, and verification boundaries but has no account, tenant, or remote session model.
+
+## Source Register
+
+| Source ID | Authority | Version/date | Durable locator | Scope |
+|---|---|---|---|---|
+| SRC-001 | Repository owner issue | 2026-06-10 | https://github.com/mherod/resect/issues/132 | Fatal importer and barrel write failures |
+| SRC-002 | Repository owner issue | 2026-06-10 | https://github.com/mherod/resect/issues/133 | Truthful tidy verification and rollback failures |
+| SRC-003 | Repository owner issue | 2026-06-10 | https://github.com/mherod/resect/issues/140 | Shared rollback behavior and non-git restoration |
+| SRC-004 | Repository owner issue | 2026-06-10 | https://github.com/mherod/resect/issues/142 | Project config discovery, validation, precedence, and discoverability |
+| SRC-005 | Repository owner issue | 2026-06-10 | https://github.com/mherod/resect/issues/148 | Transform import-preference behavior |
+| SRC-006 | Repository owner issue | 2026-07-11 | https://github.com/mherod/resect/issues/163 | Shared-context batch move behavior and surface parity |
+| SRC-007 | Published package contract | 1.8.0 at source commit 25a5506 | https://github.com/mherod/resect/blob/25a5506/README.md | CLI, MCP, library, configuration, and safety contract |
+| SRC-008 | Repository owner issue | 2026-08-04 | https://github.com/mherod/resect/issues/182 | Generated output exclusion, safe source relation mapping, and audit explanation |
+| SRC-009 | Repository owner issue | 2026-06-10 | https://github.com/mherod/resect/issues/147 | Transform config execution risk, documentation, and pre-execution warning |
+| SRC-010 | Repository owner issue | 2026-07-11 | https://github.com/mherod/resect/issues/162 | Explicit filename-casing audit, surface parity, warning, and fix behavior |
+| SRC-011 | Repository owner issue | 2026-08-05 re-grounding | https://github.com/mherod/resect/issues/134 | [Details](docs/requirements-details.md#src-011) |
+| SRC-012 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/190 | Framework-generated TypeScript exclusion across audit, naming, and unused analysis |
+| SRC-013 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/189 | Framework metadata entrypoint treatment in barrel inventory and unused findings |
+| SRC-014 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/179 | No-op and framework-convention filename safety across naming reports and fixes |
+| SRC-015 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/150 | Framework convention entrypoint treatment in analyze and unused results |
+| SRC-016 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/192 | Expected closed-stdout termination and unexpected stream-error visibility |
+| SRC-017 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/136 | CommonJS interop scanning and move, rename, and specifier rewrite behavior |
+| SRC-018 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/143 | Throttled interactive scan progress with unchanged JSON and non-TTY output |
+| SRC-019 | Repository owner issue | 2026-08-05 re-grounding | https://github.com/mherod/resect/issues/164 | Unconditional path-scoped Git staging for successful single and batch moves |
+| SRC-020 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/151 | Package root and subpath public API protection in analyze and unused verdicts |
+| SRC-021 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/188 | Existing stylesheet asset imports treated as resolvable assets rather than unresolvable modules |
+| SRC-022 | Repository owner issue | 2026-08-08 | https://github.com/mherod/resect/issues/193 | Transitive dead-export chains surfaced from module reachability in unused analysis |
+| SRC-023 | Repository owner issue | 2026-08-09 | https://github.com/mherod/resect/issues/141 | Machine-readable output for the find, analyze, analyze-impact, and discover commands |
+| SRC-024 | Repository owner issue | 2026-08-09 | https://github.com/mherod/resect/issues/175 | Optional explicit file extensions in rewritten specifiers for move and alias |
+| SRC-025 | Repository owner issue | 2026-08-09 | https://github.com/mherod/resect/issues/203 | Filename-convention inference restricted to names that express a convention |
+| SRC-026 | Repository owner issue | 2026-08-09 | https://github.com/mherod/resect/issues/202 | Git-ignored files treated as non-source and excluded from architecture analysis |
+| SRC-027 | Repository owner issue | 2026-08-10 | https://github.com/mherod/resect/issues/207 | Package `bin` targets rooting module reachability without conferring public API |
+| SRC-028 | Repository owner issue | 2026-08-10 | https://github.com/mherod/resect/issues/208 | Duplicate-declaration verdicts distinguishing shared structure from shared identity |
+| SRC-029 | Repository owner issue | 2026-08-22 | https://github.com/mherod/resect/issues/251 | Literal re-export provenance without changing export membership |
+| SRC-030 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/252 | Inline alias identity and consumer bindings |
+| SRC-031 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/253 | Checkpoint recovery after apply or verifier exceptions |
+| SRC-032 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/254 | Inline JSON rendering after the selected execution mode |
+| SRC-033 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/255 | Unforced inline conflict refusal before writes |
+| SRC-034 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/256 | Ignored-file inclusion in MCP naming application |
+| SRC-035 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/257 | Exact named TypeScript configuration scope in MCP find |
+| SRC-036 | Repository owner issue | 2026-10-21 | https://github.com/mherod/resect/issues/262 | Valid destination-package self-imports after a move |
+| SRC-037 | Repository owner issue | 2026-10-21 | https://github.com/mherod/resect/issues/263 | Declared folder-barrel routing for cross-package moves |
+| SRC-038 | Repository owner issue | 2026-08-12 | https://github.com/mherod/resect/issues/222 | Deferred organise and mock-cleanup workspace scope |
+| SRC-039 | Repository owner issue | 2026-10-23 acceptance | https://github.com/mherod/resect/issues/273 | Test/spec exclusion from automatic barrel exports during moves |
+| SRC-040 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/276 | Undo for retained moves after failed verification and truthful journal failure reporting |
+| SRC-041 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/296 | Successful extraction history, recoverable targets, and exact previews |
+| SRC-042 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/284 | Typed parent-hook props and refusal to move hook calls |
+| SRC-043 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/285 | Position-selected lexical rename with binding and property-key safety |
+
+## Delivery and Decision Register
+
+| Decision ID | Decision | State | Delivery | Sources | Reversal condition |
+|---|---|---|---|---|---|
+| DR-001 | [Details](docs/requirements-details.md#dr-001) | DECIDED | V1 | [Details](docs/requirements-details.md#dr-001) | A repository-owner decision expands or retires the baseline. |
+| DR-002 | [Details](docs/requirements-details.md#dr-002) | DECIDED | V1 | SRC-007 | A published contract adds one of these product surfaces. |
+| DR-003 | [Details](docs/requirements-details.md#dr-003) | DECIDED | V1 | SRC-001, SRC-002, SRC-006, SRC-007, SRC-009, SRC-016, SRC-019 | The execution model moves into a managed remote sandbox. |
+| DR-004 | [Details](docs/requirements-details.md#dr-004) | DECIDED | V1 | SRC-006, SRC-019 | A repository-owner decision introduces parallel or cross-process coordination. |
+| DR-005 | [Details](docs/requirements-details.md#dr-005) | DECIDED | V1 | SRC-004, SRC-007 | A published configuration contract changes precedence. |
+| DR-006 | [Details](docs/requirements-details.md#dr-006) | DECIDED | V1 | SRC-011 | A repository-owner decision introduces transactional history, another retention limit, or automatic journaling. |
+| DR-007 | [Details](docs/requirements-details.md#dr-007) | DECIDED | V1 | SRC-019 | A repository-owner decision makes index mutation opt-in or expands staging beyond moved paths. |
+| DR-008 | [Details](docs/requirements-details.md#dr-008) | DECIDED | V1 | [Details](docs/requirements-details.md#dr-008) | The owner changes the cited safety or scope outcomes. |
+| DR-009 | Literal re-export provenance preserves export membership. | DECIDED | LATER | SRC-029 | The owner schedules or changes the metadata contract. |
+| DR-010 | [Details](docs/requirements-details.md#dr-010) | OPEN | LATER | SRC-038 | The owner decides the workspace mutation and verification boundary. |
+| DR-011 | Exclude tests from automatic move-barrel exports; retain explicit exports. | DECIDED | V1 | SRC-039 | The owner changes test-publication policy. |
+| DR-012 | Journal retained failed plain moves only when opted in. | DECIDED | V1 | SRC-040 | The owner changes move recovery or journaling policy. |
+| DR-013 | Journal successful extractions only when every changed path is recoverable. | DECIDED | V1 | SRC-041 | The owner changes extraction recovery or the Git-backed history contract. |
+| DR-014 | Pass parent hook results as props; keep hook calls in place. | DECIDED | V1 | SRC-042 | The owner authorizes moving hook calls. |
+| DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
+
+## User Roles
+
+| Actor | Access scope and capabilities | Limitation and direct-attempt coverage | Passive perspective |
+|---|---|---|---|
+| Operator | Invokes the CLI against a local project under host filesystem permissions. | [Details](docs/requirements-details.md#operator) | [Details](docs/requirements-details.md#operator) |
+| API Consumer | [Details](docs/requirements-details.md#api-consumer) | [Details](docs/requirements-details.md#api-consumer) | [Details](docs/requirements-details.md#api-consumer) |
+
+## Actor Groups
+
+| Group | Exact members | Exclusions |
+|---|---|---|
+| Transform Config Consumer | Operator; API Consumer | Callers that do not request a transform config |
+| Naming Consumer | Operator; API Consumer | Callers that do not invoke the naming surface |
+| Analysis Consumer | Operator; API Consumer | Callers that do not invoke audit, naming, unused, or barrel analysis |
+| Refactor Consumer | Operator; API Consumer | Callers that do not invoke the CLI, MCP, or library refactoring surfaces |
+
+## V1 Launch Critical Path
+
+- MOVE-002
+- TIDY-001
+- TIDY-002
+- BATCH-004
+
+## Lifecycle and Phase Coverage
+
+| Coverage row | Scenario IDs or N/A | Decision or rationale |
+|---|---|---|
+| Entry | JOUR-001, CFG-001, TRNS-003, BATCH-001, BATCH-006, NAM-001, ANLY-003, ANLY-004, ANLY-005, BARL-001 | [Details](docs/requirements-details.md#entry) |
+| Passive observation | [Details](docs/requirements-details.md#passive-observation) | [Details](docs/requirements-details.md#passive-observation) |
+| Successful exit | UNDO-001, UNDO-002, MOVE-001, MOVE-004, MOVE-005, REN-001, BATCH-002, BATCH-008, NAM-002, NAM-005 | [Details](docs/requirements-details.md#successful-exit) |
+| Cancel or alternative exit | UNDO-003, BATCH-001, CLI-001 | Dry-run is the non-mutating alternative, and a downstream consumer may end a successful pipeline after receiving its requested prefix. |
+| Failure or timeout | UNDO-004, UNDO-005, MOVE-002, TIDY-001, TIDY-002, BATCH-004, BATCH-005, BATCH-007, CLI-002 | Failure paths preserve truthful outcomes. |
+| Interruption and re-entry | JOUR-001, UNDO-001, TIDY-002, ROLL-001 | Journal state survives command boundaries, and interrupted verification restores the checkpoint when enabled. |
+| Illegal transitions | UNDO-004, UNDO-005, CFG-004, BATCH-005, BATCH-007 | Invalid inputs and unsafe or unavailable reversals fail before mutation. |
+| LIFE-NA-001 — System-driven transitions | N/A — commands run only on caller invocation | Decision: DR-002 |
+| Side effects | JOUR-001, UNDO-001, MOVE-001, MOVE-004, MOVE-005, REN-001, BATCH-003, BATCH-008, NAM-002, NAM-005 | [Details](docs/requirements-details.md#side-effects) |
+| Reversibility | UNDO-001, UNDO-002, TIDY-002, ROLL-001 | User-initiated undo and failure rollback restore the recorded pre-run state. |
+| LIFE-NA-002 — Subject and observer perspectives | N/A — no action targets another account or tenant | Decision: DR-002 |
+| Journal entry lifecycle | JOUR-001, JOUR-002, UNDO-001, UNDO-002, UNDO-005 | Entries move from recorded to retained, selected, restored, or unavailable. |
+| Retained failed moves | JOUR-003, JOUR-004, UNDO-001, UNDO-003, UNDO-004 | Retained changes remain undoable; verification and journal failures stay visible. |
+| Extraction recovery | JOUR-005, JOUR-006, EXTR-001, UNDO-001, UNDO-003, UNDO-004, ROLL-001 | Preview and refusal preserve files; recorded successes restore prior contents and created-file absence. |
+| Parent hook extraction | EXTR-002, EXTR-003, EXTR-004 | Extracted children retain parent bindings; hook calls stay in the parent and unsafe selections refuse. |
+| Lexical rename | REN-002, REN-003, REN-004, REN-005, REN-006, REN-007, JOUR-001, UNDO-001, ROLL-001 | Selection, preview, apply, refusal, no-op, and recovery retain binding identity. |
+| LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
+| Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
+| Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
+| Conflict and exception recovery | INLN-003, ROLL-002, ROLL-003, ROLL-004 | Refusal precedes writes; enabled restoration waits for pending writes to settle. |
+| Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Deferred metadata describes authored re-exports without changing membership. |
+
+## Cross-Cutting Applicability
+
+| Concern | Applicability | Scenario IDs | Reason or decision |
+|---|---|---|---|
+| Accessibility and keyboard or assistive-technology equivalence | N/A | — | Text CLI and structured API only; no graphical interaction in baseline; DR-002; XC-NA-001. |
+| Localisation, time, and timezone | N/A | — | No locale-sensitive display or time-driven transition; journal timestamps are machine-readable operation metadata; DR-002, DR-006; XC-NA-002. |
+| Privacy, consent, and trust boundaries | APPLIES | UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006 | [Details](docs/requirements-details.md#concern-3) |
+| Security, session expiry or revocation, and abuse | APPLIES | TRNS-003 | Transform configs execute with host process privileges, so the consumer is warned before execution; SRC-009, DR-003. |
+| Audit and accountability | APPLIES | JOUR-001, JOUR-003, JOUR-004, JOUR-005 | Opt-in history records retained changes and reports recording failures; SRC-011, SRC-040; DR-006, DR-012. |
+| Notifications and communication preferences | N/A | — | No notification channel or preference model; DR-002; XC-NA-005. |
+| Search and discovery | APPLIES | [Details](docs/requirements-details.md#search-and-discovery) | [Details](docs/requirements-details.md#search-and-discovery) |
+| Empty and first-run states | APPLIES | UNDO-005, CFG-006, BATCH-005, BATCH-007 | Missing undo history and config are handled explicitly, and empty batches are rejected. |
+| Limits, quotas, and upgrade or denial behavior | APPLIES | JOUR-002 | Local operation history has a fixed retention limit without a plan or upgrade model; DR-006. |
+| Errors, degraded states, retry, and recovery | APPLIES | [Details](docs/requirements-details.md#concern-10) | [Details](docs/requirements-details.md#concern-10) |
+| Persistence, interruption, and re-entry | APPLIES | JOUR-001, UNDO-001, UNDO-002, MOVE-005, TIDY-002, ROLL-001, BATCH-008 | [Details](docs/requirements-details.md#concern-11) |
+| Data lifecycle, retention, deletion, and export | APPLIES | JOUR-002 | Operation history retains only the newest 20 entries; SRC-011, DR-006. |
+| Analytics and telemetry | N/A | — | No analytics or telemetry surface in baseline; DR-002; XC-NA-008. |
+| Performance, freshness, and stale-data behavior | APPLIES | [Details](docs/requirements-details.md#concern-14) | [Details](docs/requirements-details.md#concern-14) |
+| Media alternatives, captions, transcripts, and reduced motion | N/A | — | No media or motion surface; DR-002; XC-NA-009. |
+
+## Feature: Safe Refactor Mutation and Rollback
+
+### MOVE-001 — Operator — Move a module with its importers
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-007
+
+**Given** an Operator selects an existing module and an available destination in one project
+**When** the Operator applies the move
+**Then** the module exists at the destination
+**And** affected importers reference the destination
+
+### MOVE-002 — Operator — Fail a move when an importer cannot be written
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P0 | **Fidelity:** VERIFIED | **Sources:** SRC-001
+
+**Given** a module move requires an importer or barrel file that cannot be written
+**When** the Operator applies the move
+**Then** the move result reports failure
+**And** the write error is classified as fatal
+
+### MOVE-003 — Operator — Keep analysis warnings distinct from write failures
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-001
+
+**Given** move analysis produces a recoverable warning without a write failure
+**When** the Operator applies the move
+**Then** the result identifies the warning as recoverable
+**And** the warning alone does not make the move fail
+
+### MOVE-004 — Operator — Move a module consumed through import-equals
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-017
+
+**Given** an existing module is consumed through an external import-equals declaration
+**When** the Operator applies a move to that module
+**Then** the import-equals module specifier references the destination
+
+### MOVE-005 — Operator — Stage a successful module move in Git
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-019
+
+**Given** an Operator selects a tracked module and an available destination in one Git worktree
+**When** the Operator applies the move
+**Then** Git records the source and destination as one staged rename
+**And** unrelated working-tree changes remain unstaged
+
+### REN-001 — Operator — Rename an identifier exported with export-equals
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-017
+
+**Given** a module exposes an identifier through an export-equals assignment
+**When** the Operator renames that exported identifier
+**Then** its declaration and export-equals assignment use the new identifier
+
+### TIDY-001 — Operator — Report changes left applied when rollback is disabled
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P0 | **Fidelity:** VERIFIED | **Sources:** SRC-002
+
+**Given** an Operator forces tidy fixes on a dirty worktree where rollback is disabled
+**When** closing verification fails
+**Then** the result says that verification failed and changes remain applied
+**And** the result does not claim that rollback occurred
+
+### TIDY-002 — Operator — Roll back when closing verification throws
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P0 | **Fidelity:** VERIFIED | **Sources:** SRC-002, SRC-003
+
+**Given** tidy fixes have an enabled rollback checkpoint
+**When** closing verification throws instead of returning diagnostics
+**Then** the pre-run files are restored
+**And** the result reports verification failure and rollback
+
+### ROLL-001 — Operator — Restore content and remove files created by a failed refactor
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-003
+
+**Given** a refactor checkpoint covers existing files and destinations that do not yet exist
+**When** the refactor restores that checkpoint after failure
+**Then** existing files contain their pre-run content
+**And** files created after the checkpoint are absent
+
+## Feature: Lexical Binding Rename
+
+### REN-002 — Refactor Consumer — Rename one position-selected lexical binding
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a position identifies one supported local variable, destructured binding, parameter, or non-exported function, class, or type in the selected project
+**When** a Refactor Consumer applies a valid rename to that binding
+**Then** the binding and its resolved references use the new name
+**And** distinct or shadowed bindings retain their names
+
+> **Fidelity note — MISSING:** Search performed: rename command, registry, MCP registration, and tests at 722a2e0. No evidence found: position-selected lexical rename.
+
+### REN-003 — Refactor Consumer — Preserve property keys during a lexical rename
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a selected lexical binding occurs in shorthand object or destructuring syntax alongside unrelated names and text
+**When** a Refactor Consumer applies a rename to that binding
+**Then** the existing property keys are preserved through explicit binding names where needed
+**And** unrelated properties, labels, comments, and strings remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename planning and shorthand handling at 722a2e0. No evidence found: property-preserving position-selected lexical rename.
+
+### REN-004 — Refactor Consumer — Refuse an unsafe lexical rename before writing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a lexical target is unresolved, ambiguous, or unsupported, or its requested name would be invalid, capture another binding, duplicate a binding, or overlap edits
+**When** a Refactor Consumer requests that position-selected rename, including with force
+**Then** the result returns a specific structured refusal
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename target and conflict validation at 722a2e0. No evidence found: position-based lexical target and capture validation.
+
+### REN-005 — Refactor Consumer — Preview exact lexical rename edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a position identifies a supported lexical binding with a valid new name
+**When** a Refactor Consumer previews its rename
+**Then** the result contains the exact planned edits for that binding and its references
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename preview and public surfaces at 722a2e0. No evidence found: exact position-selected lexical rename previews.
+
+### REN-006 — Refactor Consumer — Treat an unchanged lexical name as a no-op
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a supported position-selected binding already has the requested new name
+**When** a Refactor Consumer requests its rename
+**Then** the result succeeds with no edits
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename execution and tests at 722a2e0. No evidence found: successful position-selected lexical no-op handling.
+
+### REN-007 — Refactor Consumer — Retain exported-name rename as the default
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
+
+**Given** a Refactor Consumer supplies the existing file, old name, and new name without a position selector
+**When** the consumer requests the rename through the CLI, MCP, or library
+**Then** the existing exported-name rename behavior remains available
+**And** consumer-local aliases retain their existing default preservation behavior
+
+## Feature: Operation Journal and User-Initiated Undo
+
+### JOUR-001 — Refactor Consumer — Record a successful mutation for later undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** a Refactor Consumer uses the CLI, MCP, or library surface to apply a move, rename, alias normalization, or tidy fix in a clean project
+**When** the consumer enables operation journaling for the successful mutation
+**Then** one local journal entry identifies the command, supplied arguments, and timestamp
+**And** the entry records the files changed by that mutation
+
+### JOUR-002 — Refactor Consumer — Retain a bounded operation history
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** a project's operation journal already contains 20 retained entries
+**When** a Refactor Consumer completes another journaled mutation
+**Then** the journal retains the newest 20 entries
+**And** the oldest retained entry is removed
+
+### JOUR-003 — Refactor Consumer — Retain undo history after move verification fails
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-040
+
+**Given** a Refactor Consumer enables journaling for a plain move in a clean Git project
+**When** the move applies changes but verification finds new errors or cannot complete
+**Then** the failed result preserves the verification diagnostics and identifies an undo entry for the retained changes
+**And** the entry records the original file and Git index baseline without claiming verification succeeded
+
+### JOUR-004 — Refactor Consumer — Report journal failure alongside failed verification
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-040
+
+**Given** a journaled plain move remains applied after failed or incomplete verification and its journal cannot be persisted
+**When** a Refactor Consumer receives the move result
+**Then** the failed result includes both the verification diagnostics and the journal failure
+**And** the result claims no newly recorded undo entry
+
+### JOUR-005 — Refactor Consumer — Record a successful extraction for later undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-041
+
+**Given** a Refactor Consumer enables journaling for component or common-function extraction in a clean Git project
+**When** the extraction succeeds and changes files
+**Then** the result identifies one undo entry covering every modified and created file
+**And** the entry distinguishes files that existed before extraction from newly created files
+
+### JOUR-006 — Refactor Consumer — Refuse extraction without a recoverable journal baseline
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-041
+
+**Given** an extraction journal has no Git repository or targets an outside path, nested repository, symlink, or ignored untracked file
+**When** a Refactor Consumer applies that extraction with journaling enabled
+**Then** the extraction refuses before changing any file
+**And** the refusal identifies the unavailable recovery boundary
+
+### EXTR-001 — Refactor Consumer — Preview the exact extraction writes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-041
+
+**Given** a Refactor Consumer selects a supported component or common-function extraction
+**When** the consumer previews the extraction
+**Then** the result describes the exact planned changes to existing and new files
+**And** project files and operation history remain unchanged
+
+### EXTR-002 — Refactor Consumer — Extract JSX that uses parent hook values
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-042
+
+**Given** selected JSX reads parent useState values or setters, useMemo results, or useCallback functions
+**When** a Refactor Consumer extracts that JSX into a child component
+**Then** the child receives only the referenced parent values as typed props
+**And** the original hook calls remain byte-for-byte unchanged and in the same order in the parent
+**And** passed setters and callbacks retain their original parent state ownership
+
+### EXTR-003 — Refactor Consumer — Preserve hook-value symbol and type identity
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-042
+
+**Given** selected JSX uses parent hook values alongside shadowed bindings and imported types
+**When** a Refactor Consumer extracts that JSX into a child component
+**Then** captured props identify the same symbols referenced by the selected JSX
+**And** required imported types remain resolvable without introducing implicit any
+**And** bindings declared within the selected JSX remain local to it
+
+### EXTR-004 — Refactor Consumer — Refuse extraction that moves a hook call
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-042
+
+**Given** selected JSX contains a hook invocation that extraction would move out of its original context
+**When** a Refactor Consumer requests extraction of that JSX
+**Then** extraction refuses with a reason identifying the hook invocation
+**And** project files and operation history remain unchanged
+
+### UNDO-001 — Refactor Consumer — Restore the latest journaled operation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** the latest applied journal entry still matches the files changed by its operation
+**When** a Refactor Consumer applies undo without an operation identifier
+**Then** those files return to their recorded pre-operation state
+**And** a post-undo TypeScript verification runs
+
+### UNDO-002 — Refactor Consumer — Restore a named journaled operation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** a retained journal entry identifies an applied operation whose affected files still match its recorded state
+**When** a Refactor Consumer applies undo with that entry's identifier
+**Then** the named operation's files return to their recorded pre-operation state
+
+### UNDO-003 — Refactor Consumer — Preview an undo without changing files
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** an applied journal entry is available to undo
+**When** a Refactor Consumer previews that undo
+**Then** the result identifies the files that would be restored
+**And** project files and journal state remain unchanged
+
+### UNDO-004 — Refactor Consumer — Refuse undo over later or unrelated work
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** project files contain unrelated changes or an affected file no longer matches the selected journal entry
+**When** a Refactor Consumer requests undo without forcing it
+**Then** the undo is refused with the conflicting files identified
+**And** no project file is restored
+
+### UNDO-005 — Refactor Consumer — Refuse undo when no applied entry is available
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-011
+
+**Given** no matching applied journal entry exists
+**When** a Refactor Consumer requests undo
+**Then** the undo is refused without changing project files
+
+## Feature: Project-Wide Defaults
+
+### CFG-001 — Operator — Discover the nearest project configuration
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-004, SRC-007
+
+**Given** a nested project directory has a supported configuration in an ancestor
+**When** the Operator invokes a configuration-aware command from the nested directory
+**Then** the nearest supported configuration is selected
+**And** path-valued defaults resolve from that configuration's directory
+
+### CFG-002 — Operator — Prefer command defaults over global defaults
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-004, SRC-007
+
+**Given** project configuration defines different global and command-specific values for one option
+**When** the Operator invokes that command without an explicit value
+**Then** the command-specific value is used
+
+### CFG-003 — Operator — Prefer explicit values over project defaults
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-004, SRC-007
+
+**Given** project configuration supplies a default for a command option
+**When** the Operator invokes the command with an explicit value for that option
+**Then** the explicit value is used
+
+### CFG-004 — Operator — Reject invalid project configuration before work
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-004
+
+**Given** the selected project configuration contains an unsupported value or shape
+**When** the Operator invokes a configuration-aware command
+**Then** the command fails before refactoring work begins
+**And** the error identifies the configuration source
+
+### CFG-005 — Operator — Inspect resolved project configuration
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-004, SRC-007
+
+**Given** a project has global and command-specific defaults
+**When** the Operator runs project discovery
+**Then** the output identifies the selected configuration
+**And** the output shows the resolved global and per-command values
+
+### CFG-006 — Operator — Use built-in behavior when configuration is absent
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-004, SRC-007
+
+**Given** no supported project configuration exists in the working directory or its ancestors
+**When** the Operator invokes a configuration-aware command without explicit overrides
+**Then** the command uses its built-in behavior
+
+## Feature: Transform Configuration and Import Preference
+
+### TRNS-001 — Operator — Honor an explicit alias preference after transform
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-005
+
+**Given** a transformed moved module can reference a dependency through a configured alias
+**When** the Operator applies the transform move with alias preference
+**Then** the moved module uses the matching alias import
+
+### TRNS-002 — Operator — Preserve the relative transform default when preference is omitted
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-005
+
+**Given** a transform move needs to normalize an import in the moved module
+**When** the Operator applies the move without an import preference
+**Then** the moved module uses a relative import
+
+### TRNS-003 — Transform Config Consumer — Warn before executing a transform config
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-009
+
+**Given** a Transform Config Consumer selects an existing JavaScript transform config
+**When** resect loads the config for a transform move
+**Then** standard error identifies the resolved config path before the config is executed
+
+## Feature: Rewritten Specifier Extension Policy
+
+### EXTN-001 — Operator — Preserve each importer's extension convention by default
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-024
+
+**Given** an Operator moves or re-aliases a module without selecting an extension policy
+**When** resect rewrites an affected import specifier
+**Then** the rewritten specifier keeps the extension convention of the specifier it replaced
+
+### EXTN-002 — Operator — Emit the target's real extension on request
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-024
+
+**Given** an Operator moves or re-aliases a module with the explicit extension policy selected
+**When** resect rewrites an affected import specifier to a relative path
+**Then** the rewritten specifier carries the target file's real extension
+
+### EXTN-003 — Operator — Keep extension policy independent of specifier style
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-024
+
+**Given** an Operator selects both an import-specifier style and an extension policy
+**When** resect rewrites an affected import specifier
+**Then** the specifier style follows the selected preference and the extension follows the selected policy
+**And** a specifier emitted as a configured alias is unchanged by the extension policy
+
+### EXTN-004 — Operator — Warn when explicit extensions cannot compile
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-024
+
+**Given** an Operator selects the explicit extension policy for a project that does not permit TypeScript-extension imports
+**When** resect prepares the rewrite
+**Then** standard error reports the unsupported configuration before any file is written
+
+### EXTN-005 — Operator — Reject an unknown extension policy
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-024
+
+**Given** an Operator supplies an extension policy outside the accepted set
+**When** resect validates the requested command options
+**Then** the command fails without moving files or rewriting specifiers
+
+## Feature: Shared-Context Batch Move
+
+### BATCH-001 — Operator — Preview every valid batch move without writing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-006, SRC-007
+
+**Given** a manifest contains a non-empty sequence of valid source and target pairs
+**When** the Operator previews the batch
+**Then** every move has a proposed result
+**And** the project files remain unchanged
+
+### BATCH-002 — Operator — Apply a batch within one shared verification boundary
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-006
+
+**Given** a manifest contains valid moves in a clean project
+**When** the Operator applies the batch
+**Then** the moves are attempted in manifest order
+**And** worktree cleanliness is checked once before batch writes
+**And** one closing verification result covers the batch
+
+### BATCH-003 — Operator — Let a later move see earlier importer edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-006
+
+**Given** a later batch source imports a module moved earlier in the same batch
+**When** the Operator applies the batch
+**Then** the later move uses the importer content produced by the earlier move
+
+### BATCH-004 — Operator — Report partial batch failure and exit unsuccessfully
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P0 | **Fidelity:** VERIFIED | **Sources:** SRC-006
+
+**Given** a batch contains an independent move that fails after another move succeeds
+**When** the Operator applies the batch
+**Then** the result identifies the applied and failed moves
+**And** the batch reports failure
+
+### BATCH-005 — Operator — Reject a malformed batch manifest before writing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-006
+
+**Given** a batch manifest is empty, malformed, or contains an invalid move entry
+**When** the Operator submits the manifest
+**Then** the command reports the manifest problem before project files are written
+
+### BATCH-006 — API Consumer — Preview MCP batch moves by default
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-006, SRC-007
+
+**Given** an API Consumer sends a valid batch to the MCP move tool without a dry-run value
+**When** the MCP move tool handles the request
+**Then** the result is a structured preview
+**And** the project files remain unchanged
+
+### BATCH-007 — API Consumer — Reject invalid structured batch input
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-006
+
+**Given** an API Consumer supplies an empty batch or an entry without a source or target
+**When** the consumer calls the batch move surface
+**Then** the request is rejected before project files are written
+
+### BATCH-008 — Operator — Stage every successful Git batch move
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-019
+
+**Given** a manifest contains tracked modules and available destinations in one Git worktree
+**When** the Operator applies the batch
+**Then** Git records every successful source and destination pair as a staged rename
+
+## Feature: Explicit Filename Casing
+
+### NAM-001 — Naming Consumer — Audit every filename against an explicit target casing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-010
+
+**Given** a Naming Consumer selects one supported target casing for a project containing matching and mismatched filenames
+**When** the consumer audits naming through the CLI, MCP, or library surface
+**Then** every non-conventional filename that does not normalize to the target casing is reported regardless of directory majority
+**And** each finding suggests the filename in the selected target casing
+
+### NAM-002 — Operator — Apply explicit filename casing safely
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-010
+
+**Given** an Operator has target-casing findings in a project with importers
+**When** the Operator applies the naming fix
+**Then** each flagged file moves to its suggested target-casing filename
+**And** affected importers reference the renamed files
+**And** a case-only filename change completes through the filesystem-safe rename path
+
+### NAM-003 — Naming Consumer — Ignore majority threshold with explicit target casing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-010
+
+**Given** a Naming Consumer supplies both an explicit target casing and a majority threshold
+**When** the consumer audits naming
+**Then** the target casing determines the findings
+**And** the result warns that the majority threshold was ignored
+
+### NAM-004 — Naming Consumer — Exclude valid framework-convention filenames from casing findings
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-014
+
+**Given** a valid Next.js routing or metadata code filename in its documented App Router location and a same-stem ordinary file elsewhere
+**When** a Naming Consumer audits naming through a human-readable or structured surface
+**Then** the valid framework-convention filename is absent from casing findings
+**And** the ordinary file remains eligible for a casing finding
+
+### NAM-005 — Operator — Prevent no-op and framework-convention rename attempts
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-010, SRC-014
+
+**Given** a project contains a no-op candidate, a valid framework-convention filename, and an actionable casing mismatch
+**When** the Operator requests a naming fix
+**Then** no no-op or framework-convention rename is attempted
+**And** the actionable mismatch remains available to plan or apply
+
+### NAM-006 — Naming Consumer — Infer a directory convention only from filenames that express one
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-025
+
+**Given** a directory whose filenames are mostly single words that satisfy several casing conventions at once
+**When** a Naming Consumer audits naming without an explicit target casing
+**Then** no casing finding is reported for that directory
+**And** a filename that satisfies several conventions at once is never reported as violating one
+
+### NAM-007 — Naming Consumer — Report the sample a directory convention was inferred from
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-025
+
+**Given** a Naming Consumer audits a directory with a genuine filename convention
+**When** a casing finding is reported
+**Then** the finding states how many sibling filenames the convention was inferred from
+**And** that count excludes filenames that express no convention
+
+### NAM-008 — Operator — Exclude deliberately prefixed filenames from casing findings
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-025
+
+**Given** a directory contains a filename whose leading underscore marks it for tooling rather than expressing a casing choice
+**When** a Naming Consumer audits naming without an explicit target casing
+**Then** that filename is excluded from casing findings
+
+## Feature: Source-Focused Audit Metrics
+
+### AUDIT-001 — Operator — Exclude configured build output from source metrics
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-008
+
+**Given** a workspace has independent source and output directories and includes an authored declaration
+**When** the Operator audits the workspace
+**Then** generated JavaScript, declarations, and source maps under each configured output directory are absent from source metrics
+**And** the authored declaration remains in source metrics
+
+### AUDIT-002 — Operator — Attribute a generated import target to one source counterpart
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-008
+
+**Given** an import resolves to generated output with exactly one corresponding authored source
+**When** the Operator audits the project
+**Then** the dependency relationship is attributed to that authored source
+
+### AUDIT-003 — Operator — Avoid an ambiguous generated import mapping
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-008
+
+**Given** an import resolves to generated output with multiple possible authored source counterparts
+**When** the Operator audits the project
+**Then** no dependency relationship is attributed to an arbitrary source counterpart
+
+### AUDIT-004 — API Consumer — Inspect generated-output exclusions
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-008
+
+**Given** an audit graph contains files under a configured output directory
+**When** an API Consumer requests structured audit results
+**Then** each excluded generated file identifies its project and output boundary
+**And** an unambiguous authored source counterpart is identified when available
+
+### AUDIT-005 — Operator — Exclude version-control-ignored files from architecture analysis
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-026
+
+**Given** a project whose analysed scope contains files excluded from version control
+**When** an Operator audits module health
+**Then** those files contribute no module, dependency, or coupling metric
+
+### AUDIT-006 — Operator — Learn why analysed files were excluded as non-source
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-026
+
+**Given** an audit excludes files as non-source
+**When** the Operator reads the audit result
+**Then** the result reports how many files were excluded, the location holding most of them, and why they were judged non-source
+
+### AUDIT-007 — Operator — Audit ignored output on request
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-026
+
+**Given** an Operator deliberately wants version-control-ignored files analysed
+**When** the Operator audits module health with the ignored-file option enabled
+**Then** those files are analysed and no non-source exclusion is reported
+
+### AUDIT-008 — Operator — Analyse every file when version-control status is unavailable
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-026
+
+**Given** a project whose version-control status cannot be established
+**When** an Operator audits module health
+**Then** every analysed file is retained
+**And** no non-source exclusion is reported
+
+### AUDIT-009 — Analysis Consumer — Exclude version-control-ignored files from every architecture report
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-026
+
+**Given** a project whose analysed scope contains files excluded from version control
+**When** an Analysis Consumer requests dead-export, barrel, duplication, or filename-convention results
+**Then** those files contribute no finding and no evidence to any of those results
+
+### AUDIT-010 — Analysis Consumer — Keep an ignored consumer from concealing a dead export
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-026
+
+**Given** an export whose only consumer is a file excluded from version control
+**When** an Analysis Consumer requests dead-export results
+**Then** the export is reported as dead
+
+## Feature: Source Analysis Scope and Public API Safety
+
+### ANLY-001 — Analysis Consumer — Exclude Next-generated type artifacts from source analysis
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-012
+
+**Given** a project contains Next-generated type artifacts under its default or configured output directory and an authored declaration elsewhere
+**When** an Analysis Consumer runs a supported read-only source analysis
+**Then** the framework-generated artifacts are absent from audit, naming, and unused findings
+**And** the authored declaration remains analyzable
+
+### ANLY-002 — Analysis Consumer — Inspect framework-generated exclusions
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-012
+
+**Given** a supported read-only source analysis excludes framework-generated artifacts
+**When** the Analysis Consumer receives the result
+**Then** the result reports the number of excluded artifacts
+**And** a warning explains that framework-generated TypeScript was excluded
+**And** a machine-readable result identifies the excluded paths
+
+### ANLY-003 — Analysis Consumer — Protect framework convention entrypoints from delete advice
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-015
+
+**Given** a recognized App Router entrypoint in a valid location and an ordinary same-stem module elsewhere
+**When** an Analysis Consumer runs analyze or unused source analysis
+**Then** the framework entrypoint is absent from unused-export, orphan-file, and delete verdicts
+**And** the ordinary module remains analyzable
+
+### ANLY-004 — Analysis Consumer — Configure an external entrypoint convention
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-015
+
+**Given** an authored source file matches a caller-configured entrypoint glob
+**When** an Analysis Consumer invokes the CLI, MCP, or library analysis surface with that convention
+**Then** the file is treated as externally consumed rather than unused or deletable
+**And** machine-readable results identify the assumed or excluded entrypoint consistently across surfaces
+
+### ANLY-005 — Analysis Consumer — Protect package public API exports from delete advice
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-020
+
+**Given** a package manifest exposes root and subpath entrypoints through `main`, `module`, or `exports`, including an aliased re-export beside a private export
+**When** an Analysis Consumer runs analyze or unused source analysis without a visible external importer
+**Then** exports reachable from those entrypoints are identified as package public API and absent from delete and orphan-file verdicts
+**And** a private sibling that is not reachable from an entrypoint remains eligible for an unused verdict
+**And** a `bin`-only target confers no package public API
+
+### ANLY-006 — Analysis Consumer — Withhold destructive advice when package entrypoint tracing is incomplete
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-020
+
+**Given** a package manifest declares a source entrypoint pattern that analysis cannot resolve or scan completely
+**When** an Analysis Consumer runs analyze or unused source analysis through a supported CLI, MCP, or library surface
+**Then** external usage is identified as unknown instead of unused or deletable
+**And** the result explains that package entrypoint tracing is incomplete
+
+### ANLY-007 — Analysis Consumer — Treat an existing stylesheet import as a resolvable asset
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-021
+
+**Given** a source file imports an existing stylesheet by a relative or alias-resolved specifier
+**When** an Analysis Consumer runs a supported graph-backed analysis
+**Then** the stylesheet import is absent from unresolvable-import warnings
+**And** the stylesheet is absent from the TypeScript dependency graph
+
+### ANLY-008 — Analysis Consumer — Report a missing relative stylesheet
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-021
+
+**Given** a source file imports a relative stylesheet that does not exist on disk
+**When** an Analysis Consumer runs a supported graph-backed analysis
+**Then** the missing stylesheet is reported as an unresolvable import
+
+### ANLY-009 — Analysis Consumer — Classify a bare package stylesheet as external
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-021
+
+**Given** a source file imports a stylesheet from a bare package specifier
+**When** an Analysis Consumer runs a supported graph-backed analysis
+**Then** the stylesheet import is classified as an external dependency rather than a missing module
+
+### ANLY-010 — Analysis Consumer — Surface a transitively dead export chain
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-022
+
+**Given** an exported symbol is imported only by modules unreachable from every live entrypoint
+**When** an Analysis Consumer runs unused source analysis
+**Then** the export is identified as transitively dead with the dead importers and the order they must be removed in
+**And** exports already identified as directly dead or internal-only keep their existing classification
+
+### ANLY-011 — Analysis Consumer — Keep a dependency shared with a live entrypoint live
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-022
+
+**Given** an exported symbol is imported by both an unreachable module and a live entrypoint
+**When** an Analysis Consumer runs unused source analysis
+**Then** the export is absent from transitively dead findings
+
+### ANLY-012 — Analysis Consumer — Report an unreachable import cycle
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-022
+
+**Given** two modules import each other and neither is reachable from a live entrypoint
+**When** an Analysis Consumer runs unused source analysis
+**Then** the analysis completes and both modules' exports are identified as transitively dead
+
+### ANLY-013 — Analysis Consumer — Keep a package binary's module tree live without publishing it
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-027
+
+**Given** a package manifest declares a `bin` target, in string or object form, whose executable is a shim outside the analysed program
+**When** an Analysis Consumer runs analyze or unused source analysis
+**Then** modules reached from that target are absent from dead and transitively dead findings
+**And** the target is identified as a package binary rather than a module referenced by nothing
+**And** an unimported export inside that tree remains eligible for an unused verdict
+
+### ANLY-014 — Analysis Consumer — Withhold destructive advice when a bin target cannot be resolved
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-027
+
+**Given** a package manifest declares a `bin` target that analysis cannot resolve to a file
+**When** an Analysis Consumer runs analyze or unused source analysis
+**Then** external usage is identified as unknown instead of unused or deletable
+
+## Feature: Framework-Aware Barrel Analysis
+
+### BARL-001 — Analysis Consumer — Scope unused findings around framework metadata entrypoints
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-013
+
+**Given** a zero-consumer re-export barrel uses a recognized framework metadata filename in a valid App Router tree and an ordinary zero-consumer barrel uses the same basename elsewhere
+**When** an Analysis Consumer runs barrel analysis through a supported CLI, MCP, or library surface
+**Then** the framework metadata entrypoint is absent from unused-barrel findings
+**And** the ordinary barrel remains in unused-barrel findings
+
+### BARL-002 — Analysis Consumer — Preserve framework metadata barrels in structural inventory
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-013
+
+**Given** a re-export barrel uses a recognized framework metadata filename in a valid App Router tree
+**When** an Analysis Consumer runs barrel analysis through a supported CLI, MCP, or library surface
+**Then** the framework metadata entrypoint remains in the general barrel inventory
+
+## Feature: CLI Stream Lifecycle
+
+### CLI-001 — Operator — End an intentionally shortened stdout pipeline quietly
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-016
+
+**Given** an Operator runs a human-readable or JSON CLI command through a downstream consumer that needs only an output prefix
+**When** the downstream consumer closes stdout after receiving that prefix
+**Then** the resect process exits successfully
+**And** no broken-pipe diagnostic is written to stderr
+
+### CLI-002 — Operator — Preserve unexpected stream failures
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-016
+
+**Given** an Operator invokes a CLI command whose stdout or stderr stream encounters an unexpected error
+**When** the stream error occurs
+**Then** the resect process exits unsuccessfully
+**And** the stream diagnostic remains visible
+
+## Feature: CLI Scan Progress
+
+### CLI-003 — Operator — Observe progress during an interactive file scan
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-018
+
+**Given** an Operator runs audit, unused, or tidy in human-readable mode with stderr attached to an interactive terminal
+**When** resect scans the project files
+**Then** a throttled completed-files counter is written only to stderr
+**And** the final counter ends with completion before the report continues
+
+### CLI-004 — Operator — Keep JSON scans progress-free
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-018
+
+**Given** an Operator runs audit, unused, or tidy with JSON output
+**When** resect scans the project files
+**Then** no progress counter is written to stderr
+**And** stdout contains the same JSON report produced without progress reporting
+
+### CLI-005 — Operator — Keep non-interactive scans progress-free
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-018
+
+**Given** an Operator runs audit, unused, or tidy with stderr detached from an interactive terminal
+**When** resect scans the project files
+**Then** no progress counter is written to stderr
+
+## Feature: Machine-Readable Analysis Output
+
+### CLI-006 — Operator — Request machine-readable analysis output
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-023
+
+**Given** an Operator runs find, analyze, analyze-impact, or discover with the machine-readable output option
+**When** the command completes
+**Then** standard output carries exactly one machine-readable report document and no human report
+
+### CLI-007 — Operator — Keep the default analysis report human-readable
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-023
+
+**Given** an Operator runs find, analyze, analyze-impact, or discover without the machine-readable output option
+**When** the command completes
+**Then** the human report is unchanged
+
+## Feature: Duplicate Declaration Detection
+
+### SIM-001 — Analysis Consumer — Report genuinely duplicated declarations
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-028
+
+**Given** two declarations of any size share both their structure and their member names
+**When** an Analysis Consumer runs similarity analysis
+**Then** they are reported together as an exact duplicate
+
+### SIM-002 — Analysis Consumer — Withhold a duplicate verdict from a shared shape alone
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-028
+
+**Given** two declarations share a structural shape but differ in member count and in most member names
+**When** an Analysis Consumer runs similarity analysis at the default threshold
+**Then** they are absent from the reported groups
+
+### SIM-003 — Analysis Consumer — Describe a verdict by the evidence that produced it
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-028
+
+**Given** a group scores perfectly through structural resemblance rather than identical normalized bodies
+**When** an Analysis Consumer runs similarity analysis
+**Then** the group is reported as a high similarity rather than an exact duplicate
+
+## Feature: Declared Package Subpaths
+
+### MOVE-006 — Refactor Consumer — Route a moved export through its declared folder barrel
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-037, SRC-039
+
+**Given** a destination folder has a barrel targeted by a declared package subpath export
+**When** a Refactor Consumer moves a non-test exported module into that folder
+**Then** the destination folder barrel re-exports the moved symbol
+**And** affected direct and source-barrel consumers use the declared subpath
+**And** the package root gains no unrelated export
+
+### MOVE-007 — Refactor Consumer — Preserve valid imports within the destination package
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-036
+
+**Given** a moved module imports another exported subpath barrel of its destination package
+**When** a Refactor Consumer applies the move
+**Then** the rewritten import resolves under the destination package configuration
+**And** the import uses a relative path or a declared package export without inventing an unexported index subpath
+**And** its imported symbol and local binding are preserved
+
+### MOVE-008 — Refactor Consumer — Keep moved tests out of automatic barrel exports
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-039
+
+**Given** a module's source or destination is in a `__tests__` directory or has a `*.test.*` or `*.spec.*` filename
+**When** a Refactor Consumer previews or applies a single or batch move of that module
+**Then** no new destination-barrel export for that module appears in the planned or applied changes
+**And** existing explicit package file and subpath exports are preserved
+
+## Feature: Inline Execution Safety
+
+### INLN-001 — Refactor Consumer — Preserve aliased export identity when inlining
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-030
+
+**Given** a barrel re-exports a symbol under an alias and a consumer imports that alias with a local binding
+**When** a Refactor Consumer inlines the barrel
+**Then** the direct import names the original exported symbol
+**And** the consumer retains its local binding and type-only status
+
+### INLN-002 — Operator — Render JSON after the requested inline execution
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-032
+
+**Given** an Operator selects JSON output for inline with an explicit apply or dry-run mode
+**When** the inline command completes
+**Then** apply mode has performed the permitted edits while dry-run has changed no files
+**And** standard output contains one machine-readable report describing the actual execution outcome
+
+### INLN-003 — Refactor Consumer — Refuse unforced inline conflicts before mutation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-033
+
+**Given** an inline plan contains conflicts and the consumer has not enabled force
+**When** a Refactor Consumer requests application
+**Then** the operation reports the conflicts and refuses application
+**And** no importer or barrel is changed and no successful mutation is journalled
+
+## Feature: Exceptional Mutation Recovery
+
+### ROLL-002 — Refactor Consumer — Restore an enabled checkpoint after an apply exception
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-031
+
+**Given** a mutation has an enabled checkpoint and its apply stage throws after a write
+**When** the mutation fails
+**Then** the affected files are restored to their checkpoint state when restoration succeeds
+**And** the result preserves the original failure and reports whether restoration succeeded
+
+### ROLL-003 — Refactor Consumer — Restore an enabled checkpoint after closing verification throws
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-031
+
+**Given** a workspace mutation has applied edits with checkpoint recovery enabled
+**When** closing workspace verification throws
+**Then** the affected files are restored when restoration succeeds
+**And** the result reports the verification failure and the actual restoration outcome
+
+### ROLL-004 — Refactor Consumer — Settle pending writes before restoring a checkpoint
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-031
+
+**Given** a failed mutation has other writes already in progress and checkpoint recovery is enabled
+**When** the mutation restores its checkpoint
+**Then** all already-started writes settle before restoration begins
+**And** no write from that mutation changes the restored files after recovery completes
+
+## Feature: Explicit MCP Source Scope
+
+### NAM-009 — API Consumer — Preserve ignored-file inclusion when applying naming fixes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-034
+
+**Given** an API Consumer explicitly includes ignored files in an MCP naming request
+**When** the consumer applies the previewed naming fixes against unchanged files
+**Then** application uses the same ignored-file inclusion as the preview
+**And** requests without that option retain the default ignored-file exclusion
+
+### FIND-001 — API Consumer — Search the exact named TypeScript configuration
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-035
+
+**Given** an API Consumer supplies an existing TypeScript configuration file to MCP find
+**When** the consumer searches for a symbol
+**Then** the search uses that exact configuration and its source membership
+**And** process-isolation sizing uses the same selected scope
+**And** supplying a directory retains directory-based project discovery
+
+## Feature: Literal Re-export Provenance
+
+### EXPT-001 — API Consumer — Observe a direct re-export source
+
+**Delivery:** LATER | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-029
+
+**Given** a source file directly re-exports named or namespace exports from a module specifier
+**When** an API Consumer scans the file's exports
+**Then** each corresponding export record includes an optional from field containing the authored module-specifier text
+**And** obtaining the provenance requires no module resolution or additional filesystem reads
+
+> **Fidelity note — MISSING:** Search performed: src/core/scanner.ts#scanExports and src/types/analysis.ts@722a2e0. No evidence found: literal source provenance.
+
+### EXPT-002 — API Consumer — Preserve export membership without invented provenance
+
+**Delivery:** LATER | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-029
+
+**Given** a source contains local declarations, local export lists, imported-then-exported symbols, export assignments, or bare star re-exports
+**When** an API Consumer scans its exports
+**Then** provenance is absent for those forms
+**And** existing export names, types, type-only flags, lines, order, and membership remain unchanged
+
+### EXPT-003 — API Consumer — Retain provenance in structured export reports
+
+**Delivery:** LATER | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-029
+
+**Given** an export scan has a direct re-export record with literal source provenance
+**When** an API Consumer receives analyze export, unused-export, public-API-export, or find export JSON results
+**Then** the corresponding result preserves that provenance field
+**And** existing human-readable output remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/analyze.ts and src/commands/find.ts projections@722a2e0. No evidence found: forwarded provenance.
+
+## Validation Receipts
+
+| Layer | Status | Receipt | Current artifact |
+|---|---|---|---|
+| Structure | PASS | STRUCT-20261203-004 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-004 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Implementation | PASS | IMPL-20261203-004 | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
+
+The canonical validator, manual product-contract review, and full clause-by-clause implementation audit are
+independent. Counts, hashes, source commit, validator identities, timestamps, warning dispositions, and
+evidence summaries live only in the derived status artifact. Exact invocations remain in transient task or CI logs.

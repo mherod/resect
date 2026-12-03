@@ -182,6 +182,7 @@ describe("command option descriptors", () => {
 			"verbose",
 			"dry-run",
 			"project",
+			"position",
 			"type",
 			"prefer",
 			"alias-prefer",

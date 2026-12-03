@@ -10,7 +10,7 @@
  * dependency direction one-way exactly as `./read-only.ts` does.
  *
  * These functions deliberately call the data-returning library functions
- * (`moveModule`, `renameSymbol`, `normalizeImports`, `runExtractCommon`,
+ * (`moveModule`, `executeRename`, `normalizeImports`, `runExtractCommon`,
  * `inlineBarrel`) rather than the `*Command` wrappers, which print to stdout
  * and call `process.exit()` — both fatal inside a stdio MCP server.
  */
@@ -49,11 +49,7 @@ import type {
 	ExtensionPolicy,
 	PreferStrategy,
 } from "../commands/option-domains.ts";
-import {
-	type RenameResult,
-	renameSymbol,
-	rollbackRenameChanges,
-} from "../commands/rename.ts";
+import { executeRename } from "../commands/rename.ts";
 import {
 	checkRollbackSafeWorktree,
 	type WorktreeGuardOutcome,
@@ -297,6 +293,7 @@ export async function renameTool(args: {
 	file: string;
 	oldName: string;
 	newName: string;
+	position?: number;
 	project?: string;
 	workspace?: boolean;
 	dryRun: boolean;
@@ -310,49 +307,23 @@ export async function renameTool(args: {
 		project: args.project,
 		searchPath: path.dirname(absolutePath),
 		targetFile: absolutePath,
-		workspace: args.workspace ? "projects" : "none",
+		workspace:
+			args.workspace && args.position === undefined ? "projects" : "none",
 	});
 	if (!context) {
 		return tsconfigNotFound(absolutePath);
 	}
 	const { extraProjects, project } = context;
 
-	let appliedRename: RenameResult | undefined;
-	const outcome = await runMutation<RenameResult>({
-		apply: async () =>
-			renameSymbol(
-				absolutePath,
-				args.oldName,
-				args.newName,
-				project,
-				args.dryRun,
-				args.verbose,
-				extraProjects,
-				args.force,
-				(result) => {
-					appliedRename = result;
-				}
-			),
-		blockDirtyDryRun: true,
-		dryRun: args.dryRun,
-		force: args.force,
-		guardDir: project.rootDir,
-		isApplySuccessful: (renameResult) => renameResult.success,
-		journalDetails: {
-			args: {
-				file: path.relative(project.rootDir, absolutePath),
-				newName: args.newName,
-				oldName: args.oldName,
-			},
-			command: "rename",
-		},
-		journalEnabled: args.journal ?? false,
-		operation: "rename",
+	const outcome = await executeRename(
+		{ ...args, file: absolutePath },
 		project,
-		rollbackStrategy: async (renameResult) =>
-			rollbackRenameChanges(project, renameResult ?? appliedRename),
-		verify: args.verify ? "rollback" : "none",
-	});
+		{
+			extraProjects,
+			blockDirtyDryRun: true,
+			guardDir: project.rootDir,
+		}
+	);
 	if (outcome.blocked || !outcome.result) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
@@ -368,9 +339,8 @@ export async function renameTool(args: {
 		rolledBack,
 		worktreeDirtyRollbackDisabled: outcome.worktreeDirtyRollbackDisabled,
 		renamedSymbol: {
+			...result.renamedSymbol,
 			file: path.relative(root, result.renamedSymbol.file),
-			oldName: result.renamedSymbol.oldName,
-			newName: result.renamedSymbol.newName,
 		},
 		edits: serializeStructuredEdits(result.edits, (file) =>
 			path.relative(root, file)
@@ -383,8 +353,8 @@ export async function renameTool(args: {
 			newSpecifier: r.newSpecifier,
 		})),
 		errors: result.errors.map((e) => ({
+			...e,
 			file: path.relative(root, e.file),
-			message: e.message,
 		})),
 		typecheck: delta,
 		journalEntryId: journalEntry?.id,

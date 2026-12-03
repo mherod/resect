@@ -192,17 +192,25 @@ export function registerMutationTools(server: McpServer): void {
 				file: z
 					.string()
 					.describe(
-						"Absolute or cwd-relative path to the source file that declares the export to rename"
+						"Absolute or cwd-relative source file path. With position, select a local binding; otherwise select an export"
 					),
 				oldName: z
 					.string()
 					.describe(
-						"Current name of the exported symbol (must exist as an export in `file`)"
+						"Current name of the selected binding, or exported symbol when position is omitted"
 					),
 				newName: z
 					.string()
 					.describe(
-						"New name for the export. Must not already exist in the source file or in any importing file's bindings"
+						"New identifier. Local renames must preserve binding identity and property keys; exported renames check source and importer conflicts"
+					),
+				position: z
+					.number()
+					.int()
+					.nonnegative()
+					.optional()
+					.describe(
+						"Zero-based UTF-16 offset inside a local binding or reference identifier. Omit for exported-name mode; cannot be combined with workspace"
 					),
 				project: z
 					.string()
@@ -248,6 +256,7 @@ export function registerMutationTools(server: McpServer): void {
 			file,
 			oldName,
 			newName,
+			position,
 			project,
 			workspace,
 			dryRun,
@@ -262,6 +271,7 @@ export function registerMutationTools(server: McpServer): void {
 					file,
 					oldName,
 					newName,
+					position,
 					project,
 					workspace: workspace ?? false,
 					dryRun: dryRun ?? true,

@@ -20,6 +20,7 @@ const EXPECTED_FLAGS = [
 	"verbose",
 	"dry-run",
 	"project",
+	"position",
 	"type",
 	"prefer",
 	"alias-prefer",
@@ -79,6 +80,7 @@ interface ParserSemantics {
 const RESIDUAL_FLAG_SEMANTICS = {
 	help: { type: "boolean", multiple: false },
 	version: { type: "boolean", multiple: false },
+	position: { type: "string", multiple: false },
 	"alias-prefer": { type: "string", multiple: false },
 	"rename-specifier": { type: "string", multiple: true },
 	"fix-category": { type: "string", multiple: true },
@@ -149,6 +151,7 @@ describe("option-flags", () => {
 			verbose: true,
 			"dry-run": true,
 			project: "/path/to/project",
+			position: "22",
 			type: "file",
 			prefer: "alias",
 			"alias-prefer": "relative",

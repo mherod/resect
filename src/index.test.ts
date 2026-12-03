@@ -31,6 +31,7 @@ describe("library API / CLI parity", () => {
 			"executeWorkspaceAlias",
 			"normalizeImports",
 			"renameImportSpecifiers",
+			"executeRename",
 			"applyNamingFix",
 			"applyTidyFixes",
 		]) {

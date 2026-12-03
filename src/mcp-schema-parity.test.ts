@@ -760,6 +760,7 @@ const MCP_PARITY_GAPS = {
 			"file",
 			"oldName",
 			"newName",
+			"position",
 			"project",
 			"workspace",
 			"dryRun",
@@ -852,6 +853,54 @@ const MCP_PARITY_ROWS = [
 	...Object.entries(MCP_PARITY_GAPS.hybrid),
 	...Object.entries(MCP_PARITY_GAPS.manual),
 ];
+
+test("registered rename accepts an optional integer position and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("rename"));
+	const required = { file: "value.ts", oldName: "count", newName: "amount" };
+	expect(schema.parse(required)).not.toHaveProperty("position");
+	for (const position of [
+		-1,
+		1.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		"22",
+		null,
+	]) {
+		expect(schema.safeParse({ ...required, position }).success).toBe(false);
+	}
+	expect(schema.safeParse({ ...required, position: 0 }).success).toBe(true);
+	const source = "export function total(count: number) { return { count }; }\n";
+	const fixture = await makeProject({
+		name: "registered-lexical-rename",
+		files: { "value.ts": source },
+		tsconfig: "bundler",
+		outsideRepo: true,
+	});
+	const handler = REGISTERED_HANDLERS.get("rename");
+	if (!handler) {
+		throw new Error("Missing rename handler");
+	}
+	const input = {
+		...required,
+		file: fixture.path("value.ts"),
+		position: source.indexOf("count"),
+		journal: true,
+	};
+	const report = parseMcpTextPayload<{
+		success: boolean;
+		dryRun: boolean;
+		renamedSymbol: { position: number };
+		edits: unknown[];
+	}>(await handler(schema.parse(input)));
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(report.renamedSymbol.position).toBe(input.position);
+	expect(report.edits.length).toBeGreaterThan(0);
+	expect(await Bun.file(input.file).text()).toBe(source);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
 
 describe("MCP inputSchema ↔ CLI options parity (#129)", () => {
 	const presentationOnly = new Set(["json", "verbose", "format"]);

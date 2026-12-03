@@ -1,0 +1,26 @@
+{
+  "continuationId": "RESECT-MIG-20261203-285",
+  "invocationArguments": "Full migration workflow before continuing issue #285",
+  "selectorIntent": {
+    "issue": 285,
+    "kind": "explicit-roadmap-priority",
+    "delivery": "V1"
+  },
+  "owner": "mherod",
+  "source": {
+    "requirementsPath": "REQUIREMENTS.md",
+    "sha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+    "statusPath": ".requirements-status.json",
+    "statusSha256": "6d179132022f7efc8d12c70fbc4928257f03f31450ca6187f0ade24bbf79c8f3",
+    "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37"
+  },
+  "manifestPath": ".requirements-migration/manifest.json",
+  "candidatePath": ".requirements-migration/candidate/REQUIREMENTS.md",
+  "candidateStatusPath": ".requirements-migration/candidate/.requirements-status.json",
+  "archiveRoot": ".requirements-migration/archive",
+  "toolingEvidence": ".requirements-migration/tooling/README.md",
+  "candidateSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+  "nextAction": "Resume issue 285 readiness on the published TypeScript 6 baseline; preserve the complete migration evidence and audited source identity.",
+  "reviewedCandidateSha256": "8e2940e50a2968b8a449bd08c793d490f1666284c8cae10663e09370fcc6cbd6",
+  "completionReceipt": ".requirements-migration/completion.json"
+}

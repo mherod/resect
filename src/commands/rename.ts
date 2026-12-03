@@ -12,11 +12,18 @@ import {
 	findAllReferences,
 	getGraphSyntaxFile,
 } from "../core/graph.ts";
-import { runMutation } from "../core/mutation-pipeline.ts";
+import type { RenameRefusalCode } from "../core/lexical-rename.ts";
+import {
+	type MutationOutcome,
+	type MutationPipelineDependencies,
+	runMutation,
+} from "../core/mutation-pipeline.ts";
 import { normalizePath } from "../core/resolver.ts";
 import {
+	createFileContentsRollbackStrategy,
 	createGitFilesRollbackStrategy,
 	createRollbackCheckpoint,
+	type RollbackCheckpoint,
 	tryRestoreRollback,
 } from "../core/rollback.ts";
 import { getNameNode, hasExportModifier } from "../core/scanner.ts";
@@ -42,23 +49,153 @@ import {
 	createCompactStructuredEdit,
 	createPlannedWriteReader,
 	runMutationPlanning,
+	StalePlannedWriteError,
 	shouldUsePlanningWorker,
 } from "./mutation-planning.ts";
+import { planRenameBinding, refusedBindingPlan } from "./rename-binding.ts";
 
 export interface RenameOptions extends MutatingCommandOptions {
 	file: string;
 	oldName: string;
 	newName: string;
+	/** Zero-based UTF-16 offset inside a local binding or reference. Omit for export mode. */
+	position?: number;
 	json?: boolean;
 	verify?: boolean;
 }
 
 export interface RenameResult {
 	success: boolean;
-	renamedSymbol: { file: string; oldName: string; newName: string };
+	renamedSymbol: {
+		file: string;
+		oldName: string;
+		newName: string;
+		position?: number;
+	};
 	edits: StructuredEdit[];
 	updatedReferences: UpdatedReference[];
-	errors: { file: string; message: string }[];
+	errors: { file: string; message: string; code?: RenameRefusalCode }[];
+}
+
+export interface RenameExecutionContext {
+	extraProjects?: ProjectConfig[];
+	guardDir?: string;
+	blockDirtyDryRun?: boolean;
+	dependencies?: Partial<MutationPipelineDependencies>;
+}
+
+async function prepareBindingRename(
+	options: RenameOptions,
+	file: string,
+	position: number,
+	project: ProjectConfig
+): Promise<RenamePlan> {
+	if (options.workspace) {
+		return refusedBindingPlan(
+			file,
+			options.oldName,
+			options.newName,
+			position,
+			{
+				code: "InvalidScope",
+				message:
+					"Position rename selects one project and cannot be combined with workspace scope.",
+			}
+		);
+	}
+	const args: Parameters<typeof planRenameBinding> = [
+		file,
+		options.oldName,
+		options.newName,
+		position,
+		project,
+	];
+	return shouldUsePlanningWorker([project])
+		? runMutationPlanning({
+				kind: "rename-binding",
+				args,
+				previewOnly: options.dryRun ?? false,
+				compactWrites: true,
+			})
+		: planRenameBinding(...args);
+}
+
+/** Shared CLI/MCP/library execution. Transport worktree policies remain explicit;
+ * the mutation pipeline owns guards, verification, recovery and history. */
+export async function executeRename(
+	options: RenameOptions,
+	project: ProjectConfig,
+	context: RenameExecutionContext = {}
+): Promise<MutationOutcome<RenameResult>> {
+	const file = path.resolve(options.file);
+	const dryRun = options.dryRun ?? false;
+	const force = options.force ?? false;
+	const plan =
+		options.position === undefined
+			? undefined
+			: await prepareBindingRename(options, file, options.position, project);
+	const hasChanges =
+		plan === undefined || (plan.result.success && plan.result.edits.length > 0);
+	let appliedRename: RenameResult | undefined;
+	let checkpoint: RollbackCheckpoint<unknown> | undefined;
+	return runMutation<RenameResult>(
+		{
+			apply: async () => {
+				if (!plan) {
+					return renameSymbol(
+						file,
+						options.oldName,
+						options.newName,
+						project,
+						dryRun,
+						options.verbose ?? false,
+						context.extraProjects ?? [],
+						force,
+						(result) => {
+							appliedRename = result;
+						}
+					);
+				}
+				if (!dryRun && hasChanges) {
+					checkpoint = await createRollbackCheckpoint(
+						createFileContentsRollbackStrategy(
+							plan.writes.map((write) => write.file)
+						)
+					);
+					await applyRenamePlan(plan);
+				}
+				return plan.result;
+			},
+			blockDirtyDryRun: context.blockDirtyDryRun,
+			dryRun,
+			force,
+			guardDir: context.guardDir ?? path.dirname(file),
+			isApplySuccessful: (result) => result.success,
+			journalDetails: {
+				args: {
+					file: path.relative(project.rootDir, file),
+					newName: options.newName,
+					oldName: options.oldName,
+					...(options.position === undefined
+						? {}
+						: { position: options.position }),
+				},
+				command: "rename",
+			},
+			journalEnabled: (options.journal ?? false) && hasChanges,
+			journalFiles: plan?.writes.map((write) => write.file),
+			operation: "rename",
+			project,
+			rollbackStrategy: async (result) => {
+				if (plan) {
+					return checkpoint ? tryRestoreRollback(checkpoint) : false;
+				}
+				return rollbackRenameChanges(project, result ?? appliedRename);
+			},
+			verify: (options.verify ?? true) && hasChanges ? "rollback" : "none",
+		},
+		context.dependencies
+	);
 }
 
 export async function renameCommand(options: RenameOptions): Promise<void> {
@@ -67,13 +204,11 @@ export async function renameCommand(options: RenameOptions): Promise<void> {
 		oldName,
 		newName,
 		dryRun = false,
-		force = false,
 		json = false,
 		verbose = false,
 		project: projectArg,
 		workspace = false,
-		verify = true,
-		journal = false,
+		position,
 	} = options;
 
 	const absolutePath = path.resolve(file);
@@ -82,7 +217,7 @@ export async function renameCommand(options: RenameOptions): Promise<void> {
 		project: projectArg,
 		searchPath: path.dirname(absolutePath),
 		targetFile: absolutePath,
-		workspace: workspace ? "projects" : "none",
+		workspace: workspace && position === undefined ? "projects" : "none",
 	});
 	if (!context) {
 		logger.error("Could not find tsconfig.json");
@@ -101,41 +236,11 @@ export async function renameCommand(options: RenameOptions): Promise<void> {
 		logger.info(`   ${oldName} → ${newName}\n`);
 	}
 
-	let appliedRename: RenameResult | undefined;
-	const outcome = await runMutation<RenameResult>({
-		apply: async () =>
-			renameSymbol(
-				absolutePath,
-				oldName,
-				newName,
-				project,
-				dryRun,
-				json ? false : verbose,
-				extraProjects,
-				force,
-				(result) => {
-					appliedRename = result;
-				}
-			),
-		dryRun,
-		force,
-		guardDir: path.dirname(absolutePath),
-		isApplySuccessful: (renameResult) => renameResult.success,
-		journalDetails: {
-			args: {
-				file: path.relative(project.rootDir, absolutePath),
-				newName,
-				oldName,
-			},
-			command: "rename",
-		},
-		journalEnabled: journal,
-		operation: "rename",
+	const outcome = await executeRename(
+		{ ...options, file: absolutePath, verbose: json ? false : verbose },
 		project,
-		rollbackStrategy: async (renameResult) =>
-			rollbackRenameChanges(project, renameResult ?? appliedRename),
-		verify: verify ? "rollback" : "none",
-	});
+		{ extraProjects }
+	);
 	if (outcome.blocked || !outcome.result) {
 		logger.error(
 			"Error: working tree has uncommitted changes. " +
@@ -281,6 +386,7 @@ export interface RenamePlan {
 	writes: {
 		file: string;
 		content?: string;
+		expectedHash?: string;
 		source: boolean;
 		errorIndex: number;
 	}[];
@@ -293,7 +399,20 @@ export async function applyRenamePlan(plan: RenamePlan): Promise<void> {
 	let writeErrors = 0;
 	for (const write of plan.writes) {
 		if (write.source) {
-			await rt.fs.writeFile(write.file, await readWrite(write));
+			try {
+				await rt.fs.writeFile(write.file, await readWrite(write));
+			} catch (error) {
+				if (!(error instanceof StalePlannedWriteError)) {
+					throw error;
+				}
+				plan.result.success = false;
+				plan.result.errors.push({
+					file: write.file,
+					code: "StaleSource",
+					message: error.message,
+				});
+				return;
+			}
 			continue;
 		}
 		try {

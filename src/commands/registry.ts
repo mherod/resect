@@ -176,6 +176,7 @@ export const COMMANDS: CommandDef[] = [
 			"json",
 			"verbose",
 			"project",
+			"position",
 			"workspace",
 			"verify",
 			"no-verify",
@@ -188,10 +189,17 @@ export const COMMANDS: CommandDef[] = [
 				logger.error(`Run '${CLI_NAME} rename --help' for usage`);
 				process.exit(1);
 			}
+			let position: number | undefined;
+			if (values.position !== undefined) {
+				position = /^\d+$/.test(values.position)
+					? Number(values.position)
+					: Number.NaN;
+			}
 			await renameCommand({
 				file,
 				oldName,
 				newName,
+				position,
 				dryRun: values["dry-run"],
 				force: values.force,
 				journal: values.journal,

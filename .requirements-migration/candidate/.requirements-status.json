@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 2,
+  "projectId": "mherod/resect",
+  "requirementsFile": "REQUIREMENTS.md",
+  "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+  "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+  "generatedAt": "2026-12-03T08:45:16Z",
+  "validator": {
+    "name": "generate-requirements",
+    "version": "2.0.0",
+    "contractSha256": "265e8c43e275391358d7211958bde55f731ec3679c96a476535068268e797c63",
+    "structuralValidatorSha256": "8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128"
+  },
+  "validation": {
+    "structure": {
+      "status": "PASS",
+      "receiptId": "STRUCT-20261203-004",
+      "validator": "validate-bdd",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:41:48Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 1
+      },
+      "notes": [
+        "Unmodified installed validate-bdd and assert-canonical passed the final candidate. Validator SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128.",
+        "Exact V1 + DECIDED + P0 membership is unchanged: BATCH-004, MOVE-002, TIDY-001, TIDY-002. Maximum physical line length is 200 Unicode code points.",
+        "Candidate and live paired status-log checks are independently recorded in the migration completion receipt."
+      ]
+    },
+    "documentQuality": {
+      "status": "PASS",
+      "receiptId": "QUALITY-20261203-004",
+      "validator": "verify-requirements-document-quality",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:45:16Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 1
+      },
+      "notes": [
+        "Full review covered all 110 scenarios, 412 clauses, 20 feature areas, 43 product sources, 15 decision rows, both actors, all four actor groups, lifecycle registers and all 15 cross-cutting concerns. See .requirements-migration/reviews/document-quality.md.",
+        "Zero-loss comparison preserves all 104 original scenario IDs, actors, titles, behavior clauses, Delivery/Decision/Priority axes and ordered Sources. Fourteen Fidelity labels and two evidence revisions are refreshed without weakening behavior. Six SRC-043-backed lexical rename scenarios are added.",
+        "Each scenario has one trigger, one observation or mutation boundary, one Then and at most two outcome And clauses. No atomicity waiver, unresolved role/source reference, retired ID or orphan implementation anchor was found.",
+        "LATER/P2 skew accepted: the three deferred provenance scenarios form one optional additive metadata request. Keep their source-backed priority rather than manufacture a balanced distribution."
+      ]
+    },
+    "implementation": {
+      "status": "PASS",
+      "receiptId": "IMPL-20261203-004",
+      "validator": "verify-requirements-static-clause-audit",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:42:50Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 7
+      },
+      "notes": [
+        "Complete report-only audit inspected all 412 Given/When/Then/And clauses against owning code and test assertions at the source commit. The final candidate preserves every audited clause. Detailed evidence: .requirements-migration/reviews/implementation-audit.json.",
+        "Classification: 103 VERIFIED, 7 MISSING, 0 DRIFTED, 0 UNTESTABLE. All four launch-critical scenarios are VERIFIED; no prior VERIFIED scenario regressed and no enforcement was found only at a presentation layer.",
+        "REN-002 through REN-006 are the accepted V1/P1 position-selected lexical rename gap in issue 285. EXPT-001 and EXPT-003 are the explicitly deferred LATER/P2 provenance gap in issue 251. PASS records a complete, consistent audit and satisfied launch-critical set; it does not claim these seven gaps are implemented.",
+        "All 304 distinct evidence locators resolve to existing files and valid line ranges or symbols. All 27 existing BDD anchors resolve to VERIFIED scenarios. Unanchored scenarios use explicit clause-level code and test locators.",
+        "Execution corroboration: exact-source CI https://github.com/mherod/resect/actions/runs/47061396836 completed every check successfully with 1869 passing tests and zero failures across 140 files. No new test execution is claimed for the report-only audit.",
+        "Read-only source and worktree fingerprints match before and after the audit. The migration applied only receipt-backed Fidelity changes and issue-backed additions."
+      ]
+    }
+  },
+  "metrics": {
+    "totalScenarios": 110,
+    "byDelivery": {
+      "V1": 107,
+      "V2": 0,
+      "LATER": 3,
+      "UNSLICED": 0
+    },
+    "byDecision": {
+      "DECIDED": 110,
+      "OPEN": 0
+    },
+    "byPriority": {
+      "P0": 4,
+      "P1": 63,
+      "P2": 43,
+      "P3": 0
+    },
+    "priorityByDelivery": {
+      "V1": {
+        "P0": 4,
+        "P1": 63,
+        "P2": 40,
+        "P3": 0
+      },
+      "V2": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 0
+      },
+      "LATER": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 3,
+        "P3": 0
+      },
+      "UNSLICED": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 0
+      }
+    },
+    "byFidelity": {
+      "VERIFIED": 103,
+      "DRIFTED": 0,
+      "MISSING": 7,
+      "UNTESTABLE": 0
+    },
+    "coverage": {
+      "v1Decided": {
+        "eligible": 107,
+        "verified": 102,
+        "percentage": 95.3
+      },
+      "v1LaunchCritical": {
+        "eligible": 4,
+        "verified": 4,
+        "percentage": 100
+      }
+    }
+  },
+  "v1LaunchCriticalPath": {
+    "computedIds": ["BATCH-004", "MOVE-002", "TIDY-001", "TIDY-002"],
+    "listedIds": ["MOVE-002", "TIDY-001", "TIDY-002", "BATCH-004"],
+    "missingIds": [],
+    "extraIds": [],
+    "duplicateIds": [],
+    "openV1P0BlockerIds": []
+  },
+  "receipts": {
+    "invalidScenarioIds": [],
+    "duplicateScenarioIds": [],
+    "invalidMetadataIds": [],
+    "axisInvariantViolations": [],
+    "missingSourceIds": [],
+    "unresolvedSourceIds": [],
+    "unresolvedActorIds": [],
+    "actorCoverageGaps": [],
+    "lifecycleCoverageGaps": [],
+    "lifecycleNAIds": ["LIFE-NA-001", "LIFE-NA-002", "LIFE-NA-004"],
+    "crossCuttingCoverageGaps": [],
+    "crossCuttingNAIds": [
+      "XC-NA-001",
+      "XC-NA-002",
+      "XC-NA-005",
+      "XC-NA-008",
+      "XC-NA-009"
+    ],
+    "atomicityThresholdIds": [],
+    "atomicityWaiverIds": [],
+    "fidelityNoteMismatchIds": [],
+    "orphanAnchorIds": [],
+    "preamble": {
+      "linesBeforeFirstScenario": 169,
+      "percentageBeforeFirstScenario": 14.1,
+      "warning": false,
+      "disposition": null
+    },
+    "prioritySkew": [
+      {
+        "delivery": "LATER",
+        "tier": "P2",
+        "count": 3,
+        "total": 3,
+        "percentage": 100,
+        "warning": true,
+        "disposition": "The three deferred scenarios describe one optional additive metadata request; none changes safety or launch eligibility. Keep their source-backed P2 priority instead of manufacturing a balanced distribution."
+      }
+    ]
+  },
+  "regressions": [],
+  "retiredScenarioIds": [],
+  "migrationEvidence": {
+    "continuationId": "RESECT-MIG-20261203-285",
+    "manifest": ".requirements-migration/manifest.json",
+    "implementationAudit": ".requirements-migration/reviews/implementation-audit.json",
+    "qualityReview": ".requirements-migration/reviews/document-quality.md",
+    "zeroLossReview": ".requirements-migration/reviews/zero-loss.json",
+    "coverageReport": ".requirements-migration/reviews/coverage-report.md"
+  }
+}

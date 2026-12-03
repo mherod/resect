@@ -205,8 +205,13 @@ export type {
 } from "./commands/package-audit.ts";
 export { auditPackage, packageAuditCommand } from "./commands/package-audit.ts";
 // ── Commands: rename ────────────────────────────────────────────────
-export type { RenameOptions, RenameResult } from "./commands/rename.ts";
+export type {
+	RenameExecutionContext,
+	RenameOptions,
+	RenameResult,
+} from "./commands/rename.ts";
 export {
+	executeRename,
 	renameCommand,
 	renameInSourceFile,
 	renameSymbol,
@@ -275,6 +280,7 @@ export {
 	getImports,
 	isBarrelFile,
 } from "./core/graph.ts";
+export type { RenameRefusalCode } from "./core/lexical-rename.ts";
 // ── Core: mutation failures ─────────────────────────────────────────
 export { MutationExecutionError } from "./core/mutation-pipeline.ts";
 // ── Core: project & graph ───────────────────────────────────────────

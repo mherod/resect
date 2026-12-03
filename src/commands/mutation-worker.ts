@@ -11,6 +11,7 @@ import type {
 } from "./mutation-planning.ts";
 import { loadMutationPlanningGraphs } from "./mutation-planning.ts";
 import { planRenameSymbol } from "./rename.ts";
+import { planRenameBinding } from "./rename-binding.ts";
 
 const MUTATION_SYNTAX_BATCH_SIZE = 16;
 
@@ -57,15 +58,12 @@ async function createPlan(
 			getSourceFile: async (file) => readSyntaxFile(graph, file),
 		};
 		job.args[10] = readSyntaxFile;
-	} else {
+	} else if (job.kind === "rename") {
 		job.args[7] = readSyntaxFile;
 		job.args[8] = graphs;
 		job.args[9] = !compact;
 	}
-	const plan =
-		job.kind === "move"
-			? await planMoveModule(...job.args)
-			: await planRenameSymbol(...job.args);
+	const plan = await createJobPlan(job);
 	if (job.previewOnly) {
 		plan.writes.length = 0;
 		if ("movedContent" in plan) {
@@ -93,6 +91,21 @@ async function createPlan(
 		line: edit.line,
 	}));
 	return { plan, logs };
+}
+
+async function createJobPlan(job: MutationWorkerJob) {
+	switch (job.kind) {
+		case "move":
+			return planMoveModule(...job.args);
+		case "rename":
+			return planRenameSymbol(...job.args);
+		case "rename-binding":
+			return planRenameBinding(...job.args);
+		default: {
+			const exhaustive: never = job;
+			return exhaustive;
+		}
+	}
 }
 
 if (parentPort) {

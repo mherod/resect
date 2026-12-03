@@ -459,19 +459,20 @@ Examples:
 	{
 		name: "rename",
 		usage: "<file> <oldName> <newName>",
-		summary: "Rename an export and update all imports",
+		summary: "Rename an export or a local binding selected by position",
 		cliHelp: `
 Usage: ${CLI_NAME} rename <file> <oldName> <newName> [options]
 
-Rename an exported symbol (class, function, component, type) and update all imports.
+Rename an exported symbol and update all imports, or select a local binding by position.
 
 Arguments:
-  file       Path to the file containing the export
-  oldName    Current name of the export
-  newName    New name for the export
+  file       Path to the source file
+  oldName    Current name of the export or selected local binding
+  newName    New identifier
 
 Options:
   -p, --project   Path to project directory or tsconfig.json
+  --position <offset>  Select a local binding by zero-based UTF-16 offset
   -n, --dry-run   Preview changes without modifying files
   --json          Emit structured edits as JSON (use with --dry-run)
   --force         Allow operation when git worktree has uncommitted changes
@@ -489,14 +490,22 @@ Features:
   • Runs tsc before and after the rename; fails when new type errors appear
   • Handles classes, functions, constants, types, and interfaces
 
+Position mode:
+  Select an identifier in a declaration or reference, preserving property keys.
+  Supports local variables, destructuring, parameters, functions, classes and types.
+  Refuses captures, exports, members, imports, ambiguous or dynamic-scope targets.
+  The file must belong to the selected project; --workspace is not supported.
+  --force never overrides lexical safety. Unchanged names produce no edits/history.
+
 Examples:
   ${CLI_NAME} rename src/components/Button.tsx Button PrimaryButton
   ${CLI_NAME} rename src/utils/api.ts fetchUser getUser --dry-run
   ${CLI_NAME} rename src/types.ts UserDTO User --verbose
   ${CLI_NAME} rename src/types.ts UserDTO User --no-verify
+  ${CLI_NAME} rename src/total.ts count amount --position 22 --dry-run --json
 `,
 		mcpDescription:
-			"Rename an exported symbol (function, class, type, interface, enum, const) in its source file and update every import that references it across the project, including sibling packages when `workspace: true`. Updates both the declaration and all unaliased import bindings; aliased imports (`import { foo as bar }`) are left intact because the local name is already decoupled. Checks for conflicts before mutating: aborts if the new name already exists in the source file or in any importing file's local bindings. Defaults to `dryRun: true`; when `dryRun: false` and `verify: true` (both default) runs `tsc --noEmit` before AND after and returns the diagnostic delta. A dirty worktree is returned as an error unless `force: true`. Returns success, updated reference list, errors, worktree-dirty flag, and (when verified) the typecheck delta.",
+			"Rename an export and its import references, or provide position (zero-based UTF-16 offset inside an identifier) to rename one local binding and its resolved references. Position mode requires oldName to match, preserves shorthand/destructuring property keys, and refuses capture, duplicate or unsupported targets even with force. It supports local variables, parameters, functions, classes and types in the selected project; position cannot be combined with workspace. Omitting position preserves exported-name behavior, including import aliases and optional workspace propagation. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns structured edits, references, refusal codes, recovery status and any diagnostic delta.",
 	},
 	{
 		name: "undo",

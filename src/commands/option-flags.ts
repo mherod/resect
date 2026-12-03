@@ -22,6 +22,7 @@ export const OPTION_FLAGS = {
 	verbose: { type: "boolean" },
 	"dry-run": { type: "boolean", short: "n" },
 	project: { type: "string", short: "p" },
+	position: { type: "string" },
 	type: { type: "string", short: "t" },
 	prefer: { type: "string" },
 	"alias-prefer": { type: "string" },

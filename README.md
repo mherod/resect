@@ -316,7 +316,7 @@ Manifest paths are resolved from the current working directory. Each entry must 
 
 ### `rename <file> <oldName> <newName>`
 
-Rename an exported symbol and update all imports.
+Rename an exported symbol and update all imports, or select one local binding by its source position.
 
 ```bash
 resect rename src/components/Button.tsx Button PrimaryButton --dry-run
@@ -326,6 +326,19 @@ resect rename src/components/Button.tsx Button PrimaryButton --dry-run
 - Updates all named imports across the codebase
 - Updates barrel file re-exports
 - Preserves import aliases (`import { Old as X }` → `import { New as X }`)
+
+Use `--position <offset>` for a local variable, destructured binding, parameter (including catch parameters), non-exported function/class, type alias/interface, or type parameter. The offset is zero-based UTF-16, inside the identifier in either its declaration or a reference. `oldName` must match that binding. For example, the `count` parameter starts at offset 22 in `export function total(count: number) { return count + 1; }`:
+
+```bash
+resect rename src/total.ts count amount --position 22 --dry-run --json
+resect rename src/total.ts count amount --position 22 --journal
+```
+
+Position mode preserves unrelated shadows, comments, strings, labels and property names: `{ count }` becomes `{ count: amount }`, and destructuring keys are preserved in the same way. TypeScript JSDoc stays unchanged; JavaScript targets that require JSDoc edits are refused to protect their type annotations. Preview contains the exact edits used by apply. An unchanged name produces no edits or history. Successful applied renames can be undone with the existing opt-in journal; failed verification restores the source, including outside Git repositories, unless forced-dirty recovery is disabled by the worktree policy.
+
+The file must belong to the selected project and be TS/TSX or configured JS/JSX (including their module extensions). Position mode refuses `--workspace`, imported/exported bindings, members, parameter properties, ambient/namespace/enum declarations, merged/overloaded declarations, and top-level global-script bindings. It conservatively refuses files containing direct `eval` calls (including locally bound evaluators), `with`, catch/`var` binding aliases, or script block functions with ambiguous runtime bindings. Other nested script bindings are supported. Invalid identifiers, captures, duplicate bindings and stale plans return structured refusal codes before writes; `--force` cannot override them.
+
+The library exposes `executeRename(options, project, context?)`, returning the shared mutation outcome; pass a loaded `ProjectConfig` and `position` in `RenameOptions`. MCP accepts the same numeric `position` and defaults to preview. Existing `renameSymbol` callers retain exported-name behavior.
 
 ### `analyze <file>`
 
@@ -801,7 +814,7 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 | Tool | Description |
 |------|-------------|
 | `move` | Move a file and rewrite every import (relative, alias, cross-package barrel) |
-| `rename` | Rename an exported symbol and every import binding across the project |
+| `rename` | Rename an export and its imports, or a local binding selected by `position` |
 | `undo` | Preview or restore the latest or a named journaled operation |
 | `alias` | Normalize import specifiers to `alias`, `relative`, or `shortest` style |
 | `inline` | Inline a pure re-export barrel, retargeting all importers to the canonical source |
@@ -932,6 +945,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--fix` | | Apply suggested fixes (deps, mock-cleanup, test-relocation, naming, tidy) |
 | `--transform` | | Apply AST rewrites from a config during a move; takes a value: `--transform=.resect/transforms.js` |
 | `--batch` | | Apply move pairs from a JSON manifest using one shared project context |
+| `--position` | | Select a local rename target by zero-based UTF-16 source offset |
 | `--extensions` | | File-extension policy for rewritten specifiers: `preserve` or `explicit` |
 | `--type` | `-t` | Filter find results by type: `file`, `export`, or `all` |
 | `--prefer` | | Import-specifier strategy: `alias`, `relative`, or `shortest`. Required by `alias`; optional on `move`, where omitting it preserves each importer's existing style |

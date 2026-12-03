@@ -1,24 +1,62 @@
+import path from "node:path";
 import ts from "typescript";
 import { extractVueScript } from "./vue-sfc.ts";
 
 /** Bind one file's lexical scopes without loading its imports or ambient libraries.
  * This is for local symbol identity, including rename within the declaration
  * file. Cross-file resolution and type verification must use their own seams. */
-export function createFileScopeProgram(
-	filePath: string,
+function fileScopeCompilerOptions(
 	compilerOptions: ts.CompilerOptions
-): ts.Program {
-	const options = {
+): ts.CompilerOptions {
+	return {
 		...compilerOptions,
 		noResolve: true,
 		noLib: true,
 		types: [],
 	};
+}
+
+export function createFileScopeProgram(
+	filePath: string,
+	compilerOptions: ts.CompilerOptions
+): ts.Program {
+	const options = fileScopeCompilerOptions(compilerOptions);
 	const host = ts.createCompilerHost(options, true);
 	const getSourceFile = host.getSourceFile.bind(host);
 	host.getSourceFile = (file, ...args) =>
 		file === filePath ? getSourceFile(file, ...args) : undefined;
 	return ts.createProgram([filePath], options, host);
+}
+
+/** One in-memory file, with the same bounded semantic scope as the program seam.
+ * The caller owns disposal and supplies every snapshot, including virtual edits. */
+export function createFileScopeLanguageService(
+	filePath: string,
+	content: string,
+	compilerOptions: ts.CompilerOptions
+): { service: ts.LanguageService; update: (next: string) => void } {
+	const options = fileScopeCompilerOptions(compilerOptions);
+	let snapshot = ts.ScriptSnapshot.fromString(content);
+	let version = 0;
+	const service = ts.createLanguageService({
+		getCompilationSettings: () => options,
+		getScriptFileNames: () => [filePath],
+		getScriptVersion: () => String(version),
+		getScriptSnapshot: (file) => (file === filePath ? snapshot : undefined),
+		getCurrentDirectory: () => path.dirname(filePath),
+		getDefaultLibFileName: () => "",
+		fileExists: (file) => file === filePath,
+		readFile: (file) =>
+			file === filePath ? snapshot.getText(0, snapshot.getLength()) : undefined,
+		useCaseSensitiveFileNames: () => true,
+	});
+	return {
+		service,
+		update(next) {
+			snapshot = ts.ScriptSnapshot.fromString(next);
+			version++;
+		},
+	};
 }
 
 /**

@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import { logger } from "../cli-logger.ts";
 import { isAnalysisWorkerContext } from "../core/analysis-context.ts";
 import { resolveAnalysisEntrypoint } from "../core/analysis-entrypoint.ts";
@@ -16,6 +17,7 @@ import type { MoveModulePlan, planMoveModule } from "./move-module-plan.ts";
 import { buildMoveGraph } from "./move-workspace.ts";
 import { createMutationPlanningGraph } from "./mutation-graph.ts";
 import type { planRenameSymbol, RenamePlan } from "./rename.ts";
+import type { planRenameBinding } from "./rename-binding.ts";
 
 const mutationWorkerUrl = resolveAnalysisEntrypoint(
 	"./mutation-worker.ts",
@@ -27,6 +29,12 @@ export type MutationPlanningJob =
 	| {
 			kind: "move";
 			args: Parameters<typeof planMoveModule>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
+	| {
+			kind: "rename-binding";
+			args: Parameters<typeof planRenameBinding>;
 			previewOnly?: boolean;
 			compactWrites?: boolean;
 	  }
@@ -64,7 +72,21 @@ export function createCompactStructuredEdit(
 	return edit;
 }
 
-/** Expand compact worker writes one at a time, rejecting stale source spans. */
+export function hashPlannedContent(content: string): string {
+	return createHash("sha256").update(content, "utf16le").digest("hex");
+}
+
+export class StalePlannedWriteError extends Error {
+	constructor(file: string) {
+		super(
+			`Source changed after planning: ${file}. Re-run the rename against its current contents.`
+		);
+		this.name = "StalePlannedWriteError";
+	}
+}
+
+/** Expand compact worker writes one at a time, rejecting stale source spans.
+ * Semantic plans also bind the complete source, including context outside edits. */
 export function createPlannedWriteReader(edits: StructuredEdit[]) {
 	const byFile = new Map<string, StructuredEdit[]>();
 	for (const edit of edits) {
@@ -72,14 +94,25 @@ export function createPlannedWriteReader(edits: StructuredEdit[]) {
 		entries.push(edit);
 		byFile.set(edit.file, entries);
 	}
-	return async (write: { file: string; content?: string }): Promise<string> => {
+	return async (write: {
+		file: string;
+		content?: string;
+		expectedHash?: string;
+	}): Promise<string> => {
+		if (write.content !== undefined && write.expectedHash === undefined) {
+			return write.content;
+		}
+		const original = await getRuntime().fs.readFile(write.file);
+		if (
+			write.expectedHash !== undefined &&
+			hashPlannedContent(original) !== write.expectedHash
+		) {
+			throw new StalePlannedWriteError(write.file);
+		}
 		if (write.content !== undefined) {
 			return write.content;
 		}
-		return applyStructuredEdits(
-			await getRuntime().fs.readFile(write.file),
-			byFile.get(write.file) ?? []
-		);
+		return applyStructuredEdits(original, byFile.get(write.file) ?? []);
 	};
 }
 
@@ -96,7 +129,7 @@ export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "move" }>
 ): Promise<MoveModulePlan>;
 export function runMutationPlanning(
-	job: Extract<MutationPlanningJob, { kind: "rename" }>
+	job: Extract<MutationPlanningJob, { kind: "rename" | "rename-binding" }>
 ): Promise<RenamePlan>;
 export async function runMutationPlanning(
 	job: MutationPlanningJob
@@ -126,6 +159,9 @@ export async function runMutationPlanning(
 export async function loadMutationPlanningGraphs(
 	job: MutationPlanningJob
 ): Promise<DependencyGraph[]> {
+	if (job.kind === "rename-binding") {
+		return [];
+	}
 	const project = job.kind === "move" ? job.args[2] : job.args[3];
 	const source = job.args[0];
 	if (job.kind === "move") {

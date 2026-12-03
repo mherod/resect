@@ -21,7 +21,8 @@ findings, quiet CLI termination when a downstream stdout consumer closes normall
 liveness for long file scans without changing machine-readable or non-interactive output. It also
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
-and deferred literal re-export provenance. Other
+position-selected lexical bindings, and
+deferred literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -73,6 +74,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-040 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/276 | Undo for retained moves after failed verification and truthful journal failure reporting |
 | SRC-041 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/296 | Successful extraction history, recoverable targets, and exact previews |
 | SRC-042 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/284 | Typed parent-hook props and refusal to move hook calls |
+| SRC-043 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/285 | Position-selected lexical rename with binding and property-key safety |
 
 ## Delivery and Decision Register
 
@@ -92,6 +94,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-012 | Journal retained failed plain moves only when opted in. | DECIDED | V1 | SRC-040 | The owner changes move recovery or journaling policy. |
 | DR-013 | Journal successful extractions only when every changed path is recoverable. | DECIDED | V1 | SRC-041 | The owner changes extraction recovery or the Git-backed history contract. |
 | DR-014 | Pass parent hook results as props; keep hook calls in place. | DECIDED | V1 | SRC-042 | The owner authorizes moving hook calls. |
+| DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
 
 ## User Roles
 
@@ -135,6 +138,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Retained failed moves | JOUR-003, JOUR-004, UNDO-001, UNDO-003, UNDO-004 | Retained changes remain undoable; verification and journal failures stay visible. |
 | Extraction recovery | JOUR-005, JOUR-006, EXTR-001, UNDO-001, UNDO-003, UNDO-004, ROLL-001 | Preview and refusal preserve files; recorded successes restore prior contents and created-file absence. |
 | Parent hook extraction | EXTR-002, EXTR-003, EXTR-004 | Extracted children retain parent bindings; hook calls stay in the parent and unsafe selections refuse. |
+| Lexical rename | REN-002, REN-003, REN-004, REN-005, REN-006, REN-007, JOUR-001, UNDO-001, ROLL-001 | Selection, preview, apply, refusal, no-op, and recovery retain binding identity. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
@@ -242,6 +246,72 @@ operation history, and verification boundaries but has no account, tenant, or re
 **Then** existing files contain their pre-run content
 **And** files created after the checkpoint are absent
 
+## Feature: Lexical Binding Rename
+
+### REN-002 — Refactor Consumer — Rename one position-selected lexical binding
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a position identifies one supported local variable, destructured binding, parameter, or non-exported function, class, or type in the selected project
+**When** a Refactor Consumer applies a valid rename to that binding
+**Then** the binding and its resolved references use the new name
+**And** distinct or shadowed bindings retain their names
+
+> **Fidelity note — MISSING:** Search performed: rename command, registry, MCP registration, and tests at 722a2e0. No evidence found: position-selected lexical rename.
+
+### REN-003 — Refactor Consumer — Preserve property keys during a lexical rename
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a selected lexical binding occurs in shorthand object or destructuring syntax alongside unrelated names and text
+**When** a Refactor Consumer applies a rename to that binding
+**Then** the existing property keys are preserved through explicit binding names where needed
+**And** unrelated properties, labels, comments, and strings remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename planning and shorthand handling at 722a2e0. No evidence found: property-preserving position-selected lexical rename.
+
+### REN-004 — Refactor Consumer — Refuse an unsafe lexical rename before writing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a lexical target is unresolved, ambiguous, or unsupported, or its requested name would be invalid, capture another binding, duplicate a binding, or overlap edits
+**When** a Refactor Consumer requests that position-selected rename, including with force
+**Then** the result returns a specific structured refusal
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename target and conflict validation at 722a2e0. No evidence found: position-based lexical target and capture validation.
+
+### REN-005 — Refactor Consumer — Preview exact lexical rename edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a position identifies a supported lexical binding with a valid new name
+**When** a Refactor Consumer previews its rename
+**Then** the result contains the exact planned edits for that binding and its references
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename preview and public surfaces at 722a2e0. No evidence found: exact position-selected lexical rename previews.
+
+### REN-006 — Refactor Consumer — Treat an unchanged lexical name as a no-op
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+
+**Given** a supported position-selected binding already has the requested new name
+**When** a Refactor Consumer requests its rename
+**Then** the result succeeds with no edits
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename execution and tests at 722a2e0. No evidence found: successful position-selected lexical no-op handling.
+
+### REN-007 — Refactor Consumer — Retain exported-name rename as the default
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
+
+**Given** a Refactor Consumer supplies the existing file, old name, and new name without a position selector
+**When** the consumer requests the rename through the CLI, MCP, or library
+**Then** the existing exported-name rename behavior remains available
+**And** consumer-local aliases retain their existing default preservation behavior
+
 ## Feature: Operation Journal and User-Initiated Undo
 
 ### JOUR-001 — Refactor Consumer — Record a successful mutation for later undo
@@ -309,7 +379,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### EXTR-002 — Refactor Consumer — Extract JSX that uses parent hook values
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-042
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-042
 
 **Given** selected JSX reads parent useState values or setters, useMemo results, or useCallback functions
 **When** a Refactor Consumer extracts that JSX into a child component
@@ -317,11 +387,9 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** the original hook calls remain byte-for-byte unchanged and in the same order in the parent
 **And** passed setters and callbacks retain their original parent state ownership
 
-> **Fidelity note — DRIFTED:** Expected: hook-result props. Observed: hook results are blocked. Gap: value capture. Evidence: src/commands/extract-component-analyze.ts@77c6235.
-
 ### EXTR-003 — Refactor Consumer — Preserve hook-value symbol and type identity
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-042
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-042
 
 **Given** selected JSX uses parent hook values alongside shadowed bindings and imported types
 **When** a Refactor Consumer extracts that JSX into a child component
@@ -329,18 +397,14 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** required imported types remain resolvable without introducing implicit any
 **And** bindings declared within the selected JSX remain local to it
 
-> **Fidelity note — DRIFTED:** Expected: typed hook props. Observed: hook results are blocked. Gap: captured symbol types. Evidence: src/commands/extract-component-analyze.ts@77c6235.
-
 ### EXTR-004 — Refactor Consumer — Refuse extraction that moves a hook call
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-042
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-042
 
 **Given** selected JSX contains a hook invocation that extraction would move out of its original context
 **When** a Refactor Consumer requests extraction of that JSX
 **Then** extraction refuses with a reason identifying the hook invocation
 **And** project files and operation history remain unchanged
-
-> **Fidelity note — DRIFTED:** Expected: hook-call refusal. Observed: free-value checks only. Gap: call detection. Evidence: src/commands/extract-component-analyze.ts@77c6235.
 
 ### UNDO-001 — Refactor Consumer — Restore the latest journaled operation
 
@@ -978,7 +1042,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### MOVE-006 — Refactor Consumer — Route a moved export through its declared folder barrel
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-037, SRC-039
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-037, SRC-039
 
 **Given** a destination folder has a barrel targeted by a declared package subpath export
 **When** a Refactor Consumer moves a non-test exported module into that folder
@@ -986,11 +1050,9 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** affected direct and source-barrel consumers use the declared subpath
 **And** the package root gains no unrelated export
 
-> **Fidelity note — DRIFTED:** Expected: folder export. Observed: root export. Gap: target-aware routing. Evidence: src/core/updater.ts#findDestinationBarrel@3c4ddbe.
-
 ### MOVE-007 — Refactor Consumer — Preserve valid imports within the destination package
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-036
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-036
 
 **Given** a moved module imports another exported subpath barrel of its destination package
 **When** a Refactor Consumer applies the move
@@ -998,113 +1060,93 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** the import uses a relative path or a declared package export without inventing an unexported index subpath
 **And** its imported symbol and local binding are preserved
 
-> **Fidelity note — DRIFTED:** Expected: valid self-import. Observed: unexported index alias. Gap: destination scope. Evidence: src/commands/move-plan.ts#updateInternalImports@3c4ddbe.
-
 ### MOVE-008 — Refactor Consumer — Keep moved tests out of automatic barrel exports
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-039
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-039
 
 **Given** a module's source or destination is in a `__tests__` directory or has a `*.test.*` or `*.spec.*` filename
 **When** a Refactor Consumer previews or applies a single or batch move of that module
 **Then** no new destination-barrel export for that module appears in the planned or applied changes
 **And** existing explicit package file and subpath exports are preserved
 
-> **Fidelity note — DRIFTED:** Expected: tests stay out of barrels. Observed: insertion includes tests. Gap: exclusion. Evidence: src/commands/move-module-plan.ts#planMoveModule@dcf7c9d.
-
 ## Feature: Inline Execution Safety
 
 ### INLN-001 — Refactor Consumer — Preserve aliased export identity when inlining
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-030
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-030
 
 **Given** a barrel re-exports a symbol under an alias and a consumer imports that alias with a local binding
 **When** a Refactor Consumer inlines the barrel
 **Then** the direct import names the original exported symbol
 **And** the consumer retains its local binding and type-only status
 
-> **Fidelity note — DRIFTED:** Expected: original symbol. Observed: alias retained. Gap: export identity. Evidence: src/commands/inline.ts#inlineBarrel@3c4ddbe.
-
 ### INLN-002 — Operator — Render JSON after the requested inline execution
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-032
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-032
 
 **Given** an Operator selects JSON output for inline with an explicit apply or dry-run mode
 **When** the inline command completes
 **Then** apply mode has performed the permitted edits while dry-run has changed no files
 **And** standard output contains one machine-readable report describing the actual execution outcome
 
-> **Fidelity note — DRIFTED:** Expected: requested execution. Observed: JSON returns early. Gap: render ordering. Evidence: src/commands/inline.ts#inlineCommand@3c4ddbe.
-
 ### INLN-003 — Refactor Consumer — Refuse unforced inline conflicts before mutation
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-033
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-033
 
 **Given** an inline plan contains conflicts and the consumer has not enabled force
 **When** a Refactor Consumer requests application
 **Then** the operation reports the conflicts and refuses application
 **And** no importer or barrel is changed and no successful mutation is journalled
 
-> **Fidelity note — DRIFTED:** Expected: no writes. Observed: MCP applies a subset. Gap: pre-write refusal. Evidence: src/mcp-tools/mutating.ts#inlineTool@3c4ddbe.
-
 ## Feature: Exceptional Mutation Recovery
 
 ### ROLL-002 — Refactor Consumer — Restore an enabled checkpoint after an apply exception
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-031
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-031
 
 **Given** a mutation has an enabled checkpoint and its apply stage throws after a write
 **When** the mutation fails
 **Then** the affected files are restored to their checkpoint state when restoration succeeds
 **And** the result preserves the original failure and reports whether restoration succeeded
 
-> **Fidelity note — DRIFTED:** Expected: checkpoint recovery. Observed: apply throws outward. Gap: exception handling. Evidence: src/core/mutation-pipeline.ts#runMutation@3c4ddbe.
-
 ### ROLL-003 — Refactor Consumer — Restore an enabled checkpoint after closing verification throws
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-031
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-031
 
 **Given** a workspace mutation has applied edits with checkpoint recovery enabled
 **When** closing workspace verification throws
 **Then** the affected files are restored when restoration succeeds
 **And** the result reports the verification failure and the actual restoration outcome
 
-> **Fidelity note — DRIFTED:** Expected: recovery on verifier throw. Observed: exception escapes. Gap: closing boundary. Evidence: src/core/mutation-pipeline.ts#runMutation@3c4ddbe.
-
 ### ROLL-004 — Refactor Consumer — Settle pending writes before restoring a checkpoint
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-031
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-031
 
 **Given** a failed mutation has other writes already in progress and checkpoint recovery is enabled
 **When** the mutation restores its checkpoint
 **Then** all already-started writes settle before restoration begins
 **And** no write from that mutation changes the restored files after recovery completes
 
-> **Fidelity note — DRIFTED:** Expected: settled writes. Observed: early rejection. Gap: recovery ordering. Evidence: src/core/concurrency.ts#mapConcurrent@3c4ddbe.
-
 ## Feature: Explicit MCP Source Scope
 
 ### NAM-009 — API Consumer — Preserve ignored-file inclusion when applying naming fixes
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** DRIFTED | **Sources:** SRC-034
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-034
 
 **Given** an API Consumer explicitly includes ignored files in an MCP naming request
 **When** the consumer applies the previewed naming fixes against unchanged files
 **Then** application uses the same ignored-file inclusion as the preview
 **And** requests without that option retain the default ignored-file exclusion
 
-> **Fidelity note — DRIFTED:** Expected: preview scope. Observed: apply drops inclusion. Gap: option forwarding. Evidence: src/mcp-tools/read-only.ts#namingTool@3c4ddbe.
-
 ### FIND-001 — API Consumer — Search the exact named TypeScript configuration
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** DRIFTED | **Sources:** SRC-035
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-035
 
 **Given** an API Consumer supplies an existing TypeScript configuration file to MCP find
 **When** the consumer searches for a symbol
 **Then** the search uses that exact configuration and its source membership
 **And** process-isolation sizing uses the same selected scope
 **And** supplying a directory retains directory-based project discovery
-
-> **Fidelity note — DRIFTED:** Expected: exact config scope. Observed: directory discovery. Gap: input normalization. Evidence: src/mcp-tools/read-only.ts#findTool@3c4ddbe.
 
 ## Feature: Literal Re-export Provenance
 
@@ -1117,7 +1159,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 **Then** each corresponding export record includes an optional from field containing the authored module-specifier text
 **And** obtaining the provenance requires no module resolution or additional filesystem reads
 
-> **Fidelity note — MISSING:** Search performed: src/core/scanner.ts#scanExports and src/types/analysis.ts@3c4ddbe. No evidence found: literal source provenance.
+> **Fidelity note — MISSING:** Search performed: src/core/scanner.ts#scanExports and src/types/analysis.ts@722a2e0. No evidence found: literal source provenance.
 
 ### EXPT-002 — API Consumer — Preserve export membership without invented provenance
 
@@ -1137,16 +1179,17 @@ operation history, and verification boundaries but has no account, tenant, or re
 **Then** the corresponding result preserves that provenance field
 **And** existing human-readable output remains unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/analyze.ts and src/commands/find.ts projections@3c4ddbe. No evidence found: forwarded provenance.
+> **Fidelity note — MISSING:** Search performed: src/commands/analyze.ts and src/commands/find.ts projections@722a2e0. No evidence found: forwarded provenance.
 
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261023-001 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261023-001 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-005 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-005 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
-The canonical validator, manual product-contract review, and focused implementation audit are
+The canonical validator, manual product-contract review, and implementation audit are
 independent. Counts, hashes, source commit, validator identities, timestamps, warning dispositions, and
 evidence summaries live only in the derived status artifact. Exact invocations remain in transient task or CI logs.
+The completed migration audit remains archived; the current implementation receipt awaits committed-source review.

@@ -1,0 +1,2839 @@
+{
+  "schemaVersion": 1,
+  "continuationId": "RESECT-MIG-20261203-285",
+  "inventoryCorrection": {
+    "originalOrphanBddStepLines": [24],
+    "correctedOrphanBddStepLines": [],
+    "reason": "Line 24 is an unformatted lowercase conjunction continuing Product Ground Truth prose; it is not a BDD clause. All 104 hashed scenario records are unchanged.",
+    "evidence": "tooling/README.md",
+    "patch": "tooling/migrate-requirements-prose.patch",
+    "correctedToolSha256": "dc4a88323526b3797137f52d41a1a1059a404c645c5df600434ac2e6ed0b70be"
+  },
+  "status": "READY_FOR_CUTOVER",
+  "createdAt": "2026-12-03T08:14:15Z",
+  "source": {
+    "path": "../REQUIREMENTS.md",
+    "sha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+    "format": "CANONICAL_INVALID"
+  },
+  "candidate": {
+    "requirementsPath": "candidate/REQUIREMENTS.md",
+    "statusLogPath": "candidate/.requirements-status.json"
+  },
+  "inventory": {
+    "recordCount": 104,
+    "recordKeys": [
+      "LEGACY-0001-05d8094d",
+      "LEGACY-0002-c16eae6e",
+      "LEGACY-0003-c1a48136",
+      "LEGACY-0004-5fcf948f",
+      "LEGACY-0005-b2ef0d7f",
+      "LEGACY-0006-06627a94",
+      "LEGACY-0007-86c1c363",
+      "LEGACY-0008-3ad68cdb",
+      "LEGACY-0009-d7b263be",
+      "LEGACY-0010-f21d289a",
+      "LEGACY-0011-ece781aa",
+      "LEGACY-0012-0c687c92",
+      "LEGACY-0013-8f72a533",
+      "LEGACY-0014-e4b7b201",
+      "LEGACY-0015-c934b5bb",
+      "LEGACY-0016-d36be0d9",
+      "LEGACY-0017-f95dd22a",
+      "LEGACY-0018-7a8c5442",
+      "LEGACY-0019-8b9f6e85",
+      "LEGACY-0020-131d4687",
+      "LEGACY-0021-d91482ac",
+      "LEGACY-0022-937e738e",
+      "LEGACY-0023-86f87cc7",
+      "LEGACY-0024-68fbc80f",
+      "LEGACY-0025-cb85c510",
+      "LEGACY-0026-a03e3856",
+      "LEGACY-0027-c1cdd3b7",
+      "LEGACY-0028-746e1796",
+      "LEGACY-0029-0444cc94",
+      "LEGACY-0030-02f4106e",
+      "LEGACY-0031-5c1e40cb",
+      "LEGACY-0032-0d0cd913",
+      "LEGACY-0033-0794a160",
+      "LEGACY-0034-7c59aab8",
+      "LEGACY-0035-0a0218bc",
+      "LEGACY-0036-aff7b2ae",
+      "LEGACY-0037-099e6dce",
+      "LEGACY-0038-c4c5171a",
+      "LEGACY-0039-9b59ffe6",
+      "LEGACY-0040-24595580",
+      "LEGACY-0041-8fd0b3e0",
+      "LEGACY-0042-3de3259d",
+      "LEGACY-0043-5e23c101",
+      "LEGACY-0044-615d4373",
+      "LEGACY-0045-db3bb53c",
+      "LEGACY-0046-e468e44f",
+      "LEGACY-0047-542902b2",
+      "LEGACY-0048-38632e9a",
+      "LEGACY-0049-722d0f82",
+      "LEGACY-0050-574483d2",
+      "LEGACY-0051-35800b00",
+      "LEGACY-0052-ab060cda",
+      "LEGACY-0053-e672ea77",
+      "LEGACY-0054-c6edc18e",
+      "LEGACY-0055-8fe9840d",
+      "LEGACY-0056-8633388f",
+      "LEGACY-0057-7bec9b19",
+      "LEGACY-0058-483d8e64",
+      "LEGACY-0059-83cff153",
+      "LEGACY-0060-f0711158",
+      "LEGACY-0061-146838bc",
+      "LEGACY-0062-512410a6",
+      "LEGACY-0063-cf951408",
+      "LEGACY-0064-12cb6925",
+      "LEGACY-0065-02a46922",
+      "LEGACY-0066-66ced349",
+      "LEGACY-0067-4e62a34b",
+      "LEGACY-0068-9ba273f0",
+      "LEGACY-0069-d79401bf",
+      "LEGACY-0070-dbac1a52",
+      "LEGACY-0071-4f8374ff",
+      "LEGACY-0072-909deaf0",
+      "LEGACY-0073-738379a1",
+      "LEGACY-0074-32fcb167",
+      "LEGACY-0075-a3713aad",
+      "LEGACY-0076-be4f7f65",
+      "LEGACY-0077-9f2e805c",
+      "LEGACY-0078-15490b58",
+      "LEGACY-0079-8c803715",
+      "LEGACY-0080-b217caa7",
+      "LEGACY-0081-c7e5ed8b",
+      "LEGACY-0082-45eaab99",
+      "LEGACY-0083-b379bc0f",
+      "LEGACY-0084-dd70dd19",
+      "LEGACY-0085-b0750c5f",
+      "LEGACY-0086-9515711a",
+      "LEGACY-0087-98c14386",
+      "LEGACY-0088-31e9b6d1",
+      "LEGACY-0089-b9c9258c",
+      "LEGACY-0090-fa32caf8",
+      "LEGACY-0091-5861eb45",
+      "LEGACY-0092-ade32015",
+      "LEGACY-0093-b57106f8",
+      "LEGACY-0094-2ea828f6",
+      "LEGACY-0095-5aefb011",
+      "LEGACY-0096-5a571868",
+      "LEGACY-0097-3b75e8a0",
+      "LEGACY-0098-5a3f7a50",
+      "LEGACY-0099-d04b0299",
+      "LEGACY-0100-7f1b6f8e",
+      "LEGACY-0101-49134b44",
+      "LEGACY-0102-2f3ec6c2",
+      "LEGACY-0103-a92f1276",
+      "LEGACY-0104-df98b0de"
+    ],
+    "orphanBddStepLines": []
+  },
+  "records": [
+    {
+      "legacyKey": "LEGACY-0001-05d8094d",
+      "source": {
+        "lineStart": 166,
+        "lineEnd": 174,
+        "sha256": "05d8094d18619512bf8a5063ab8fdf51d17c72f9a2e7facbac6e13c16a6c16c0",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### MOVE-001 — Operator — Move a module with its importers"
+      },
+      "legacy": {
+        "existingId": "MOVE-001",
+        "actor": "Operator",
+        "title": "Move a module with its importers",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0002-c16eae6e",
+      "source": {
+        "lineStart": 175,
+        "lineEnd": 183,
+        "sha256": "c16eae6e3614cac60668bbe40e72c6d8efc03da59208619548a1171ccf866e28",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### MOVE-002 — Operator — Fail a move when an importer cannot be written"
+      },
+      "legacy": {
+        "existingId": "MOVE-002",
+        "actor": "Operator",
+        "title": "Fail a move when an importer cannot be written",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0003-c1a48136",
+      "source": {
+        "lineStart": 184,
+        "lineEnd": 192,
+        "sha256": "c1a48136840ef9dd2841b320aca7c4e1c7c6a7f8af2c950956e4c2e116043a71",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### MOVE-003 — Operator — Keep analysis warnings distinct from write failures"
+      },
+      "legacy": {
+        "existingId": "MOVE-003",
+        "actor": "Operator",
+        "title": "Keep analysis warnings distinct from write failures",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0004-5fcf948f",
+      "source": {
+        "lineStart": 193,
+        "lineEnd": 200,
+        "sha256": "5fcf948fdbe01cf616e1eabe4e9f9adb5f76787064eab72bbcd6802b5d1b4fb6",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### MOVE-004 — Operator — Move a module consumed through import-equals"
+      },
+      "legacy": {
+        "existingId": "MOVE-004",
+        "actor": "Operator",
+        "title": "Move a module consumed through import-equals",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0005-b2ef0d7f",
+      "source": {
+        "lineStart": 201,
+        "lineEnd": 209,
+        "sha256": "b2ef0d7fa5ec54758b1c929b4b2e4914431cedf9c23ef5383240f7ab4bd409d9",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### MOVE-005 — Operator — Stage a successful module move in Git"
+      },
+      "legacy": {
+        "existingId": "MOVE-005",
+        "actor": "Operator",
+        "title": "Stage a successful module move in Git",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0006-06627a94",
+      "source": {
+        "lineStart": 210,
+        "lineEnd": 217,
+        "sha256": "06627a94d69f39d88eb0412b74ff0c3d94d14d1c45719bfe83ed4c30a8084e0e",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### REN-001 — Operator — Rename an identifier exported with export-equals"
+      },
+      "legacy": {
+        "existingId": "REN-001",
+        "actor": "Operator",
+        "title": "Rename an identifier exported with export-equals",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["REN-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0007-86c1c363",
+      "source": {
+        "lineStart": 218,
+        "lineEnd": 226,
+        "sha256": "86c1c3633347d97ff25cf665af10d891aebfb167808b25241594fb59dc7f1452",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### TIDY-001 — Operator — Report changes left applied when rollback is disabled"
+      },
+      "legacy": {
+        "existingId": "TIDY-001",
+        "actor": "Operator",
+        "title": "Report changes left applied when rollback is disabled",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["TIDY-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0008-3ad68cdb",
+      "source": {
+        "lineStart": 227,
+        "lineEnd": 235,
+        "sha256": "3ad68cdb2fc7e1c465218089951e6543be228fc6b38a9966cfa2ea70809a7abf",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### TIDY-002 — Operator — Roll back when closing verification throws"
+      },
+      "legacy": {
+        "existingId": "TIDY-002",
+        "actor": "Operator",
+        "title": "Roll back when closing verification throws",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["TIDY-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0009-d7b263be",
+      "source": {
+        "lineStart": 236,
+        "lineEnd": 244,
+        "sha256": "d7b263bece88a306677ad493453c0b167406a819eff5e5eb3c21ace511a3abab",
+        "feature": "Safe Refactor Mutation and Rollback",
+        "heading": "### ROLL-001 — Operator — Restore content and remove files created by a failed refactor"
+      },
+      "legacy": {
+        "existingId": "ROLL-001",
+        "actor": "Operator",
+        "title": "Restore content and remove files created by a failed refactor",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ROLL-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0010-f21d289a",
+      "source": {
+        "lineStart": 247,
+        "lineEnd": 255,
+        "sha256": "f21d289aa80e2159a7fa0376349ca566ee550be92675739c1074bb67217020ca",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### JOUR-001 — Refactor Consumer — Record a successful mutation for later undo"
+      },
+      "legacy": {
+        "existingId": "JOUR-001",
+        "actor": "Refactor Consumer",
+        "title": "Record a successful mutation for later undo",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["JOUR-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0011-ece781aa",
+      "source": {
+        "lineStart": 256,
+        "lineEnd": 264,
+        "sha256": "ece781aae95d8471325c693a622ac4ef2f8b594f083da8be8c591ff27b8e561c",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### JOUR-002 — Refactor Consumer — Retain a bounded operation history"
+      },
+      "legacy": {
+        "existingId": "JOUR-002",
+        "actor": "Refactor Consumer",
+        "title": "Retain a bounded operation history",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["JOUR-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0012-0c687c92",
+      "source": {
+        "lineStart": 265,
+        "lineEnd": 273,
+        "sha256": "0c687c92895af9140d969d810af8f7e29828f0155e3d6f2673417d5cccddc785",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### JOUR-003 — Refactor Consumer — Retain undo history after move verification fails"
+      },
+      "legacy": {
+        "existingId": "JOUR-003",
+        "actor": "Refactor Consumer",
+        "title": "Retain undo history after move verification fails",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["JOUR-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0013-8f72a533",
+      "source": {
+        "lineStart": 274,
+        "lineEnd": 282,
+        "sha256": "8f72a533d5fc85a2cd5142d1439fe7402e94556141e2ca0c039703a986ce2ed0",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### JOUR-004 — Refactor Consumer — Report journal failure alongside failed verification"
+      },
+      "legacy": {
+        "existingId": "JOUR-004",
+        "actor": "Refactor Consumer",
+        "title": "Report journal failure alongside failed verification",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["JOUR-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0014-e4b7b201",
+      "source": {
+        "lineStart": 283,
+        "lineEnd": 291,
+        "sha256": "e4b7b201c9d6095ce063f2f1eaf17f462f4e21409db4d045c9c7426be3f57bfc",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### JOUR-005 — Refactor Consumer — Record a successful extraction for later undo"
+      },
+      "legacy": {
+        "existingId": "JOUR-005",
+        "actor": "Refactor Consumer",
+        "title": "Record a successful extraction for later undo",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["JOUR-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0015-c934b5bb",
+      "source": {
+        "lineStart": 292,
+        "lineEnd": 300,
+        "sha256": "c934b5bbf1be19e856e6cf4adc0a2a8562726217735e19256141c0527e7f9189",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### JOUR-006 — Refactor Consumer — Refuse extraction without a recoverable journal baseline"
+      },
+      "legacy": {
+        "existingId": "JOUR-006",
+        "actor": "Refactor Consumer",
+        "title": "Refuse extraction without a recoverable journal baseline",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["JOUR-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0016-d36be0d9",
+      "source": {
+        "lineStart": 301,
+        "lineEnd": 309,
+        "sha256": "d36be0d9f791230f20c1c2636e48b01473d7b0cfb6a7f31107ee5b1dbcd7ac7d",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### EXTR-001 — Refactor Consumer — Preview the exact extraction writes"
+      },
+      "legacy": {
+        "existingId": "EXTR-001",
+        "actor": "Refactor Consumer",
+        "title": "Preview the exact extraction writes",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTR-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0017-f95dd22a",
+      "source": {
+        "lineStart": 310,
+        "lineEnd": 321,
+        "sha256": "f95dd22a92631a7e612ec33f954c8ccfdbb054d6114471f22649ba66e3cbfad3",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### EXTR-002 — Refactor Consumer — Extract JSX that uses parent hook values"
+      },
+      "legacy": {
+        "existingId": "EXTR-002",
+        "actor": "Refactor Consumer",
+        "title": "Extract JSX that uses parent hook values",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTR-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0018-7a8c5442",
+      "source": {
+        "lineStart": 322,
+        "lineEnd": 333,
+        "sha256": "7a8c54429dd22731b0188bd1242dcfa9ce9bd63e4b5806c99d1d8473a55f293f",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### EXTR-003 — Refactor Consumer — Preserve hook-value symbol and type identity"
+      },
+      "legacy": {
+        "existingId": "EXTR-003",
+        "actor": "Refactor Consumer",
+        "title": "Preserve hook-value symbol and type identity",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTR-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0019-8b9f6e85",
+      "source": {
+        "lineStart": 334,
+        "lineEnd": 344,
+        "sha256": "8b9f6e85ca6ab64d564d678c4d4195abc1a07390bcb312b92dea96153dfa57bc",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### EXTR-004 — Refactor Consumer — Refuse extraction that moves a hook call"
+      },
+      "legacy": {
+        "existingId": "EXTR-004",
+        "actor": "Refactor Consumer",
+        "title": "Refuse extraction that moves a hook call",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTR-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0020-131d4687",
+      "source": {
+        "lineStart": 345,
+        "lineEnd": 353,
+        "sha256": "131d4687ea5578188db2508fa91560ba595e169b0fa384f367d1ac5f52f53993",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### UNDO-001 — Refactor Consumer — Restore the latest journaled operation"
+      },
+      "legacy": {
+        "existingId": "UNDO-001",
+        "actor": "Refactor Consumer",
+        "title": "Restore the latest journaled operation",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["UNDO-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0021-d91482ac",
+      "source": {
+        "lineStart": 354,
+        "lineEnd": 361,
+        "sha256": "d91482acfec364555e054a5fdc2b3fb83528265efc9041aadacc469d0e51e2a6",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### UNDO-002 — Refactor Consumer — Restore a named journaled operation"
+      },
+      "legacy": {
+        "existingId": "UNDO-002",
+        "actor": "Refactor Consumer",
+        "title": "Restore a named journaled operation",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["UNDO-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0022-937e738e",
+      "source": {
+        "lineStart": 362,
+        "lineEnd": 370,
+        "sha256": "937e738e295529a20054007962c6efdf5014a2063db1366d8eb6fdb95c7b8d0b",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### UNDO-003 — Refactor Consumer — Preview an undo without changing files"
+      },
+      "legacy": {
+        "existingId": "UNDO-003",
+        "actor": "Refactor Consumer",
+        "title": "Preview an undo without changing files",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["UNDO-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0023-86f87cc7",
+      "source": {
+        "lineStart": 371,
+        "lineEnd": 379,
+        "sha256": "86f87cc7d635b50ece349f989eb8129ce02fb6286f9f868cdd975f0c86ed4edb",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### UNDO-004 — Refactor Consumer — Refuse undo over later or unrelated work"
+      },
+      "legacy": {
+        "existingId": "UNDO-004",
+        "actor": "Refactor Consumer",
+        "title": "Refuse undo over later or unrelated work",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["UNDO-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0024-68fbc80f",
+      "source": {
+        "lineStart": 380,
+        "lineEnd": 387,
+        "sha256": "68fbc80f612f55dea0520ceafd2199d8823d13b4d9b7cc2360ba7d378106d927",
+        "feature": "Operation Journal and User-Initiated Undo",
+        "heading": "### UNDO-005 — Refactor Consumer — Refuse undo when no applied entry is available"
+      },
+      "legacy": {
+        "existingId": "UNDO-005",
+        "actor": "Refactor Consumer",
+        "title": "Refuse undo when no applied entry is available",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["UNDO-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0025-cb85c510",
+      "source": {
+        "lineStart": 390,
+        "lineEnd": 398,
+        "sha256": "cb85c510a38fb2bd05bc4150135ff8597e1248fae850c1e5150df2bf94fdc223",
+        "feature": "Project-Wide Defaults",
+        "heading": "### CFG-001 — Operator — Discover the nearest project configuration"
+      },
+      "legacy": {
+        "existingId": "CFG-001",
+        "actor": "Operator",
+        "title": "Discover the nearest project configuration",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CFG-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0026-a03e3856",
+      "source": {
+        "lineStart": 399,
+        "lineEnd": 406,
+        "sha256": "a03e38567a5c0fceb02ef0e13ddfbb68e411f82487c5f447b66afb6428678d2c",
+        "feature": "Project-Wide Defaults",
+        "heading": "### CFG-002 — Operator — Prefer command defaults over global defaults"
+      },
+      "legacy": {
+        "existingId": "CFG-002",
+        "actor": "Operator",
+        "title": "Prefer command defaults over global defaults",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CFG-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0027-c1cdd3b7",
+      "source": {
+        "lineStart": 407,
+        "lineEnd": 414,
+        "sha256": "c1cdd3b76d710efdd0856838e09d34af872e9066f5e16665c4301d0477a685d4",
+        "feature": "Project-Wide Defaults",
+        "heading": "### CFG-003 — Operator — Prefer explicit values over project defaults"
+      },
+      "legacy": {
+        "existingId": "CFG-003",
+        "actor": "Operator",
+        "title": "Prefer explicit values over project defaults",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CFG-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0028-746e1796",
+      "source": {
+        "lineStart": 415,
+        "lineEnd": 423,
+        "sha256": "746e17964fea7f2ee496dfe38c629841b8107b705bd4895a39d29430a3fda603",
+        "feature": "Project-Wide Defaults",
+        "heading": "### CFG-004 — Operator — Reject invalid project configuration before work"
+      },
+      "legacy": {
+        "existingId": "CFG-004",
+        "actor": "Operator",
+        "title": "Reject invalid project configuration before work",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CFG-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0029-0444cc94",
+      "source": {
+        "lineStart": 424,
+        "lineEnd": 432,
+        "sha256": "0444cc940e8990f3393ec96f2d068afed9bb34b6fa107a86cbb4c83332ad4310",
+        "feature": "Project-Wide Defaults",
+        "heading": "### CFG-005 — Operator — Inspect resolved project configuration"
+      },
+      "legacy": {
+        "existingId": "CFG-005",
+        "actor": "Operator",
+        "title": "Inspect resolved project configuration",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CFG-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0030-02f4106e",
+      "source": {
+        "lineStart": 433,
+        "lineEnd": 440,
+        "sha256": "02f4106e44e5735ce7312637ac6ec7dac022b646386064712566d3a5be033b04",
+        "feature": "Project-Wide Defaults",
+        "heading": "### CFG-006 — Operator — Use built-in behavior when configuration is absent"
+      },
+      "legacy": {
+        "existingId": "CFG-006",
+        "actor": "Operator",
+        "title": "Use built-in behavior when configuration is absent",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CFG-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0031-5c1e40cb",
+      "source": {
+        "lineStart": 443,
+        "lineEnd": 450,
+        "sha256": "5c1e40cbef3f75ea788970223c38eed0c8a8f6a778c69fa9de1cab2aba9a9eeb",
+        "feature": "Transform Configuration and Import Preference",
+        "heading": "### TRNS-001 — Operator — Honor an explicit alias preference after transform"
+      },
+      "legacy": {
+        "existingId": "TRNS-001",
+        "actor": "Operator",
+        "title": "Honor an explicit alias preference after transform",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["TRNS-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0032-0d0cd913",
+      "source": {
+        "lineStart": 451,
+        "lineEnd": 458,
+        "sha256": "0d0cd913cadfc501312c197289b00bd2b3b41e05201f12b668ba5b8b607a4c78",
+        "feature": "Transform Configuration and Import Preference",
+        "heading": "### TRNS-002 — Operator — Preserve the relative transform default when preference is omitted"
+      },
+      "legacy": {
+        "existingId": "TRNS-002",
+        "actor": "Operator",
+        "title": "Preserve the relative transform default when preference is omitted",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["TRNS-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0033-0794a160",
+      "source": {
+        "lineStart": 459,
+        "lineEnd": 466,
+        "sha256": "0794a1607240e482e414e3c5eb455dc3211ac7d64914a4c1744fe4a3b28308ed",
+        "feature": "Transform Configuration and Import Preference",
+        "heading": "### TRNS-003 — Transform Config Consumer — Warn before executing a transform config"
+      },
+      "legacy": {
+        "existingId": "TRNS-003",
+        "actor": "Transform Config Consumer",
+        "title": "Warn before executing a transform config",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["TRNS-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0034-7c59aab8",
+      "source": {
+        "lineStart": 469,
+        "lineEnd": 476,
+        "sha256": "7c59aab8fa5d0942257c37858a9faaf7407b827207e3630e721eab75c50e44bf",
+        "feature": "Rewritten Specifier Extension Policy",
+        "heading": "### EXTN-001 — Operator — Preserve each importer's extension convention by default"
+      },
+      "legacy": {
+        "existingId": "EXTN-001",
+        "actor": "Operator",
+        "title": "Preserve each importer's extension convention by default",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTN-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0035-0a0218bc",
+      "source": {
+        "lineStart": 477,
+        "lineEnd": 484,
+        "sha256": "0a0218bcaf8405516622657f46c000d076e0957cb41fd568c0c736103a64fc9b",
+        "feature": "Rewritten Specifier Extension Policy",
+        "heading": "### EXTN-002 — Operator — Emit the target's real extension on request"
+      },
+      "legacy": {
+        "existingId": "EXTN-002",
+        "actor": "Operator",
+        "title": "Emit the target's real extension on request",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTN-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0036-aff7b2ae",
+      "source": {
+        "lineStart": 485,
+        "lineEnd": 493,
+        "sha256": "aff7b2aecba0104fcd9a259112312ab024d0f780394092b2fcc82672d8c491cb",
+        "feature": "Rewritten Specifier Extension Policy",
+        "heading": "### EXTN-003 — Operator — Keep extension policy independent of specifier style"
+      },
+      "legacy": {
+        "existingId": "EXTN-003",
+        "actor": "Operator",
+        "title": "Keep extension policy independent of specifier style",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTN-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0037-099e6dce",
+      "source": {
+        "lineStart": 494,
+        "lineEnd": 501,
+        "sha256": "099e6dce05d704b7b0e5f31978dfe7998fd52c3a5a53c4cf83929a17548fbacc",
+        "feature": "Rewritten Specifier Extension Policy",
+        "heading": "### EXTN-004 — Operator — Warn when explicit extensions cannot compile"
+      },
+      "legacy": {
+        "existingId": "EXTN-004",
+        "actor": "Operator",
+        "title": "Warn when explicit extensions cannot compile",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTN-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0038-c4c5171a",
+      "source": {
+        "lineStart": 502,
+        "lineEnd": 509,
+        "sha256": "c4c5171a82e283bb20a625ea42da1b19aaefe8028e0d346ee86aa2c35744fcfc",
+        "feature": "Rewritten Specifier Extension Policy",
+        "heading": "### EXTN-005 — Operator — Reject an unknown extension policy"
+      },
+      "legacy": {
+        "existingId": "EXTN-005",
+        "actor": "Operator",
+        "title": "Reject an unknown extension policy",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXTN-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0039-9b59ffe6",
+      "source": {
+        "lineStart": 512,
+        "lineEnd": 520,
+        "sha256": "9b59ffe6b67b3893e9f9b70f7f20751350f90cce306b154c086d0358ef88e083",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-001 — Operator — Preview every valid batch move without writing"
+      },
+      "legacy": {
+        "existingId": "BATCH-001",
+        "actor": "Operator",
+        "title": "Preview every valid batch move without writing",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0040-24595580",
+      "source": {
+        "lineStart": 521,
+        "lineEnd": 530,
+        "sha256": "245955806775102d5c67423a84ee9e50bc77f5adaa4d2ca88c4f3488c0ea753f",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-002 — Operator — Apply a batch within one shared verification boundary"
+      },
+      "legacy": {
+        "existingId": "BATCH-002",
+        "actor": "Operator",
+        "title": "Apply a batch within one shared verification boundary",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0041-8fd0b3e0",
+      "source": {
+        "lineStart": 531,
+        "lineEnd": 538,
+        "sha256": "8fd0b3e036b16dd325cfe30700893051af5a3c1ff992cf93eb2590913036b9bf",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-003 — Operator — Let a later move see earlier importer edits"
+      },
+      "legacy": {
+        "existingId": "BATCH-003",
+        "actor": "Operator",
+        "title": "Let a later move see earlier importer edits",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0042-3de3259d",
+      "source": {
+        "lineStart": 539,
+        "lineEnd": 547,
+        "sha256": "3de3259d9437176e04c015a2156e1d4b5bfd453b37100c5f56a864ac41e6d6d0",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-004 — Operator — Report partial batch failure and exit unsuccessfully"
+      },
+      "legacy": {
+        "existingId": "BATCH-004",
+        "actor": "Operator",
+        "title": "Report partial batch failure and exit unsuccessfully",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0043-5e23c101",
+      "source": {
+        "lineStart": 548,
+        "lineEnd": 555,
+        "sha256": "5e23c101bddb875785cb7290becad1e4d165a6169f880647da2dde2ce65d7634",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-005 — Operator — Reject a malformed batch manifest before writing"
+      },
+      "legacy": {
+        "existingId": "BATCH-005",
+        "actor": "Operator",
+        "title": "Reject a malformed batch manifest before writing",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0044-615d4373",
+      "source": {
+        "lineStart": 556,
+        "lineEnd": 564,
+        "sha256": "615d4373ac90c4d712a7b289f492f01483b93caf49d6e9f96ce0ceae9390c5b3",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-006 — API Consumer — Preview MCP batch moves by default"
+      },
+      "legacy": {
+        "existingId": "BATCH-006",
+        "actor": "API Consumer",
+        "title": "Preview MCP batch moves by default",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0045-db3bb53c",
+      "source": {
+        "lineStart": 565,
+        "lineEnd": 572,
+        "sha256": "db3bb53c2c7070239eb7b60ce0910050cd8c84fa5f834b8961bcff993be54639",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-007 — API Consumer — Reject invalid structured batch input"
+      },
+      "legacy": {
+        "existingId": "BATCH-007",
+        "actor": "API Consumer",
+        "title": "Reject invalid structured batch input",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-007"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0046-e468e44f",
+      "source": {
+        "lineStart": 573,
+        "lineEnd": 580,
+        "sha256": "e468e44f65103a7da5aee11188d079a4235ad76bd64f7ab9076a9698e9bf8377",
+        "feature": "Shared-Context Batch Move",
+        "heading": "### BATCH-008 — Operator — Stage every successful Git batch move"
+      },
+      "legacy": {
+        "existingId": "BATCH-008",
+        "actor": "Operator",
+        "title": "Stage every successful Git batch move",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BATCH-008"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0047-542902b2",
+      "source": {
+        "lineStart": 583,
+        "lineEnd": 591,
+        "sha256": "542902b2181a2521d9e7a453c741d2940ffc63ad83cbeda100a581646272062b",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-001 — Naming Consumer — Audit every filename against an explicit target casing"
+      },
+      "legacy": {
+        "existingId": "NAM-001",
+        "actor": "Naming Consumer",
+        "title": "Audit every filename against an explicit target casing",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0048-38632e9a",
+      "source": {
+        "lineStart": 592,
+        "lineEnd": 601,
+        "sha256": "38632e9ac30db56f5ace6002587c41a6c62849e2a4e150886933ba0588d4c8ca",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-002 — Operator — Apply explicit filename casing safely"
+      },
+      "legacy": {
+        "existingId": "NAM-002",
+        "actor": "Operator",
+        "title": "Apply explicit filename casing safely",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0049-722d0f82",
+      "source": {
+        "lineStart": 602,
+        "lineEnd": 610,
+        "sha256": "722d0f82e31231a214e5a5eeedec14990bdf96f4a02d28b8ed1413b7244e2c10",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-003 — Naming Consumer — Ignore majority threshold with explicit target casing"
+      },
+      "legacy": {
+        "existingId": "NAM-003",
+        "actor": "Naming Consumer",
+        "title": "Ignore majority threshold with explicit target casing",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0050-574483d2",
+      "source": {
+        "lineStart": 611,
+        "lineEnd": 619,
+        "sha256": "574483d23cd20f610590f4cad85fa763d30e52012841d66ed0c63e1aa4f79aae",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-004 — Naming Consumer — Exclude valid framework-convention filenames from casing findings"
+      },
+      "legacy": {
+        "existingId": "NAM-004",
+        "actor": "Naming Consumer",
+        "title": "Exclude valid framework-convention filenames from casing findings",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0051-35800b00",
+      "source": {
+        "lineStart": 620,
+        "lineEnd": 628,
+        "sha256": "35800b00ddac01dcd28964521fc55feb8a45fb6817728d7c1042e5e21d4f072d",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-005 — Operator — Prevent no-op and framework-convention rename attempts"
+      },
+      "legacy": {
+        "existingId": "NAM-005",
+        "actor": "Operator",
+        "title": "Prevent no-op and framework-convention rename attempts",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0052-ab060cda",
+      "source": {
+        "lineStart": 629,
+        "lineEnd": 637,
+        "sha256": "ab060cdaf7b10225dee89306d47a244a6a87d67d9fa5fe06d922716361138894",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-006 — Naming Consumer — Infer a directory convention only from filenames that express one"
+      },
+      "legacy": {
+        "existingId": "NAM-006",
+        "actor": "Naming Consumer",
+        "title": "Infer a directory convention only from filenames that express one",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0053-e672ea77",
+      "source": {
+        "lineStart": 638,
+        "lineEnd": 646,
+        "sha256": "e672ea77de71c2db5e27c2f2f80fac5b2bfdc87303cdf3c721060eee18529b2a",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-007 — Naming Consumer — Report the sample a directory convention was inferred from"
+      },
+      "legacy": {
+        "existingId": "NAM-007",
+        "actor": "Naming Consumer",
+        "title": "Report the sample a directory convention was inferred from",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-007"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0054-c6edc18e",
+      "source": {
+        "lineStart": 647,
+        "lineEnd": 654,
+        "sha256": "c6edc18e43cc66698a74ec1b182701ddd7a63e13007a4f83fffc7ccbe6a4bc30",
+        "feature": "Explicit Filename Casing",
+        "heading": "### NAM-008 — Operator — Exclude deliberately prefixed filenames from casing findings"
+      },
+      "legacy": {
+        "existingId": "NAM-008",
+        "actor": "Operator",
+        "title": "Exclude deliberately prefixed filenames from casing findings",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-008"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0055-8fe9840d",
+      "source": {
+        "lineStart": 657,
+        "lineEnd": 665,
+        "sha256": "8fe9840dca5a624caadd55ae09561093ba93bb436a3b1010b55500168c7e15f4",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-001 — Operator — Exclude configured build output from source metrics"
+      },
+      "legacy": {
+        "existingId": "AUDIT-001",
+        "actor": "Operator",
+        "title": "Exclude configured build output from source metrics",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0056-8633388f",
+      "source": {
+        "lineStart": 666,
+        "lineEnd": 673,
+        "sha256": "8633388f4bc244790ca293a65f8fc4b32fc6ef244ad7363697ade36b4da622c2",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-002 — Operator — Attribute a generated import target to one source counterpart"
+      },
+      "legacy": {
+        "existingId": "AUDIT-002",
+        "actor": "Operator",
+        "title": "Attribute a generated import target to one source counterpart",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0057-7bec9b19",
+      "source": {
+        "lineStart": 674,
+        "lineEnd": 681,
+        "sha256": "7bec9b19f76a2af70aac7182cffffc4007d386a2ade66d673062b255e25cbb02",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-003 — Operator — Avoid an ambiguous generated import mapping"
+      },
+      "legacy": {
+        "existingId": "AUDIT-003",
+        "actor": "Operator",
+        "title": "Avoid an ambiguous generated import mapping",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0058-483d8e64",
+      "source": {
+        "lineStart": 682,
+        "lineEnd": 690,
+        "sha256": "483d8e647e0e5604d767cfeabe468e4c107c67aa6b5c7ad5fe9005cab2555e2f",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-004 — API Consumer — Inspect generated-output exclusions"
+      },
+      "legacy": {
+        "existingId": "AUDIT-004",
+        "actor": "API Consumer",
+        "title": "Inspect generated-output exclusions",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0059-83cff153",
+      "source": {
+        "lineStart": 691,
+        "lineEnd": 698,
+        "sha256": "83cff1538295388032dfe2122a86b72c33ac7ffed9c1e043f0b4f7cc3b35f9f8",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-005 — Operator — Exclude version-control-ignored files from architecture analysis"
+      },
+      "legacy": {
+        "existingId": "AUDIT-005",
+        "actor": "Operator",
+        "title": "Exclude version-control-ignored files from architecture analysis",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0060-f0711158",
+      "source": {
+        "lineStart": 699,
+        "lineEnd": 706,
+        "sha256": "f0711158e197f9b32ecbaba51e45c05eddb87a9185a55aa35bcae6b85fe33849",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-006 — Operator — Learn why analysed files were excluded as non-source"
+      },
+      "legacy": {
+        "existingId": "AUDIT-006",
+        "actor": "Operator",
+        "title": "Learn why analysed files were excluded as non-source",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0061-146838bc",
+      "source": {
+        "lineStart": 707,
+        "lineEnd": 714,
+        "sha256": "146838bc3ce3a15aa4069120cd949c6c32ba5d91a7eb8f2af5245a35489bca63",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-007 — Operator — Audit ignored output on request"
+      },
+      "legacy": {
+        "existingId": "AUDIT-007",
+        "actor": "Operator",
+        "title": "Audit ignored output on request",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-007"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0062-512410a6",
+      "source": {
+        "lineStart": 715,
+        "lineEnd": 723,
+        "sha256": "512410a69ea1e600a2768f7712e16bed0f425d2debfa92e8777721161427fa0d",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-008 — Operator — Analyse every file when version-control status is unavailable"
+      },
+      "legacy": {
+        "existingId": "AUDIT-008",
+        "actor": "Operator",
+        "title": "Analyse every file when version-control status is unavailable",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-008"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0063-cf951408",
+      "source": {
+        "lineStart": 724,
+        "lineEnd": 731,
+        "sha256": "cf9514087c1d91360d4760799f2095c620cb0ccb64d542f296e6c9f03f35a9bf",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-009 — Analysis Consumer — Exclude version-control-ignored files from every architecture report"
+      },
+      "legacy": {
+        "existingId": "AUDIT-009",
+        "actor": "Analysis Consumer",
+        "title": "Exclude version-control-ignored files from every architecture report",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-009"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0064-12cb6925",
+      "source": {
+        "lineStart": 732,
+        "lineEnd": 739,
+        "sha256": "12cb69256dc01c3c505f09f4b6e21a3b7c57f352908c4be90a7161a611fbe412",
+        "feature": "Source-Focused Audit Metrics",
+        "heading": "### AUDIT-010 — Analysis Consumer — Keep an ignored consumer from concealing a dead export"
+      },
+      "legacy": {
+        "existingId": "AUDIT-010",
+        "actor": "Analysis Consumer",
+        "title": "Keep an ignored consumer from concealing a dead export",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["AUDIT-010"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0065-02a46922",
+      "source": {
+        "lineStart": 742,
+        "lineEnd": 750,
+        "sha256": "02a469220861c89ed6d6cd09ea828e2f9d7e301160144765d5223a686b73a4f8",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-001 — Analysis Consumer — Exclude Next-generated type artifacts from source analysis"
+      },
+      "legacy": {
+        "existingId": "ANLY-001",
+        "actor": "Analysis Consumer",
+        "title": "Exclude Next-generated type artifacts from source analysis",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0066-66ced349",
+      "source": {
+        "lineStart": 751,
+        "lineEnd": 760,
+        "sha256": "66ced34921aaba802118dee2d7680dddaccb97d416bf021bf42d5a799355513b",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-002 — Analysis Consumer — Inspect framework-generated exclusions"
+      },
+      "legacy": {
+        "existingId": "ANLY-002",
+        "actor": "Analysis Consumer",
+        "title": "Inspect framework-generated exclusions",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0067-4e62a34b",
+      "source": {
+        "lineStart": 761,
+        "lineEnd": 769,
+        "sha256": "4e62a34b17ad1c18b152b5092d7a89fd09489140dd1fa4cd780bd930384a4dcf",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-003 — Analysis Consumer — Protect framework convention entrypoints from delete advice"
+      },
+      "legacy": {
+        "existingId": "ANLY-003",
+        "actor": "Analysis Consumer",
+        "title": "Protect framework convention entrypoints from delete advice",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0068-9ba273f0",
+      "source": {
+        "lineStart": 770,
+        "lineEnd": 778,
+        "sha256": "9ba273f01ab8e6120d9aa10ce1ab4783460efffb1701561ddfd0232637183787",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-004 — Analysis Consumer — Configure an external entrypoint convention"
+      },
+      "legacy": {
+        "existingId": "ANLY-004",
+        "actor": "Analysis Consumer",
+        "title": "Configure an external entrypoint convention",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0069-d79401bf",
+      "source": {
+        "lineStart": 779,
+        "lineEnd": 788,
+        "sha256": "d79401bf6df7d95f3b3ab3f76b5b6c15488e617ea6ef947965f1bfdcca15e5a5",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-005 — Analysis Consumer — Protect package public API exports from delete advice"
+      },
+      "legacy": {
+        "existingId": "ANLY-005",
+        "actor": "Analysis Consumer",
+        "title": "Protect package public API exports from delete advice",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0070-dbac1a52",
+      "source": {
+        "lineStart": 789,
+        "lineEnd": 797,
+        "sha256": "dbac1a52b36d737d777a07943ecb1de2dfdfb814d1fb43215dc9047c16525f65",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-006 — Analysis Consumer — Withhold destructive advice when package entrypoint tracing is incomplete"
+      },
+      "legacy": {
+        "existingId": "ANLY-006",
+        "actor": "Analysis Consumer",
+        "title": "Withhold destructive advice when package entrypoint tracing is incomplete",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0071-4f8374ff",
+      "source": {
+        "lineStart": 798,
+        "lineEnd": 806,
+        "sha256": "4f8374ff7a803a4dfbd14a184de51a6e379c676dbd15d2180e199bc6188c30d3",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-007 — Analysis Consumer — Treat an existing stylesheet import as a resolvable asset"
+      },
+      "legacy": {
+        "existingId": "ANLY-007",
+        "actor": "Analysis Consumer",
+        "title": "Treat an existing stylesheet import as a resolvable asset",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-007"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0072-909deaf0",
+      "source": {
+        "lineStart": 807,
+        "lineEnd": 814,
+        "sha256": "909deaf09499d0d7a74af17d3170658bfd0f8bf1cd8da2ba0cc87be2fb32a08a",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-008 — Analysis Consumer — Report a missing relative stylesheet"
+      },
+      "legacy": {
+        "existingId": "ANLY-008",
+        "actor": "Analysis Consumer",
+        "title": "Report a missing relative stylesheet",
+        "priority": null,
+        "markers": ["VERIFIED", "MISSING"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-008"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0073-738379a1",
+      "source": {
+        "lineStart": 815,
+        "lineEnd": 822,
+        "sha256": "738379a1122a3a3f17175dbaeab6f3e954fb6d6bf2a6a382b8c6c4775aa782c8",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-009 — Analysis Consumer — Classify a bare package stylesheet as external"
+      },
+      "legacy": {
+        "existingId": "ANLY-009",
+        "actor": "Analysis Consumer",
+        "title": "Classify a bare package stylesheet as external",
+        "priority": null,
+        "markers": ["VERIFIED", "MISSING"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-009"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0074-32fcb167",
+      "source": {
+        "lineStart": 823,
+        "lineEnd": 831,
+        "sha256": "32fcb167841c73264eac14f6957a5051a1aa09488e9cd52f6d043b786e0a4862",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-010 — Analysis Consumer — Surface a transitively dead export chain"
+      },
+      "legacy": {
+        "existingId": "ANLY-010",
+        "actor": "Analysis Consumer",
+        "title": "Surface a transitively dead export chain",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-010"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0075-a3713aad",
+      "source": {
+        "lineStart": 832,
+        "lineEnd": 839,
+        "sha256": "a3713aad9634926c67a1f3712cdaddb1a4ef1c19ca1115e4e5fe2558b28b72d3",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-011 — Analysis Consumer — Keep a dependency shared with a live entrypoint live"
+      },
+      "legacy": {
+        "existingId": "ANLY-011",
+        "actor": "Analysis Consumer",
+        "title": "Keep a dependency shared with a live entrypoint live",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-011"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0076-be4f7f65",
+      "source": {
+        "lineStart": 840,
+        "lineEnd": 847,
+        "sha256": "be4f7f651e19bfda7c711754e1ce61dce2cf89e364787f0aec68ef91ea0e566a",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-012 — Analysis Consumer — Report an unreachable import cycle"
+      },
+      "legacy": {
+        "existingId": "ANLY-012",
+        "actor": "Analysis Consumer",
+        "title": "Report an unreachable import cycle",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-012"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0077-9f2e805c",
+      "source": {
+        "lineStart": 848,
+        "lineEnd": 857,
+        "sha256": "9f2e805c7ba02ca18306cc73eb73117c01a8f0b72cc91facae2871d80c833f6a",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-013 — Analysis Consumer — Keep a package binary's module tree live without publishing it"
+      },
+      "legacy": {
+        "existingId": "ANLY-013",
+        "actor": "Analysis Consumer",
+        "title": "Keep a package binary's module tree live without publishing it",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-013"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0078-15490b58",
+      "source": {
+        "lineStart": 858,
+        "lineEnd": 865,
+        "sha256": "15490b58b0273d5cc7b621e2bc165717738c80d5ad71db911b673dcc9181b149",
+        "feature": "Source Analysis Scope and Public API Safety",
+        "heading": "### ANLY-014 — Analysis Consumer — Withhold destructive advice when a bin target cannot be resolved"
+      },
+      "legacy": {
+        "existingId": "ANLY-014",
+        "actor": "Analysis Consumer",
+        "title": "Withhold destructive advice when a bin target cannot be resolved",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ANLY-014"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0079-8c803715",
+      "source": {
+        "lineStart": 868,
+        "lineEnd": 876,
+        "sha256": "8c803715ec8c9a7364e1dec8dce1ada540e8ffa7ab39773706619c365f7e5942",
+        "feature": "Framework-Aware Barrel Analysis",
+        "heading": "### BARL-001 — Analysis Consumer — Scope unused findings around framework metadata entrypoints"
+      },
+      "legacy": {
+        "existingId": "BARL-001",
+        "actor": "Analysis Consumer",
+        "title": "Scope unused findings around framework metadata entrypoints",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BARL-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0080-b217caa7",
+      "source": {
+        "lineStart": 877,
+        "lineEnd": 884,
+        "sha256": "b217caa75e0273f4e6ceb286111943a1acf362ec688e2b9bcb3f7cff0321199e",
+        "feature": "Framework-Aware Barrel Analysis",
+        "heading": "### BARL-002 — Analysis Consumer — Preserve framework metadata barrels in structural inventory"
+      },
+      "legacy": {
+        "existingId": "BARL-002",
+        "actor": "Analysis Consumer",
+        "title": "Preserve framework metadata barrels in structural inventory",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["BARL-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0081-c7e5ed8b",
+      "source": {
+        "lineStart": 887,
+        "lineEnd": 895,
+        "sha256": "c7e5ed8be9babc4eee6a23c2479d51939a894eb4bed165e57baa4769da3ef1b6",
+        "feature": "CLI Stream Lifecycle",
+        "heading": "### CLI-001 — Operator — End an intentionally shortened stdout pipeline quietly"
+      },
+      "legacy": {
+        "existingId": "CLI-001",
+        "actor": "Operator",
+        "title": "End an intentionally shortened stdout pipeline quietly",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0082-45eaab99",
+      "source": {
+        "lineStart": 896,
+        "lineEnd": 904,
+        "sha256": "45eaab991ae41608cdea4b2fa1e6186548290a963cb2183f86968a4489b3e3bf",
+        "feature": "CLI Stream Lifecycle",
+        "heading": "### CLI-002 — Operator — Preserve unexpected stream failures"
+      },
+      "legacy": {
+        "existingId": "CLI-002",
+        "actor": "Operator",
+        "title": "Preserve unexpected stream failures",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0083-b379bc0f",
+      "source": {
+        "lineStart": 907,
+        "lineEnd": 915,
+        "sha256": "b379bc0f5a70f242f7e605598ffa070a250fd7b3b92df2be60945415c8ea1df6",
+        "feature": "CLI Scan Progress",
+        "heading": "### CLI-003 — Operator — Observe progress during an interactive file scan"
+      },
+      "legacy": {
+        "existingId": "CLI-003",
+        "actor": "Operator",
+        "title": "Observe progress during an interactive file scan",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0084-dd70dd19",
+      "source": {
+        "lineStart": 916,
+        "lineEnd": 924,
+        "sha256": "dd70dd1971049823fb73f73317bf3854aadbfe14ee29c6c9df81665087ad9012",
+        "feature": "CLI Scan Progress",
+        "heading": "### CLI-004 — Operator — Keep JSON scans progress-free"
+      },
+      "legacy": {
+        "existingId": "CLI-004",
+        "actor": "Operator",
+        "title": "Keep JSON scans progress-free",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0085-b0750c5f",
+      "source": {
+        "lineStart": 925,
+        "lineEnd": 932,
+        "sha256": "b0750c5ff641c2d44759e4b44fd0c585f4ff03f7a04fd5e40f3c039d6b73d12e",
+        "feature": "CLI Scan Progress",
+        "heading": "### CLI-005 — Operator — Keep non-interactive scans progress-free"
+      },
+      "legacy": {
+        "existingId": "CLI-005",
+        "actor": "Operator",
+        "title": "Keep non-interactive scans progress-free",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-005"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0086-9515711a",
+      "source": {
+        "lineStart": 935,
+        "lineEnd": 942,
+        "sha256": "9515711a82604d6878381d5bb319051b932636b1928d4488ff32f6ec1f689232",
+        "feature": "Machine-Readable Analysis Output",
+        "heading": "### CLI-006 — Operator — Request machine-readable analysis output"
+      },
+      "legacy": {
+        "existingId": "CLI-006",
+        "actor": "Operator",
+        "title": "Request machine-readable analysis output",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0087-98c14386",
+      "source": {
+        "lineStart": 943,
+        "lineEnd": 950,
+        "sha256": "98c14386ae6815da7666315a4089cc727b7ed4e3510da03fb32cab0343a19953",
+        "feature": "Machine-Readable Analysis Output",
+        "heading": "### CLI-007 — Operator — Keep the default analysis report human-readable"
+      },
+      "legacy": {
+        "existingId": "CLI-007",
+        "actor": "Operator",
+        "title": "Keep the default analysis report human-readable",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["CLI-007"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0088-31e9b6d1",
+      "source": {
+        "lineStart": 953,
+        "lineEnd": 960,
+        "sha256": "31e9b6d1c5db752378cc290d34e0027cc2d5821f24b344055e288c70e331df67",
+        "feature": "Duplicate Declaration Detection",
+        "heading": "### SIM-001 — Analysis Consumer — Report genuinely duplicated declarations"
+      },
+      "legacy": {
+        "existingId": "SIM-001",
+        "actor": "Analysis Consumer",
+        "title": "Report genuinely duplicated declarations",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["SIM-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0089-b9c9258c",
+      "source": {
+        "lineStart": 961,
+        "lineEnd": 968,
+        "sha256": "b9c9258cb7798ae0cbe3ac0dbfff66807a47a2de85ec77118d5d3e2210d0a0cd",
+        "feature": "Duplicate Declaration Detection",
+        "heading": "### SIM-002 — Analysis Consumer — Withhold a duplicate verdict from a shared shape alone"
+      },
+      "legacy": {
+        "existingId": "SIM-002",
+        "actor": "Analysis Consumer",
+        "title": "Withhold a duplicate verdict from a shared shape alone",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["SIM-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0090-fa32caf8",
+      "source": {
+        "lineStart": 969,
+        "lineEnd": 976,
+        "sha256": "fa32caf8b1648013a0dc37118113b8953adfe3fd105d01b91cea23ebf2dbdd82",
+        "feature": "Duplicate Declaration Detection",
+        "heading": "### SIM-003 — Analysis Consumer — Describe a verdict by the evidence that produced it"
+      },
+      "legacy": {
+        "existingId": "SIM-003",
+        "actor": "Analysis Consumer",
+        "title": "Describe a verdict by the evidence that produced it",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["SIM-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0091-5861eb45",
+      "source": {
+        "lineStart": 979,
+        "lineEnd": 990,
+        "sha256": "5861eb450845b9d927bb19b50615ad3225b798038c216ec7a8b843e20681564b",
+        "feature": "Declared Package Subpaths",
+        "heading": "### MOVE-006 — Refactor Consumer — Route a moved export through its declared folder barrel"
+      },
+      "legacy": {
+        "existingId": "MOVE-006",
+        "actor": "Refactor Consumer",
+        "title": "Route a moved export through its declared folder barrel",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-006"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0092-ade32015",
+      "source": {
+        "lineStart": 991,
+        "lineEnd": 1002,
+        "sha256": "ade32015dacc15ae3d8de5e55eea49b85724db0b53110133e8f1d0011c943276",
+        "feature": "Declared Package Subpaths",
+        "heading": "### MOVE-007 — Refactor Consumer — Preserve valid imports within the destination package"
+      },
+      "legacy": {
+        "existingId": "MOVE-007",
+        "actor": "Refactor Consumer",
+        "title": "Preserve valid imports within the destination package",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-007"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0093-b57106f8",
+      "source": {
+        "lineStart": 1003,
+        "lineEnd": 1013,
+        "sha256": "b57106f82cbb3a184247b6baffd90f89fdfa9c922f99771bc86224be829b9aa7",
+        "feature": "Declared Package Subpaths",
+        "heading": "### MOVE-008 — Refactor Consumer — Keep moved tests out of automatic barrel exports"
+      },
+      "legacy": {
+        "existingId": "MOVE-008",
+        "actor": "Refactor Consumer",
+        "title": "Keep moved tests out of automatic barrel exports",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["MOVE-008"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0094-2ea828f6",
+      "source": {
+        "lineStart": 1016,
+        "lineEnd": 1026,
+        "sha256": "2ea828f6a72edfb922b70da7143073be39a817998cec20477cd00b0bbe21e14c",
+        "feature": "Inline Execution Safety",
+        "heading": "### INLN-001 — Refactor Consumer — Preserve aliased export identity when inlining"
+      },
+      "legacy": {
+        "existingId": "INLN-001",
+        "actor": "Refactor Consumer",
+        "title": "Preserve aliased export identity when inlining",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["INLN-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0095-5aefb011",
+      "source": {
+        "lineStart": 1027,
+        "lineEnd": 1037,
+        "sha256": "5aefb0111953fa2c5549ca494d995a51913bc3b4224930950c4bc6a7d5d9a76e",
+        "feature": "Inline Execution Safety",
+        "heading": "### INLN-002 — Operator — Render JSON after the requested inline execution"
+      },
+      "legacy": {
+        "existingId": "INLN-002",
+        "actor": "Operator",
+        "title": "Render JSON after the requested inline execution",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["INLN-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0096-5a571868",
+      "source": {
+        "lineStart": 1038,
+        "lineEnd": 1048,
+        "sha256": "5a571868a6af1ac291f58fa3ae2c128a5cde3657775215b5ef123cfca4011991",
+        "feature": "Inline Execution Safety",
+        "heading": "### INLN-003 — Refactor Consumer — Refuse unforced inline conflicts before mutation"
+      },
+      "legacy": {
+        "existingId": "INLN-003",
+        "actor": "Refactor Consumer",
+        "title": "Refuse unforced inline conflicts before mutation",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["INLN-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0097-3b75e8a0",
+      "source": {
+        "lineStart": 1051,
+        "lineEnd": 1061,
+        "sha256": "3b75e8a0dac551ea3c86d5318bee2e2dc9d258826a4b9142f1f95fbdc401cf05",
+        "feature": "Exceptional Mutation Recovery",
+        "heading": "### ROLL-002 — Refactor Consumer — Restore an enabled checkpoint after an apply exception"
+      },
+      "legacy": {
+        "existingId": "ROLL-002",
+        "actor": "Refactor Consumer",
+        "title": "Restore an enabled checkpoint after an apply exception",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ROLL-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0098-5a3f7a50",
+      "source": {
+        "lineStart": 1062,
+        "lineEnd": 1072,
+        "sha256": "5a3f7a504ef41e9fb917b065ea4067d923377f005790c1a6addc184688e8dfe1",
+        "feature": "Exceptional Mutation Recovery",
+        "heading": "### ROLL-003 — Refactor Consumer — Restore an enabled checkpoint after closing verification throws"
+      },
+      "legacy": {
+        "existingId": "ROLL-003",
+        "actor": "Refactor Consumer",
+        "title": "Restore an enabled checkpoint after closing verification throws",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ROLL-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0099-d04b0299",
+      "source": {
+        "lineStart": 1073,
+        "lineEnd": 1083,
+        "sha256": "d04b02996ac459a38ab8c0581d81a65fd71cc6e0b02e8e83917bfb42e97452c9",
+        "feature": "Exceptional Mutation Recovery",
+        "heading": "### ROLL-004 — Refactor Consumer — Settle pending writes before restoring a checkpoint"
+      },
+      "legacy": {
+        "existingId": "ROLL-004",
+        "actor": "Refactor Consumer",
+        "title": "Settle pending writes before restoring a checkpoint",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["ROLL-004"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0100-7f1b6f8e",
+      "source": {
+        "lineStart": 1086,
+        "lineEnd": 1096,
+        "sha256": "7f1b6f8e47d9b507a1a5fcd3abb25a8beef4134eeb85569974e82cbaab272470",
+        "feature": "Explicit MCP Source Scope",
+        "heading": "### NAM-009 — API Consumer — Preserve ignored-file inclusion when applying naming fixes"
+      },
+      "legacy": {
+        "existingId": "NAM-009",
+        "actor": "API Consumer",
+        "title": "Preserve ignored-file inclusion when applying naming fixes",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["NAM-009"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0101-49134b44",
+      "source": {
+        "lineStart": 1097,
+        "lineEnd": 1108,
+        "sha256": "49134b440f8952866c40d73680ffc8dafcfbe7699a6f1a8942699a2e437865a1",
+        "feature": "Explicit MCP Source Scope",
+        "heading": "### FIND-001 — API Consumer — Search the exact named TypeScript configuration"
+      },
+      "legacy": {
+        "existingId": "FIND-001",
+        "actor": "API Consumer",
+        "title": "Search the exact named TypeScript configuration",
+        "priority": null,
+        "markers": ["DRIFTED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["FIND-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0102-2f3ec6c2",
+      "source": {
+        "lineStart": 1111,
+        "lineEnd": 1121,
+        "sha256": "2f3ec6c2626e809a4d4c18240885faae12691a8f7aa9398556cb26d7051f9932",
+        "feature": "Literal Re-export Provenance",
+        "heading": "### EXPT-001 — API Consumer — Observe a direct re-export source"
+      },
+      "legacy": {
+        "existingId": "EXPT-001",
+        "actor": "API Consumer",
+        "title": "Observe a direct re-export source",
+        "priority": null,
+        "markers": ["MISSING"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXPT-001"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    },
+    {
+      "legacyKey": "LEGACY-0103-a92f1276",
+      "source": {
+        "lineStart": 1122,
+        "lineEnd": 1130,
+        "sha256": "a92f1276b429832f8c81438110d7a003349d4d5165876f8826ce84e82d219e1c",
+        "feature": "Literal Re-export Provenance",
+        "heading": "### EXPT-002 — API Consumer — Preserve export membership without invented provenance"
+      },
+      "legacy": {
+        "existingId": "EXPT-002",
+        "actor": "API Consumer",
+        "title": "Preserve export membership without invented provenance",
+        "priority": null,
+        "markers": ["VERIFIED"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXPT-002"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": ["Preserve the complete original scenario block and metadata."]
+    },
+    {
+      "legacyKey": "LEGACY-0104-df98b0de",
+      "source": {
+        "lineStart": 1131,
+        "lineEnd": 1141,
+        "sha256": "df98b0de6b5642e3af596882c5d98a5625d447e01409c74c79adcd67c0db9635",
+        "feature": "Literal Re-export Provenance",
+        "heading": "### EXPT-003 — API Consumer — Retain provenance in structured export reports"
+      },
+      "legacy": {
+        "existingId": "EXPT-003",
+        "actor": "API Consumer",
+        "title": "Retain provenance in structured export reports",
+        "priority": null,
+        "markers": ["MISSING"]
+      },
+      "disposition": "PRESERVE",
+      "targetIds": ["EXPT-003"],
+      "retirement": {
+        "decisionId": null,
+        "sourceIds": [],
+        "reason": null
+      },
+      "notes": [
+        "Preserve the exact scenario identity, behavior clauses, delivery, decision, priority and ordered sources; refresh only audit-backed Fidelity or evidence notes."
+      ]
+    }
+  ],
+  "newScenarios": [
+    {
+      "scenarioId": "REN-002",
+      "sourceIds": ["SRC-043"],
+      "reason": "Issue 285 authorizes explicit position-based lexical binding rename."
+    },
+    {
+      "scenarioId": "REN-003",
+      "sourceIds": ["SRC-043"],
+      "reason": "Issue 285 requires property-key and unrelated-text preservation."
+    },
+    {
+      "scenarioId": "REN-004",
+      "sourceIds": ["SRC-043"],
+      "reason": "Issue 285 requires structured refusal of invalid or unsafe lexical renames."
+    },
+    {
+      "scenarioId": "REN-005",
+      "sourceIds": ["SRC-043"],
+      "reason": "Issue 285 requires exact non-mutating lexical rename previews."
+    },
+    {
+      "scenarioId": "REN-006",
+      "sourceIds": ["SRC-043"],
+      "reason": "Issue 285 includes successful unchanged-name behavior without writes or history."
+    },
+    {
+      "scenarioId": "REN-007",
+      "sourceIds": ["SRC-043"],
+      "reason": "Issue 285 preserves exported-name behavior when position is omitted."
+    }
+  ],
+  "reviews": {
+    "productIntent": {
+      "status": "PASS",
+      "evidence": [
+        "reviews/document-quality.md#product-intent",
+        "candidate/REQUIREMENTS.md#source-register",
+        "candidate/REQUIREMENTS.md#delivery-and-decision-register"
+      ]
+    },
+    "stableIdentity": {
+      "status": "PASS",
+      "evidence": [
+        "reviews/document-quality.md#stable-identity",
+        "reviews/zero-loss.json"
+      ]
+    },
+    "atomicity": {
+      "status": "PASS",
+      "evidence": [
+        "reviews/document-quality.md#atomicity-and-specificity",
+        "reviews/zero-loss.json"
+      ]
+    },
+    "implementationFidelity": {
+      "status": "PASS",
+      "evidence": [
+        "reviews/implementation-audit.json",
+        "reviews/coverage-report.md",
+        "candidate/.requirements-status.json"
+      ]
+    },
+    "zeroLoss": {
+      "status": "PASS",
+      "evidence": [
+        "reviews/zero-loss.json",
+        "reviews/document-quality.md#stable-identity"
+      ]
+    }
+  },
+  "cutover": null
+}

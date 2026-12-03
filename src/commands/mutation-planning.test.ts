@@ -17,6 +17,7 @@ import {
 	shouldUsePlanningWorker,
 } from "./mutation-planning.ts";
 import { applyRenamePlan, planRenameSymbol, renameSymbol } from "./rename.ts";
+import { planRenameBinding } from "./rename-binding.ts";
 
 // The 131-file fixture stands in for a large project on the worker path.
 const FIXTURE_LARGE_PROJECT_FILES = 128;
@@ -81,6 +82,67 @@ test("planning stays in-process below the default large-project threshold", asyn
 	expect(shouldUsePlanningWorker([project])).toBe(false);
 	setLargeProjectSourceFiles(project.files.length);
 	expect(shouldUsePlanningWorker([project])).toBe(true);
+});
+
+test("lexical worker plans match local plans and keep writes in the caller", async () => {
+	const { source, project, files } = await fixture();
+	const original = files["src/value.ts"] ?? "";
+	const position = original.indexOf("local(value") + "local(".length;
+	const args: Parameters<typeof planRenameBinding> = [
+		source,
+		"value",
+		"amount",
+		position,
+		project,
+	];
+	const local = await planRenameBinding(...args);
+	const preview = await runMutationPlanning({
+		kind: "rename-binding",
+		args,
+		previewOnly: true,
+	});
+	const application = await runMutationPlanning({
+		kind: "rename-binding",
+		args,
+		compactWrites: true,
+	});
+	expect(local.result.success).toBe(true);
+	expect(preview.result).toEqual(local.result);
+	expect(application.result).toEqual(local.result);
+	expect(preview.writes).toEqual([]);
+	expect(application.writes).toHaveLength(1);
+	expect(application.writes[0]?.content).toBeUndefined();
+	expect(application.writes[0]?.expectedHash).toBe(
+		local.writes[0]?.expectedHash
+	);
+	expect(Object.keys(application.result.edits[0] ?? {})).not.toContain("line");
+	expect(await Bun.file(source).text()).toBe(original);
+	await applyRenamePlan(application);
+	expect(await Bun.file(source).text()).toBe(
+		applyStructuredEdits(original, local.result.edits)
+	);
+	expect(await Bun.file(source).text()).toContain(
+		"export function value() { return value; }"
+	);
+});
+
+test("lexical plans refuse stale context outside every edit span", async () => {
+	const { source, project, files } = await fixture();
+	const original = files["src/value.ts"] ?? "";
+	const position = original.indexOf("local(value") + "local(".length;
+	const plan = await planRenameBinding(
+		source,
+		"value",
+		"amount",
+		position,
+		project
+	);
+	const changed = `${original}\n// Later edit outside the rename span\n`;
+	await Bun.write(source, changed);
+	await applyRenamePlan(plan);
+	expect(plan.result.success).toBe(false);
+	expect(plan.result.errors[0]?.code).toBe("StaleSource");
+	expect(await Bun.file(source).text()).toBe(changed);
 });
 
 test("worker rename preserves complete edits, local identity and caller-owned writes", async () => {

@@ -1,0 +1,154 @@
+{
+  "continuationId": "RESECT-MIG-20261203-285",
+  "status": "CUTOVER_COMPLETE",
+  "completedAt": "2026-12-03T08:48:06Z",
+  "verifiedAt": "2026-12-03T08:48:18Z",
+  "source": {
+    "requirementsPath": "REQUIREMENTS.md",
+    "sha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+    "statusPath": ".requirements-status.json",
+    "statusSha256": "6d179132022f7efc8d12c70fbc4928257f03f31450ca6187f0ade24bbf79c8f3",
+    "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37"
+  },
+  "manifestPath": ".requirements-migration/manifest.json",
+  "archivePath": ".requirements-migration/archive/20261203-084806Z-0fb4a8fb",
+  "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+  "statusLogSha256": "ec40cab9460faa1e4bc50f4bcd917cd5f7a96efa9967f973cb6dcb4c2aa62ed7",
+  "canonicalAssertion": "PASS",
+  "candidateReceiptValidation": "PASS",
+  "liveReceiptValidation": "PASS",
+  "archiveIdentityValidation": "PASS",
+  "zeroLossValidation": "PASS",
+  "candidateReceipts": {
+    "structure": {
+      "status": "PASS",
+      "receiptId": "STRUCT-20261203-004",
+      "validator": "validate-bdd",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:41:48Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 1
+      },
+      "notes": [
+        "Unmodified installed validate-bdd and assert-canonical passed the final candidate. Validator SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128.",
+        "Exact V1 + DECIDED + P0 membership is unchanged: BATCH-004, MOVE-002, TIDY-001, TIDY-002. Maximum physical line length is 200 Unicode code points.",
+        "Candidate and live paired status-log checks are independently recorded in the migration completion receipt."
+      ]
+    },
+    "documentQuality": {
+      "status": "PASS",
+      "receiptId": "QUALITY-20261203-004",
+      "validator": "verify-requirements-document-quality",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:45:16Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 1
+      },
+      "notes": [
+        "Full review covered all 110 scenarios, 412 clauses, 20 feature areas, 43 product sources, 15 decision rows, both actors, all four actor groups, lifecycle registers and all 15 cross-cutting concerns. See .requirements-migration/reviews/document-quality.md.",
+        "Zero-loss comparison preserves all 104 original scenario IDs, actors, titles, behavior clauses, Delivery/Decision/Priority axes and ordered Sources. Fourteen Fidelity labels and two evidence revisions are refreshed without weakening behavior. Six SRC-043-backed lexical rename scenarios are added.",
+        "Each scenario has one trigger, one observation or mutation boundary, one Then and at most two outcome And clauses. No atomicity waiver, unresolved role/source reference, retired ID or orphan implementation anchor was found.",
+        "LATER/P2 skew accepted: the three deferred provenance scenarios form one optional additive metadata request. Keep their source-backed priority rather than manufacture a balanced distribution."
+      ]
+    },
+    "implementation": {
+      "status": "PASS",
+      "receiptId": "IMPL-20261203-004",
+      "validator": "verify-requirements-static-clause-audit",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:42:50Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 7
+      },
+      "notes": [
+        "Complete report-only audit inspected all 412 Given/When/Then/And clauses against owning code and test assertions at the source commit. The final candidate preserves every audited clause. Detailed evidence: .requirements-migration/reviews/implementation-audit.json.",
+        "Classification: 103 VERIFIED, 7 MISSING, 0 DRIFTED, 0 UNTESTABLE. All four launch-critical scenarios are VERIFIED; no prior VERIFIED scenario regressed and no enforcement was found only at a presentation layer.",
+        "REN-002 through REN-006 are the accepted V1/P1 position-selected lexical rename gap in issue 285. EXPT-001 and EXPT-003 are the explicitly deferred LATER/P2 provenance gap in issue 251. PASS records a complete, consistent audit and satisfied launch-critical set; it does not claim these seven gaps are implemented.",
+        "All 304 distinct evidence locators resolve to existing files and valid line ranges or symbols. All 27 existing BDD anchors resolve to VERIFIED scenarios. Unanchored scenarios use explicit clause-level code and test locators.",
+        "Execution corroboration: exact-source CI https://github.com/mherod/resect/actions/runs/47061396836 completed every check successfully with 1869 passing tests and zero failures across 140 files. No new test execution is claimed for the report-only audit.",
+        "Read-only source and worktree fingerprints match before and after the audit. The migration applied only receipt-backed Fidelity changes and issue-backed additions."
+      ]
+    }
+  },
+  "liveReceipts": {
+    "structure": {
+      "status": "PASS",
+      "receiptId": "STRUCT-20261203-004",
+      "validator": "validate-bdd",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:41:48Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 1
+      },
+      "notes": [
+        "Unmodified installed validate-bdd and assert-canonical passed the final candidate. Validator SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128.",
+        "Exact V1 + DECIDED + P0 membership is unchanged: BATCH-004, MOVE-002, TIDY-001, TIDY-002. Maximum physical line length is 200 Unicode code points.",
+        "Candidate and live paired status-log checks are independently recorded in the migration completion receipt."
+      ]
+    },
+    "documentQuality": {
+      "status": "PASS",
+      "receiptId": "QUALITY-20261203-004",
+      "validator": "verify-requirements-document-quality",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:45:16Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 1
+      },
+      "notes": [
+        "Full review covered all 110 scenarios, 412 clauses, 20 feature areas, 43 product sources, 15 decision rows, both actors, all four actor groups, lifecycle registers and all 15 cross-cutting concerns. See .requirements-migration/reviews/document-quality.md.",
+        "Zero-loss comparison preserves all 104 original scenario IDs, actors, titles, behavior clauses, Delivery/Decision/Priority axes and ordered Sources. Fourteen Fidelity labels and two evidence revisions are refreshed without weakening behavior. Six SRC-043-backed lexical rename scenarios are added.",
+        "Each scenario has one trigger, one observation or mutation boundary, one Then and at most two outcome And clauses. No atomicity waiver, unresolved role/source reference, retired ID or orphan implementation anchor was found.",
+        "LATER/P2 skew accepted: the three deferred provenance scenarios form one optional additive metadata request. Keep their source-backed priority rather than manufacture a balanced distribution."
+      ]
+    },
+    "implementation": {
+      "status": "PASS",
+      "receiptId": "IMPL-20261203-004",
+      "validator": "verify-requirements-static-clause-audit",
+      "validatorVersion": "2.0.0",
+      "requirementsSha256": "6e2239093d3f7cb485c5cbead3c6ff1f3e9ac30e342e605fa24457f934edf63e",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T08:42:50Z",
+      "counts": {
+        "checked": 110,
+        "errors": 0,
+        "warnings": 7
+      },
+      "notes": [
+        "Complete report-only audit inspected all 412 Given/When/Then/And clauses against owning code and test assertions at the source commit. The final candidate preserves every audited clause. Detailed evidence: .requirements-migration/reviews/implementation-audit.json.",
+        "Classification: 103 VERIFIED, 7 MISSING, 0 DRIFTED, 0 UNTESTABLE. All four launch-critical scenarios are VERIFIED; no prior VERIFIED scenario regressed and no enforcement was found only at a presentation layer.",
+        "REN-002 through REN-006 are the accepted V1/P1 position-selected lexical rename gap in issue 285. EXPT-001 and EXPT-003 are the explicitly deferred LATER/P2 provenance gap in issue 251. PASS records a complete, consistent audit and satisfied launch-critical set; it does not claim these seven gaps are implemented.",
+        "All 304 distinct evidence locators resolve to existing files and valid line ranges or symbols. All 27 existing BDD anchors resolve to VERIFIED scenarios. Unanchored scenarios use explicit clause-level code and test locators.",
+        "Execution corroboration: exact-source CI https://github.com/mherod/resect/actions/runs/47061396836 completed every check successfully with 1869 passing tests and zero failures across 140 files. No new test execution is claimed for the report-only audit.",
+        "Read-only source and worktree fingerprints match before and after the audit. The migration applied only receipt-backed Fidelity changes and issue-backed additions."
+      ]
+    }
+  },
+  "notes": [
+    "Full migration followed inventory, complete clause audit, five migration reviews, zero-loss check, guarded atomic cutover and independent live validation.",
+    "The unmodified canonical assertion and paired schema-v2 status validation passed with zero errors; manual quality and implementation review are independent.",
+    "All 104 legacy scenario contracts are preserved; six source-backed lexical rename scenarios are added. Seven explicit noncritical gaps remain.",
+    "Both original live artifacts are preserved byte-for-byte in the archive."
+  ]
+}

@@ -2,51 +2,54 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
-  "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
-  "generatedAt": "2026-12-03T07:02:52Z",
+  "requirementsSha256": "d356d95baafec0f57961bc79924c2c8c6ecfcf5c186b463b8546eb3f9267571c",
+  "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+  "generatedAt": "2026-12-03T10:11:02Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
-    "contractSha256": "265e8c43e275391358d7211958bde55f731ec3679c96a476535068268e797c63"
+    "contractSha256": "265e8c43e275391358d7211958bde55f731ec3679c96a476535068268e797c63",
+    "structuralValidatorSha256": "8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128"
   },
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261203-003",
+      "receiptId": "STRUCT-20261203-005",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
-      "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
-      "generatedAt": "2026-12-03T07:02:52Z",
+      "requirementsSha256": "d356d95baafec0f57961bc79924c2c8c6ecfcf5c186b463b8546eb3f9267571c",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T10:11:02Z",
       "counts": {
-        "checked": 104,
+        "checked": 110,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 passed the revised contract. Validator SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128. Paired status-log validation is required after regeneration.",
-        "Computed V1 + DECIDED + P0 membership remains BATCH-004, MOVE-002, TIDY-001, TIDY-002."
+        "Unmodified installed validate-bdd passed the current live contract after the receipt-table correction, with zero errors. Validator SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128.",
+        "All 110 scenario blocks and every product-contract byte before Validation Receipts remain identical to the completed migration candidate. Exact V1 + DECIDED + P0 membership remains BATCH-004, MOVE-002, TIDY-001, TIDY-002.",
+        "The fourteen migration artifacts retain their original SHA-256 values. Candidate and cutover receipts are immutable historical evidence; the live receipt table now matches the pending implementation audit."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261203-003",
+      "receiptId": "QUALITY-20261203-005",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
-      "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
-      "generatedAt": "2026-12-03T07:02:52Z",
+      "requirementsSha256": "d356d95baafec0f57961bc79924c2c8c6ecfcf5c186b463b8546eb3f9267571c",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T10:11:02Z",
       "counts": {
-        "checked": 104,
+        "checked": 110,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Targeted issue 284 review: SRC-042 and DR-014 ground EXTR-002 parent-hook-value props, EXTR-003 symbol/type preservation, and EXTR-004 refusal to move hook calls. Each has one actor, one extraction trigger and one transformation/refusal boundary.",
-        "All 101 pre-existing behavior clauses and IDs are preserved. Programmatic comparison confirms 98 complete scenario blocks unchanged; JOUR-005, JOUR-006 and EXTR-001 only refresh Fidelity and remove obsolete drift notes after verified delivery.",
-        "Reviewed exact word diff, actor groups, source/decision references, extraction lifecycle, typed values, shadowing, callback ownership, no-write refusal, metadata order and Unicode line lengths. All prior source and decision rows remain byte-identical.",
-        "LATER/P2 warning accepted: the three deferred scenarios are atomic parts of one optional additive metadata request. Existing document review remains inherited; no broad product revision is claimed."
+        "Manual final staged review corrected only the receipt table and historical/current audit wording. No actor, source, scenario identity, metadata axis, condition, outcome, exception or critical-path membership changed; the prior complete quality review remains applicable to every unchanged product clause.",
+        "Full review covered all 110 scenarios, 412 clauses, 20 feature areas, 43 product sources, 15 decision rows, both actors, all four actor groups, lifecycle registers and all 15 cross-cutting concerns. See .requirements-migration/reviews/document-quality.md.",
+        "Zero-loss comparison preserves all 104 original scenario IDs, actors, titles, behavior clauses, Delivery/Decision/Priority axes and ordered Sources. Fourteen Fidelity labels and two evidence revisions are refreshed without weakening behavior. Six SRC-043-backed lexical rename scenarios are added.",
+        "Each scenario has one trigger, one observation or mutation boundary, one Then and at most two outcome And clauses. No atomicity waiver, unresolved role/source reference, retired ID or orphan implementation anchor was found.",
+        "LATER/P2 skew accepted: the three deferred provenance scenarios form one optional additive metadata request. Keep their source-backed priority rather than manufacture a balanced distribution."
       ]
     },
     "implementation": {
@@ -54,44 +57,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
-      "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
-      "generatedAt": "2026-12-03T07:02:52Z",
+      "requirementsSha256": "d356d95baafec0f57961bc79924c2c8c6ecfcf5c186b463b8546eb3f9267571c",
+      "sourceCommit": "722a2e0b28bf03303ca1576cf18b1fc55e9d7f37",
+      "generatedAt": "2026-12-03T10:11:02Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "A complete implementation audit has not run for all 104 scenarios. Existing unrelated Fidelity metadata and its revision-specific notes remain historical evidence; coverage percentages do not represent a fresh full audit.",
-        "Focused JOUR-005/JOUR-006/EXTR-001 acceptance is verified at 77c6235 by src/commands/extract-journal.test.ts, src/commands/extract-journal-surfaces.test.ts, src/core/journal-paths.test.ts and src/core/mutation-pipeline.test.ts; exact-commit CI 47052287583 passed all 1847 tests.",
-        "Focused static evidence at 77c6235: src/commands/extract-component-analyze.ts classifies parent hook results as unliftable and has no selected-hook-call guard; src/commands/extract-component.test.ts confirms blanket rejection. EXTR-002, EXTR-003 and EXTR-004 are DRIFTED pending implementation.",
-        "Prior requirements receipt is preserved at https://github.com/mherod/resect/blob/77c62352f842b5a66d92d85eb404cc054fa831d6/.requirements-status.json. No unrelated Fidelity label is refreshed by this targeted reconciliation."
+        "The issue 285 implementation is not yet committed. A new implementation audit is pending a reachable committed source revision; passing working-tree tests cannot authorize Fidelity VERIFIED or Implementation PASS.",
+        "The completed full migration's 110-scenario, 412-clause audit remains preserved as historical evidence in .requirements-migration/candidate/.requirements-status.json and .requirements-migration/reviews/implementation-audit.json, bound to source 722a2e0b28bf03303ca1576cf18b1fc55e9d7f37.",
+        "No behavior clause or Fidelity label changes in this handoff: 103 VERIFIED and 7 MISSING remain the audited baseline classification. REN-002 through REN-006 await a committed-source audit after lexical rename delivery; EXPT-001 and EXPT-003 remain the deferred issue 251 gaps.",
+        "Resume condition: the requirements owner audits the committed implementation and its acceptance evidence, then regenerates the derived receipt. All migration archives, candidate receipts and the source-bound cutover completion remain immutable historical artifacts."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 104,
+    "totalScenarios": 110,
     "byDelivery": {
-      "V1": 101,
+      "V1": 107,
       "V2": 0,
       "LATER": 3,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 104,
+      "DECIDED": 110,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 57,
+      "P1": 63,
       "P2": 43,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 57,
+        "P1": 63,
         "P2": 40,
         "P3": 0
       },
@@ -115,16 +118,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 88,
-      "DRIFTED": 14,
-      "MISSING": 2,
+      "VERIFIED": 103,
+      "DRIFTED": 0,
+      "MISSING": 7,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 101,
-        "verified": 87,
-        "percentage": 86.1
+        "eligible": 107,
+        "verified": 102,
+        "percentage": 95.3
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -165,8 +168,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 165,
-      "percentageBeforeFirstScenario": 14.3,
+      "linesBeforeFirstScenario": 169,
+      "percentageBeforeFirstScenario": 14.1,
       "warning": false,
       "disposition": null
     },
@@ -183,5 +186,13 @@
     ]
   },
   "regressions": [],
-  "retiredScenarioIds": []
+  "retiredScenarioIds": [],
+  "migrationEvidence": {
+    "continuationId": "RESECT-MIG-20261203-285",
+    "manifest": ".requirements-migration/manifest.json",
+    "implementationAudit": ".requirements-migration/reviews/implementation-audit.json",
+    "qualityReview": ".requirements-migration/reviews/document-quality.md",
+    "zeroLossReview": ".requirements-migration/reviews/zero-loss.json",
+    "coverageReport": ".requirements-migration/reviews/coverage-report.md"
+  }
 }
