@@ -186,6 +186,7 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 				movedFiles: [{ from: absoluteSource, to: absoluteTarget }],
 			},
 			journalEnabled: journal,
+			journalOnVerificationFailure: transformRules.length === 0,
 			operation: "move",
 			project,
 			// Transform moves roll back on verification failure; plain moves are a
@@ -208,8 +209,16 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 		);
 		process.exit(1);
 	}
-	const { delta, journalEntry, rolledBack, success } = outcome;
+	const { delta, journalEntry, journalError, rolledBack, success } = outcome;
 	const result = outcome.result;
+	if (!json) {
+		if (journalEntry) {
+			logger.info(`Journaled operation ${journalEntry.id}`);
+		}
+		if (journalError) {
+			logger.error(`Failed to record undo history: ${journalError}`);
+		}
+	}
 
 	if (delta && result.success) {
 		if (!json) {
@@ -261,6 +270,7 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 					})),
 					typecheck: delta,
 					journalEntryId: journalEntry?.id,
+					journalError,
 				},
 				null,
 				2
@@ -273,9 +283,6 @@ export async function moveCommand(options: MoveOptions): Promise<void> {
 	}
 
 	printCommandResult(result, "move", "Moved", dryRun, verbose, project.rootDir);
-	if (journalEntry) {
-		logger.info(`Journaled operation ${journalEntry.id}`);
-	}
 
 	if (result.dependencyChanges && result.dependencyChanges.length > 0) {
 		logger.info(

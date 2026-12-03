@@ -124,9 +124,13 @@ five-field `edits` schema when `dryRun: true`.
 ## Operation journal and undo
 
 Add `--journal` to an applied `move`, `rename`, `alias`, or `tidy --fix` to
-record the successful operation in `.resect/history.json`. Journaling requires
-a clean Git baseline; previews and unsuccessful operations do not create an
-entry. Each result includes the journal entry ID.
+record the operation in `.resect/history.json`. Journaling requires a clean Git
+baseline. Successful mutations create an entry, as do plain moves whose changes
+remain applied after failed or incomplete verification. Such moves still report
+failure and their verification diagnostics, along with the journal entry ID.
+Previews, no-ops, and fully rolled-back operations create no entry. If recording
+a retained failed move fails, the result reports both failures and claims no
+new entry.
 
 ```bash
 resect move src/old.ts src/new.ts --journal
@@ -899,7 +903,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--verify` | | Enable type checking verification, overriding project config |
 | `--no-verify` | | Skip type checking verification (not recommended) |
 | `--force` | | Proceed past the dirty-worktree guard and similarity/conflict blocks (mutating commands) |
-| `--journal` | | Record a successful move, rename, alias rewrite, or tidy fix for later undo |
+| `--journal` | | Record a successful mutation or a plain move retained after failed verification for later undo |
 | `--fix` | | Apply suggested fixes (deps, mock-cleanup, test-relocation, naming, tidy) |
 | `--transform` | | Apply AST rewrites from a config during a move; takes a value: `--transform=.resect/transforms.js` |
 | `--batch` | | Apply move pairs from a JSON manifest using one shared project context |

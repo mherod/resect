@@ -85,6 +85,9 @@ configuration, not as a hand-written sequence: `verify` (`none | report |
 rollback`), `rollbackStrategy` (`null` is a deliberate leave-applied policy,
 as for plain moves), `journalEnabled`/`journalDetails` (a function of the apply
 result for batch commands), `translateBeforeFile`, `isApplySuccessful`,
+`journalOnVerificationFailure: true` (plain moves that deliberately retain
+successful applies after failed verification; restored or no-op changes still
+produce no entry),
 `rollbackRequiresApplySuccess: false` (batches with per-item success, so a
 partially-failed batch still rolls back what applied), and `blockDirtyDryRun:
 true` (MCP surfaces that refuse a dirty dry run).

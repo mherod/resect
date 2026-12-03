@@ -505,7 +505,7 @@ Examples:
 		cliHelp: `
 Usage: ${CLI_NAME} undo [operation-id] [options]
 
-Restore the files recorded before a successful journaled operation. When no
+Restore the files recorded before a journaled operation. When no
 operation ID is supplied, the latest applied entry is selected.
 
 Arguments:

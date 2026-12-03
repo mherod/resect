@@ -377,6 +377,127 @@ function makeRig(rig: RigOptions = {}) {
 }
 
 describe("runMutation contract", () => {
+	test.each([
+		false,
+		true,
+	])("retained changes are journaled with incomplete verification=%s when explicitly enabled", async (incomplete) => {
+		const diagnostic = "src/a.ts(1,1): error TS2322: incompatible type";
+		const { baseOptions, dependencies, events } = makeRig({
+			delta: {
+				success: false,
+				verificationIncomplete: incomplete,
+				newErrors: [diagnostic],
+			},
+		});
+		const outcome = await runMutation(
+			{
+				...baseOptions,
+				journalOnVerificationFailure: true,
+				rollbackStrategy: null,
+			},
+			dependencies
+		);
+		expect(outcome.success).toBe(false);
+		expect(outcome.rolledBack).toBe(false);
+		expect(outcome.delta?.newErrors).toEqual([diagnostic]);
+		expect(outcome.delta?.verificationIncomplete).toBe(incomplete);
+		expect(outcome.journalEntry?.id).toBe("journal-entry-1");
+		expect(events.at(-1)).toBe("journal:complete");
+		expect(events).not.toContain("rollback");
+	});
+
+	test.each([
+		"disabled",
+		"dry-run",
+		"rolled-back",
+		"failed-apply",
+	] as const)("retained-failure history excludes %s operations", async (mode) => {
+		const { baseOptions, dependencies, events } = makeRig({
+			delta: { success: false },
+		});
+		const outcome = await runMutation(
+			{
+				...baseOptions,
+				journalOnVerificationFailure: true,
+				journalEnabled: mode !== "disabled",
+				dryRun: mode === "dry-run",
+				isApplySuccessful: () => mode !== "failed-apply",
+				rollbackStrategy:
+					mode === "rolled-back" ? baseOptions.rollbackStrategy : null,
+			},
+			dependencies
+		);
+		expect(outcome.journalEntry).toBeNull();
+		expect(events).not.toContain("journal:complete");
+		expect(outcome.rolledBack).toBe(mode === "rolled-back");
+	});
+
+	test("a retained no-op does not claim an entry when the journal finds no changed paths", async () => {
+		const { baseOptions, dependencies } = makeRig({
+			delta: { success: false },
+		});
+		const outcome = await runMutation(
+			{
+				...baseOptions,
+				journalOnVerificationFailure: true,
+				rollbackStrategy: null,
+			},
+			{
+				...dependencies,
+				completeOperationJournal: async () => null,
+			}
+		);
+		expect(outcome.success).toBe(false);
+		expect(outcome.journalEntry).toBeNull();
+		expect(outcome.journalError).toBeUndefined();
+	});
+
+	test("journal-write failure preserves retained verification diagnostics", async () => {
+		const { baseOptions, dependencies } = makeRig({
+			delta: {
+				success: false,
+				verificationIncomplete: true,
+				errorsAfter: ["error TS2688: missing type library"],
+			},
+		});
+		const outcome = await runMutation(
+			{
+				...baseOptions,
+				journalOnVerificationFailure: true,
+				rollbackStrategy: null,
+			},
+			{
+				...dependencies,
+				completeOperationJournal: async () => {
+					throw new Error("history write denied");
+				},
+			}
+		);
+		expect(outcome.success).toBe(false);
+		expect(outcome.rolledBack).toBe(false);
+		expect(outcome.delta?.errorsAfter).toEqual([
+			"error TS2688: missing type library",
+		]);
+		expect(outcome.delta?.verificationIncomplete).toBe(true);
+		expect(outcome.journalError).toBe("history write denied");
+		expect(outcome.journalEntry).toBeNull();
+	});
+
+	test("journal-write failure on verified success keeps its existing exception contract", async () => {
+		const { baseOptions, dependencies } = makeRig();
+		const failure = new Error("history write denied");
+		const error = await runMutation(
+			{ ...baseOptions, journalOnVerificationFailure: true },
+			{
+				...dependencies,
+				completeOperationJournal: async () => {
+					throw failure;
+				},
+			}
+		).catch((caught: unknown) => caught);
+		expect(error).toBe(failure);
+	});
+
 	test("orders guard before journal prepare before apply, and completes the journal last", async () => {
 		const { baseOptions, dependencies, events } = makeRig();
 

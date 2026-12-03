@@ -216,6 +216,7 @@ export async function moveTool(args: {
 				movedFiles: [{ from: absoluteSource, to: absoluteTarget }],
 			},
 			journalEnabled: args.journal ?? false,
+			journalOnVerificationFailure: transformRules.length === 0,
 			operation: "move",
 			project,
 			// #103 C: a transform move whose post-move verify introduced new type
@@ -234,7 +235,7 @@ export async function moveTool(args: {
 	if (outcome.blocked || !outcome.result) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
-	const { delta, journalEntry, rolledBack, success } = outcome;
+	const { delta, journalEntry, journalError, rolledBack, success } = outcome;
 	const result = outcome.result;
 
 	const root = project.rootDir;
@@ -288,6 +289,7 @@ export async function moveTool(args: {
 		transformRolledBack: rolledBack,
 		typecheck: delta,
 		journalEntryId: journalEntry?.id,
+		journalError,
 	});
 }
 

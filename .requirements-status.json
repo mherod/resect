@@ -2,52 +2,51 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
-  "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
-  "generatedAt": "2026-10-23T01:58:36Z",
+  "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
+  "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
+  "generatedAt": "2026-12-03T03:15:20Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
-    "contractSha256": "5ab0c15763f3339cbdd1023efa2339adf5d7f0dc8bffee4f2f60b25033aa5787"
+    "contractSha256": "265e8c43e275391358d7211958bde55f731ec3679c96a476535068268e797c63"
   },
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261023-001",
+      "receiptId": "STRUCT-20261203-001",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
-      "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
-      "generatedAt": "2026-10-23T01:58:36Z",
+      "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
+      "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
+      "generatedAt": "2026-12-03T03:15:20Z",
       "counts": {
-        "checked": 96,
+        "checked": 98,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Canonical assertion and paired validate-bdd validation pass without a physical-line override. Installed validator script SHA-256: 876249f9eaa5e6e0d74488e725e6786d19b80abfcda83ef99d76fc6663bc3577.",
-        "Critical-path listed/computed sets both contain MOVE-002, TIDY-001, TIDY-002, BATCH-004; no OPEN V1 P0 blocker."
+        "Installed validate-bdd 2.0.0 passed the revised contract and paired status-log validation. Validator script SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128.",
+        "The computed V1 + DECIDED + P0 set remains BATCH-004, MOVE-002, TIDY-001, TIDY-002."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261023-001",
+      "receiptId": "QUALITY-20261203-001",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
-      "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
-      "generatedAt": "2026-10-23T01:58:36Z",
+      "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
+      "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
+      "generatedAt": "2026-12-03T03:15:20Z",
       "counts": {
-        "checked": 96,
+        "checked": 98,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Focused accepted-intent correction for issue 273: SRC-039 and DR-011 ground automatic test-file barrel exclusion; MOVE-006 is restricted to non-test exported modules and MOVE-008 covers the exclusion while preserving explicit package exports.",
-        "All 95 existing stable IDs remain. Semantic comparison proves 94 prior scenario blocks byte-equivalent; MOVE-006 differs only in its source reference and non-test trigger. MOVE-008 is the sole new scenario, with a resolved actor/source, one trigger and two related outcomes.",
-        "Reviewed the full staged and unstaged requirements/status word diff, new source and decision, lifecycle link, critical path, metadata ordering, physical lines and receipt separation. No existing source row, priority, delivery, decision or fidelity was changed.",
-        "LATER/P2 warning accepted: three atomic parts of one optional additive metadata request share source-backed P2 priority. Do not invent priority changes solely to balance distribution.",
-        "The prior 95-scenario document-quality review remains historical context at https://github.com/mherod/resect/blob/dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037/.requirements-status.json; this correction does not claim fresh implementation acceptance."
+        "Focused accepted-intent correction for issue 276: SRC-040 and DR-012 ground JOUR-003 retained-failure history and JOUR-004 journal-write failure reporting. Each has one observable transition, a declared actor and a durable accepted source.",
+        "Programmatic comparison confirms all 96 existing scenario blocks are unchanged. New P1 scenarios preserve the existing critical path; no existing priority, delivery, decision or fidelity metadata changed.",
+        "Reviewed the requirements word diff, source and decision register, lifecycle and accountability mappings, exact metadata ordering, atomicity and physical line lengths. Existing source and scenario review is inherited from the preceding receipt; this targeted review does not claim new implementation acceptance.",
+        "LATER/P2 warning accepted: the three deferred scenarios remain atomic parts of one optional additive metadata request, with source-backed P2 priority."
       ]
     },
     "implementation": {
@@ -55,44 +54,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "77aa3d3969ce4e3675742a12138a24a423a2783be554f9171015bf54c923e386",
-      "sourceCommit": "dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037",
-      "generatedAt": "2026-10-23T01:58:36Z",
+      "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
+      "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
+      "generatedAt": "2026-12-03T03:15:20Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "This receipt accompanies a product-contract correction before implementation. A committed-source implementation audit of the revised contract has not run; resume after the implementation is committed and record clause evidence against that source revision.",
-        "Existing scenario Fidelity values are inherited historical metadata. MOVE-008 is DRIFTED from focused static inspection of destination-barrel insertion at dcf7c9d; this does not constitute a complete current implementation audit or executed regression evidence.",
-        "Metadata-derived coverage percentages describe the retained Fidelity labels, not fresh implementation acceptance. No code implementation, runtime tests or remote CI success is claimed by this receipt.",
-        "Historical implementation FAIL receipt IMPL-20261021-002 at source 3c4ddbe0de1f5802e4e801bed1e13ba3ea2d5f9e is preserved at https://github.com/mherod/resect/blob/dcf7c9d8d4e6311a600b93b1fb484ffcc97b6037/.requirements-status.json."
+        "A complete committed-source implementation audit has not run for the revised contract. Existing Fidelity values remain historical metadata; JOUR-003 and JOUR-004 record focused drift at source 35d1036.",
+        "The regression for issue 276 reproduced absent retained-move history before production changes. Runtime test and delivery results are separate evidence and do not make this full-contract implementation layer PASS.",
+        "Coverage percentages are computed from scenario labels and do not assert fresh implementation acceptance.",
+        "Historical receipt context, including the prior implementation FAIL reference, is preserved at https://github.com/mherod/resect/blob/35d1036de0d0871c7a41fc479d6a73980c0baa1d/.requirements-status.json."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 96,
+    "totalScenarios": 98,
     "byDelivery": {
-      "V1": 93,
+      "V1": 95,
       "V2": 0,
       "LATER": 3,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 96,
+      "DECIDED": 98,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 49,
+      "P1": 51,
       "P2": 43,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 49,
+        "P1": 51,
         "P2": 40,
         "P3": 0
       },
@@ -117,15 +116,15 @@
     },
     "byFidelity": {
       "VERIFIED": 83,
-      "DRIFTED": 11,
+      "DRIFTED": 13,
       "MISSING": 2,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 93,
+        "eligible": 95,
         "verified": 82,
-        "percentage": 88.2
+        "percentage": 86.3
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -166,8 +165,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 154,
-      "percentageBeforeFirstScenario": 14.5,
+      "linesBeforeFirstScenario": 157,
+      "percentageBeforeFirstScenario": 14.4,
       "warning": false,
       "disposition": null
     },

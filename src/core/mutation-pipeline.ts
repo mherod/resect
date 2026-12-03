@@ -69,11 +69,14 @@ export interface MutationPipelineOptions<TResult> {
 	 */
 	blockDirtyDryRun?: boolean;
 	verify: MutationVerifyPolicy;
-	/** Enables the operation journal: prepare before writes, complete on success. */
+	/** Enables the operation journal, capturing its baseline before writes. */
 	journalEnabled: boolean;
+	/** Also record successful applies retained after failed verification. Defaults to false. */
+	journalOnVerificationFailure?: boolean;
 	/**
-	 * Entry recorded on verified success; ignored while `journalEnabled` is
-	 * false. A function receives the apply result so batch commands can record
+	 * Entry recorded on success or an opted-in retained verification failure;
+	 * ignored while `journalEnabled` is false. A function receives the apply
+	 * result so batch commands can record
 	 * only the items that actually landed (e.g. excluding per-item failures).
 	 */
 	journalDetails?:
@@ -115,6 +118,8 @@ export interface MutationOutcome<TResult> {
 	rolledBack: boolean;
 	worktreeDirtyRollbackDisabled: boolean;
 	journalEntry?: OperationJournalEntry | null;
+	/** Recording failed after a retained verification failure; the delta stays available. */
+	journalError?: string;
 	success: boolean;
 }
 
@@ -293,15 +298,33 @@ export async function runMutation<TResult>(
 	}
 
 	const success = applySucceeded && (delta?.success ?? true);
-	const journalEntry =
-		success && !options.dryRun && options.journalDetails
-			? await deps.completeOperationJournal(
-					journalContext,
-					typeof options.journalDetails === "function"
-						? options.journalDetails(result)
-						: options.journalDetails
-				)
-			: null;
+	const retainedVerificationFailure =
+		options.journalOnVerificationFailure === true &&
+		applySucceeded &&
+		delta?.success === false &&
+		!rolledBack;
+	let journalEntry: OperationJournalEntry | null = null;
+	let journalError: string | undefined;
+	if (
+		(success || retainedVerificationFailure) &&
+		options.journalEnabled &&
+		!options.dryRun &&
+		options.journalDetails
+	) {
+		try {
+			journalEntry = await deps.completeOperationJournal(
+				journalContext,
+				typeof options.journalDetails === "function"
+					? options.journalDetails(result)
+					: options.journalDetails
+			);
+		} catch (error) {
+			if (!retainedVerificationFailure) {
+				throw error;
+			}
+			journalError = error instanceof Error ? error.message : String(error);
+		}
+	}
 
 	return {
 		blocked: false,
@@ -309,6 +332,7 @@ export async function runMutation<TResult>(
 		dirty: guard.dirty,
 		dryRun: options.dryRun,
 		journalEntry,
+		journalError,
 		result,
 		rolledBack,
 		success,

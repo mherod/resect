@@ -33,6 +33,16 @@ async function rejectionMessage(
 }
 
 describe("operation journal", () => {
+	test("records no applied entry when the prepared operation changed no paths", async () => {
+		const dir = await makeRepository("journal-no-op");
+		const context = await prepareOperationJournal(dir, true);
+		expect(
+			await completeOperationJournal(context, { command: "move" })
+		).toBeNull();
+		expect((await readOperationJournal(dir)).entries).toEqual([]);
+		expect(await Bun.file(journalPath(dir)).exists()).toBe(false);
+	});
+
 	test("refuses to start from a dirty baseline", async () => {
 		const dir = await makeRepository("journal-dirty-baseline");
 		await Bun.write(
