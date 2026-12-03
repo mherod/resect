@@ -14,6 +14,10 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { mcpDescription } from "../commands/command-spec.ts";
 import {
+	CONVERT_EXPORT_OPTIONS,
+	CONVERT_EXPORT_POSITIONALS,
+} from "../commands/convert-export-descriptors.ts";
+import {
 	MOVE_MCP_OPTION_DESCRIPTORS,
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "../commands/move-descriptors.ts";
@@ -25,6 +29,7 @@ import {
 import { executeUndo } from "../commands/undo.ts";
 import {
 	aliasTool,
+	convertExportTool,
 	extractCommonTool,
 	inlineTool,
 	moveBatchTool,
@@ -290,6 +295,44 @@ export function registerMutationTools(server: McpServer): void {
 				});
 			});
 		}
+	);
+
+	server.registerTool(
+		"convert-export",
+		{
+			description: mcpDescription("convert-export"),
+			inputSchema: {
+				...toZodShape(CONVERT_EXPORT_POSITIONALS),
+				...toZodShape(CONVERT_EXPORT_OPTIONS),
+			},
+		},
+		async ({
+			file,
+			oldName,
+			newName,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("convert-export");
+				return convertExportTool({
+					file,
+					oldName,
+					newName,
+					project,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+					workspace,
+				});
+			})
 	);
 
 	server.registerTool(

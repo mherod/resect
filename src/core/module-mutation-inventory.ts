@@ -18,7 +18,7 @@ import { getModuleUsage, type ModuleUsage } from "./scanner.ts";
 import { createFileScopeLanguageService } from "./source-file.ts";
 import { detachText, hashPlannedContent } from "./text-changes.ts";
 
-export interface PropagationRefusal extends RenameRefusal {
+export interface ModuleMutationRefusal extends RenameRefusal {
 	file: string;
 }
 
@@ -31,9 +31,10 @@ export interface ModuleNameBinding {
 	localStart: number;
 }
 
-export interface PropagationModuleUsage {
+export interface ModuleMutationUsage {
 	file: string;
 	target: string;
+	start: number;
 	type: ModuleUsage["type"];
 	specifier: string;
 	line: number;
@@ -41,7 +42,7 @@ export interface PropagationModuleUsage {
 	nested: boolean;
 }
 
-export interface PropagationExport {
+export interface ModuleMutationExport {
 	name: string;
 	local: string;
 	start: number;
@@ -50,45 +51,68 @@ export interface PropagationExport {
 	kind: "declaration" | "local" | "reexport" | "namespace" | "default";
 }
 
-export interface PropagationSource {
+export interface ModuleMutationSource {
 	file: string;
 	hash: string;
 	declarations: { name: string; position: number; imported: boolean }[];
-	exports: PropagationExport[];
-	usages: PropagationModuleUsage[];
-	resolutions: PropagationResolution[];
+	exports: ModuleMutationExport[];
+	usages: ModuleMutationUsage[];
+	resolutions: ModuleMutationResolution[];
 	ambient: boolean;
 }
 
-export interface PropagationResolution {
+export interface ModuleMutationResolution {
 	file: string;
 	specifier: string;
 	kind: "resolved" | "external" | "asset";
 	target?: string;
 }
 
-export interface PropagationInventory {
-	sources: Map<string, PropagationSource>;
-	consumers: Map<string, PropagationModuleUsage[]>;
-	resolutions: PropagationResolution[];
+export interface ModuleMutationInventory {
+	sources: Map<string, ModuleMutationSource>;
+	consumers: Map<string, ModuleMutationUsage[]>;
+	resolutions: ModuleMutationResolution[];
 	configSnapshot: string;
-	errors: PropagationRefusal[];
+	errors: ModuleMutationRefusal[];
 }
 
-export interface PropagationScope {
+export interface ModuleMutationScope {
 	tsconfigPath: string;
 	configSnapshot: string;
-	resolutions: PropagationInventory["resolutions"];
+	resolutions: ModuleMutationInventory["resolutions"];
+	operation?: string;
 }
 
-export interface PropagationInput {
+export interface ModuleMutationInput {
 	file: string;
 	expectedHash: string;
 }
 
+/** A complete plan cannot follow required local edges beyond its declared inputs. */
+export function outsideModuleInputs(
+	inventory: ModuleMutationInventory
+): ModuleMutationRefusal[] {
+	const errors: ModuleMutationRefusal[] = [];
+	for (const member of inventory.sources.values()) {
+		for (const usage of member.usages) {
+			if (
+				usage.type !== "require-resolve" &&
+				!inventory.sources.has(usage.target)
+			) {
+				errors.push({
+					file: member.file,
+					code: "IncompleteCoverage",
+					message: `Line ${usage.line}: local module "${usage.specifier}" resolves outside the selected project, so its consumer chain cannot be proven complete.`,
+				});
+			}
+		}
+	}
+	return errors;
+}
+
 /** Reload through the configuration owner to detect changed membership or
  * inherited compiler settings before applying a complete-coverage plan. */
-export function propagationConfigSnapshot(current: ProjectConfig): string {
+export function moduleMutationConfigSnapshot(current: ProjectConfig): string {
 	return JSON.stringify({
 		files: current.files.map(normalizePath).sort(),
 		options: current.compilerOptions,
@@ -97,11 +121,11 @@ export function propagationConfigSnapshot(current: ProjectConfig): string {
 
 /** Check every coverage input before the first write, not only changed files.
  * Re-resolve edges rather than treating journal-created directories as stale. */
-export async function validatePropagationInputs(
-	inputs: PropagationInput[],
-	scope: PropagationScope
-): Promise<PropagationRefusal | undefined> {
-	const stale = (file: string, message: string): PropagationRefusal => ({
+export async function validateModuleMutationInputs(
+	inputs: ModuleMutationInput[],
+	scope: ModuleMutationScope
+): Promise<ModuleMutationRefusal | undefined> {
+	const stale = (file: string, message: string): ModuleMutationRefusal => ({
 		file,
 		code: "StaleSource",
 		message,
@@ -114,7 +138,7 @@ export async function validatePropagationInputs(
 			) {
 				return stale(
 					input.file,
-					"Source changed after propagation planning; re-run against the current project."
+					`Source changed after ${scope.operation ?? "propagation"} planning; re-run against the current project.`
 				);
 			}
 		} catch (error) {
@@ -127,10 +151,10 @@ export async function validatePropagationInputs(
 	let current: ProjectConfig;
 	try {
 		current = loadProjectDirect(scope.tsconfigPath);
-		if (propagationConfigSnapshot(current) !== scope.configSnapshot) {
+		if (moduleMutationConfigSnapshot(current) !== scope.configSnapshot) {
 			return stale(
 				scope.tsconfigPath,
-				"Project membership or compiler settings changed after propagation planning."
+				`Project membership or compiler settings changed after ${scope.operation ?? "propagation"} planning.`
 			);
 		}
 	} catch (error) {
@@ -154,7 +178,7 @@ export async function validatePropagationInputs(
 		if (resolved.kind !== probe.kind || target !== probe.target) {
 			return stale(
 				probe.file,
-				`Module "${probe.specifier}" resolves differently after propagation planning.`
+				`Module "${probe.specifier}" resolves differently after ${scope.operation ?? "propagation"} planning.`
 			);
 		}
 	}
@@ -205,9 +229,25 @@ function statementBindings(statement: ts.Statement): ts.Identifier[] {
 	return [];
 }
 
-function scanSurface(source: ts.SourceFile, result: PropagationSource): void {
+function scanSurface(
+	source: ts.SourceFile,
+	result: ModuleMutationSource
+): void {
 	for (const statement of source.statements) {
 		const names = statementBindings(statement);
+		if (
+			names.length === 0 &&
+			hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
+		) {
+			result.exports.push({
+				name: "default",
+				local: "",
+				start: statement.getStart(source),
+				end: statement.getEnd(),
+				explicitAlias: false,
+				kind: "default",
+			});
+		}
 		for (const name of names) {
 			result.declarations.push({
 				name: detachText(name.text),
@@ -299,11 +339,11 @@ function scanUsages(
 	source: ts.SourceFile,
 	project: ProjectConfig,
 	context: ResolutionContext,
-	result: PropagationSource
-): PropagationRefusal | undefined {
+	result: ModuleMutationSource
+): ModuleMutationRefusal | undefined {
 	const visited = new Set<ts.Node>();
 	const scanJSDoc = /\.(?:[cm]?js|jsx)$/u.test(source.fileName);
-	const visit = (node: ts.Node): PropagationRefusal | undefined => {
+	const visit = (node: ts.Node): ModuleMutationRefusal | undefined => {
 		if (visited.has(node)) {
 			return undefined;
 		}
@@ -312,7 +352,7 @@ function scanUsages(
 		if (usage) {
 			const line =
 				source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-			const fail = (message: string): PropagationRefusal => ({
+			const fail = (message: string): ModuleMutationRefusal => ({
 				file: result.file,
 				code: "IncompleteCoverage",
 				message: `Line ${line}: ${message}`,
@@ -347,6 +387,7 @@ function scanUsages(
 					result.usages.push({
 						file: result.file,
 						target: normalizePath(resolved.path),
+						start: node.getStart(source),
 						type: usage.type,
 						specifier,
 						line,
@@ -382,14 +423,14 @@ function scanUsages(
 	return visit(source);
 }
 
-async function scanPropagationSource(
+async function scanModuleMutationSource(
 	file: string,
 	project: ProjectConfig,
 	context: ResolutionContext
-): Promise<PropagationSource | PropagationRefusal> {
+): Promise<ModuleMutationSource | ModuleMutationRefusal> {
 	try {
 		const content = await getRuntime().fs.readFile(file);
-		const result: PropagationSource = {
+		const result: ModuleMutationSource = {
 			file,
 			hash: hashPlannedContent(content),
 			declarations: [],
@@ -453,24 +494,24 @@ async function scanPropagationSource(
 
 /** A complete, invocation-owned module graph with exact token provenance.
  * Only plain records survive a scan; each file's compiler is disposed first. */
-export async function buildPropagationInventory(
-	project: ProjectConfig
-): Promise<PropagationInventory> {
-	const sources = new Map<string, PropagationSource>();
-	const consumers = new Map<string, PropagationModuleUsage[]>();
-	const errors: PropagationRefusal[] = [];
+export async function buildModuleMutationInventory(
+	project: ProjectConfig,
+	operation = "propagation"
+): Promise<ModuleMutationInventory> {
+	const sources = new Map<string, ModuleMutationSource>();
+	const consumers = new Map<string, ModuleMutationUsage[]>();
+	const errors: ModuleMutationRefusal[] = [];
 	const context = createResolutionContext(project);
-	const configSnapshot = propagationConfigSnapshot(project);
+	const configSnapshot = moduleMutationConfigSnapshot(project);
 	try {
 		if (
-			propagationConfigSnapshot(loadProjectDirect(project.tsconfigPath)) !==
+			moduleMutationConfigSnapshot(loadProjectDirect(project.tsconfigPath)) !==
 			configSnapshot
 		) {
 			errors.push({
 				file: project.tsconfigPath,
 				code: "StaleSource",
-				message:
-					"The supplied project membership or compiler settings are stale; reload the project before propagation.",
+				message: `The supplied project membership or compiler settings are stale; reload the project before ${operation}.`,
 			});
 		}
 	} catch (error) {
@@ -492,7 +533,7 @@ export async function buildPropagationInventory(
 		) {
 			Bun.gc(true);
 		}
-		const scanned = await scanPropagationSource(file, project, context);
+		const scanned = await scanModuleMutationSource(file, project, context);
 		if ("code" in scanned) {
 			errors.push(scanned);
 			break;
@@ -504,7 +545,7 @@ export async function buildPropagationInventory(
 			consumers.set(usage.target, incoming);
 		}
 	}
-	const probes = new Map<string, PropagationResolution>();
+	const probes = new Map<string, ModuleMutationResolution>();
 	for (const source of sources.values()) {
 		for (const probe of source.resolutions) {
 			probes.set(`${probe.file}\0${probe.specifier}`, probe);

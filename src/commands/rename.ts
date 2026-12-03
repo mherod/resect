@@ -1,7 +1,6 @@
 import path from "node:path";
 import { logger, printCommandResult } from "../cli-logger.ts";
 import ts from "../core/ast-utils.ts";
-import { mapConcurrent } from "../core/concurrency.ts";
 import { checkAllConflicts } from "../core/conflict-detection.ts";
 import {
 	compareDeclarations,
@@ -19,17 +18,10 @@ import {
 	type MutationPipelineDependencies,
 	runMutation,
 } from "../core/mutation-pipeline.ts";
-import {
-	type PropagationInput,
-	type PropagationScope,
-	validatePropagationInputs,
-} from "../core/rename-propagation-inventory.ts";
 import { normalizePath } from "../core/resolver.ts";
 import {
-	createFileContentsRollbackStrategy,
 	createGitFilesRollbackStrategy,
 	createRollbackCheckpoint,
-	type RollbackCheckpoint,
 	tryRestoreRollback,
 } from "../core/rollback.ts";
 import { getNameNode, hasExportModifier } from "../core/scanner.ts";
@@ -51,6 +43,11 @@ import type { ModuleReference } from "../types/graph.ts";
 import type { UpdatedReference } from "../types/move.ts";
 import type { MutatingCommandOptions, ProjectConfig } from "../types.ts";
 import { setupCommandContext } from "./command-context.ts";
+import {
+	applyModuleMutationPlan,
+	createModuleMutationRecovery,
+} from "./module-mutation-execution.ts";
+import type { ModuleMutationPlan } from "./module-mutation-plan.ts";
 import {
 	createCompactStructuredEdit,
 	createPlannedWriteReader,
@@ -183,7 +180,9 @@ export async function executeRename(
 	const hasChanges =
 		plan === undefined || (plan.result.success && plan.result.edits.length > 0);
 	let appliedRename: RenameResult | undefined;
-	let checkpoint: RollbackCheckpoint<unknown> | undefined;
+	const recovery = plan
+		? createModuleMutationRecovery(plan, applyRenamePlan)
+		: undefined;
 	return runMutation<RenameResult>(
 		{
 			apply: async () => {
@@ -203,12 +202,7 @@ export async function executeRename(
 					);
 				}
 				if (!dryRun && hasChanges) {
-					checkpoint = await createRollbackCheckpoint(
-						createFileContentsRollbackStrategy(
-							plan.writes.map((write) => write.file)
-						)
-					);
-					await applyRenamePlan(plan);
+					await recovery?.apply();
 				}
 				return plan.result;
 			},
@@ -235,7 +229,7 @@ export async function executeRename(
 			project,
 			rollbackStrategy: async (result) => {
 				if (plan) {
-					return checkpoint ? tryRestoreRollback(checkpoint) : false;
+					return recovery ? recovery.rollback() : false;
 				}
 				return rollbackRenameChanges(project, result ?? appliedRename);
 			},
@@ -430,44 +424,14 @@ export async function renameSymbol(
 	return plan.result;
 }
 
-export interface RenamePlan {
-	result: RenameResult;
-	inputs?: PropagationInput[];
-	scope?: PropagationScope;
-	writes: {
-		file: string;
-		content?: string;
-		expectedHash?: string;
-		source: boolean;
-		errorIndex: number;
-	}[];
-}
+export type RenamePlan = ModuleMutationPlan<RenameResult>;
 
 /** Apply only after planning has completed and any worker has exited cleanly. */
 export async function applyRenamePlan(plan: RenamePlan): Promise<void> {
 	const rt = getRuntime();
 	const readWrite = createPlannedWriteReader(plan.result.edits);
 	if (plan.inputs && plan.scope) {
-		const stale = await validatePropagationInputs(plan.inputs, plan.scope);
-		if (stale) {
-			plan.result.success = false;
-			plan.result.errors.push(stale);
-			return;
-		}
-		await mapConcurrent(
-			plan.writes,
-			async (write) => {
-				try {
-					await rt.fs.writeFile(write.file, await readWrite(write));
-				} catch (error) {
-					throw new Error(
-						`Failed writing ${write.file}: ${error instanceof Error ? error.message : String(error)}`,
-						{ cause: error }
-					);
-				}
-			},
-			{ concurrency: 4 }
-		);
+		await applyModuleMutationPlan(plan);
 		return;
 	}
 	let writeErrors = 0;

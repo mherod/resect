@@ -855,6 +855,49 @@ const MCP_PARITY_ROWS = [
 	...Object.entries(MCP_PARITY_GAPS.manual),
 ];
 
+test("[BDD:EXPC-009] registered export conversion validates its inputs and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("convert-export"));
+	const required = { file: "source.ts", oldName: "Foo", newName: "default" };
+	for (const input of [
+		{ ...required, oldName: 1 },
+		{ ...required, file: null },
+		{ ...required, dryRun: "false" },
+	]) {
+		expect(schema.safeParse(input).success).toBe(false);
+	}
+	const source = "export const Foo = 1;";
+	const fixture = await makeProject({
+		name: "registered-conversion",
+		files: { "source.ts": source },
+		tsconfig: "bundler",
+		outsideRepo: true,
+	});
+	const handler = REGISTERED_HANDLERS.get("convert-export");
+	if (!handler) {
+		throw new Error("Missing convert-export handler");
+	}
+	const report = parseMcpTextPayload<{
+		success: boolean;
+		dryRun: boolean;
+		edits: unknown[];
+	}>(
+		await handler(
+			schema.parse({
+				...required,
+				file: fixture.path("source.ts"),
+				journal: true,
+			})
+		)
+	);
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(report.edits).toHaveLength(1);
+	expect(await Bun.file(fixture.path("source.ts")).text()).toBe(source);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
+
 test("registered rename accepts an optional integer position and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("rename"));
 	const required = { file: "value.ts", oldName: "count", newName: "amount" };

@@ -4,6 +4,7 @@ import { withAnalysisWorkerContext } from "../core/analysis-context.ts";
 import { clearGraphCache, getGraphSyntaxFile } from "../core/graph.ts";
 import { MUTATION_SYNTAX_BATCH_SIZE } from "../core/project-scale.ts";
 import { getRuntime } from "../runtime/index.ts";
+import { planConvertExport } from "./convert-export-plan.ts";
 import { planMoveModule } from "./move-module-plan.ts";
 import type {
 	MutationPlanningReply,
@@ -107,6 +108,8 @@ async function createJobPlan(job: MutationWorkerJob) {
 			return planRenameBinding(...job.args);
 		case "rename-propagation":
 			return planRenamePropagation(...job.args);
+		case "convert-export":
+			return planConvertExport(...job.args);
 		default: {
 			const exhaustive: never = job;
 			return exhaustive;

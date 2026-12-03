@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "e4bf25f663eb97863dd377a38de604f26753d71c6b1db12531f9102fe57013a8",
-  "sourceCommit": "a0b350cab9c00f108726506df3dc6c0b8b46283e",
-  "generatedAt": "2026-12-03T10:59:46Z",
+  "requirementsSha256": "1eeb2a32590b5dc189ed36f5ceb678153198aeebd0b1384d542985d060a21641",
+  "sourceCommit": "d6c041cc3d6f6a16e6054184712a8fdba3289d00",
+  "generatedAt": "2026-12-03T13:35:57Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,43 +14,43 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261203-006",
+      "receiptId": "STRUCT-20261203-007",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "e4bf25f663eb97863dd377a38de604f26753d71c6b1db12531f9102fe57013a8",
-      "sourceCommit": "a0b350cab9c00f108726506df3dc6c0b8b46283e",
-      "generatedAt": "2026-12-03T10:59:46Z",
+      "requirementsSha256": "1eeb2a32590b5dc189ed36f5ceb678153198aeebd0b1384d542985d060a21641",
+      "sourceCommit": "d6c041cc3d6f6a16e6054184712a8fdba3289d00",
+      "generatedAt": "2026-12-03T13:35:57Z",
       "counts": {
-        "checked": 119,
+        "checked": 129,
         "errors": 0,
         "warnings": 2
       },
       "notes": [
-        "Unmodified installed migration classifier and validate-bdd 2.0.0 pass the revised canonical document: 119 valid records, zero legacy/orphan records or structural errors, and no overlong physical lines. Paired status validation is repeated after generation.",
-        "Computed V1 + DECIDED + P0 membership remains BATCH-004, MOVE-002, TIDY-001, TIDY-002. All 110 prior stable IDs and all previous source/decision rows are preserved.",
-        "All fourteen historical migration artifacts retain their reviewed SHA-256 values; they are not rewritten by this targeted reconciliation."
+        "Installed validate-bdd 2.0.0 passes the revised canonical document: 129 valid records, 491 clauses, zero structural errors and no overlong physical lines. Paired status and canonical assertion are repeated after generation.",
+        "All 119 prior stable IDs and every prior source/decision row are preserved. The exact V1+DECIDED+P0 set remains BATCH-004, MOVE-002, TIDY-001, TIDY-002.",
+        "All fourteen historical migration artifacts retain their reviewed SHA-256 values. They are not rewritten by this targeted reconciliation."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261203-006",
+      "receiptId": "QUALITY-20261203-007",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "e4bf25f663eb97863dd377a38de604f26753d71c6b1db12531f9102fe57013a8",
-      "sourceCommit": "a0b350cab9c00f108726506df3dc6c0b8b46283e",
-      "generatedAt": "2026-12-03T10:59:46Z",
+      "requirementsSha256": "1eeb2a32590b5dc189ed36f5ceb678153198aeebd0b1384d542985d060a21641",
+      "sourceCommit": "d6c041cc3d6f6a16e6054184712a8fdba3289d00",
+      "generatedAt": "2026-12-03T13:35:57Z",
       "counts": {
-        "checked": 119,
+        "checked": 129,
         "errors": 0,
         "warnings": 2
       },
       "notes": [
-        "Targeted issue 286 review: SRC-044 and DR-016 ground REN-008 through REN-016. The nine scenarios separately cover propagation, consumer aliases, root aliases, coverage refusal, semantic refusal, exact preview, MCP default preview, no-op and stale-input refusal. Each has one trigger and one transaction or observation boundary, with no more than three outcome clauses.",
-        "Programmatic baseline comparison preserves 104 complete prior scenario blocks byte-for-byte. REN-002 through REN-006 change only Fidelity and remove stale notes after a committed-source audit. REN-007 preserves its title, actor, axes and outcomes; its precondition now explicitly excludes the propagation opt-in and appends SRC-044 after SRC-043.",
-        "Manual complete word-diff review preserves the prior product facts and all 110 identities. The privacy ID list and empty-state rationale are relocated verbatim into their existing linked details artifact before adding propagation links. No scenario is retired or weakened.",
-        "Both canonical actors, the Refactor Consumer group, direct-attempt limitations, passive previews, lifecycle, journal/undo/recovery links and all fifteen cross-cutting decisions remain coherent. No new account, service, telemetry, storage or concurrency policy is inferred.",
-        "Prior full document-quality evidence remains in .requirements-migration/reviews/document-quality.md. This reconciliation reuses unchanged clauses and reviews all new or changed normative text rather than claiming unrelated product rediscovery.",
-        "V1/P1 and LATER/P2 distribution warnings are accepted for the source-backed reasons in receipts.prioritySkew; no priority is changed merely to balance counts."
+        "Targeted issue 287 review: SRC-045 and DR-017 ground EXPC-001 through EXPC-010. Ten single-action scenarios and 42 clauses separately cover directions, consumer/barrel/live identity, coverage and semantic refusal, exact preview, MCP default preview and stale inputs. No atomicity waiver is needed.",
+        "Programmatic comparison preserves 110 complete prior scenario blocks byte-for-byte. REN-008 through REN-016 change only Fidelity and remove matching stale notes after the committed-source propagation audit. All 119 old identities and behavioral clauses remain unchanged.",
+        "Manual full word-diff review retains prior product facts, metadata ordering, ordered Sources and both canonical actors. New DR-017 details bound supported roots, consumer forms, live aliases and whole-operation refusal without changing rename defaults.",
+        "Existing lifecycle, history/undo/recovery and all fifteen cross-cutting decisions remain coherent. New conversion links cover direct attempts, previews, empty consumers, errors and freshness. No account, service, telemetry, quota or concurrency policy is inferred.",
+        "Prior full document-quality evidence remains in the immutable migration review. This reconciliation reuses unchanged clauses and independently reviews all new or changed text; it does not rediscover unrelated product areas.",
+        "V1/P1 and LATER/P2 warnings are accepted for the source-backed reasons in receipts.prioritySkew; no priority changes merely balance counts."
       ]
     },
     "implementation": {
@@ -58,45 +58,45 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "e4bf25f663eb97863dd377a38de604f26753d71c6b1db12531f9102fe57013a8",
-      "sourceCommit": "a0b350cab9c00f108726506df3dc6c0b8b46283e",
-      "generatedAt": "2026-12-03T10:59:46Z",
+      "requirementsSha256": "1eeb2a32590b5dc189ed36f5ceb678153198aeebd0b1384d542985d060a21641",
+      "sourceCommit": "d6c041cc3d6f6a16e6054184712a8fdba3289d00",
+      "generatedAt": "2026-12-03T13:35:57Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "A complete implementation audit has not run for all 119 scenarios in this revised contract. Resume after the propagation implementation has a reachable committed revision; working-tree test success does not authorize its Fidelity VERIFIED or a full Implementation PASS.",
-        "A separate committed-source focused audit verifies all 24 clauses of REN-002 through REN-007 at a0b350cab9c00f108726506df3dc6c0b8b46283e. Evidence: docs/requirements-audits/2026-12-03-lexical-rename.md and exact-SHA CI https://github.com/mherod/resect/actions/runs/47087544887. Only the five previously MISSING lexical Fidelity values are refreshed.",
-        "Search of rename execution/planning, options, registered MCP schema and rename tests at a0b350c finds no propagation option or complete consumer-binding plan. REN-008 through REN-016 are MISSING; this is a scoped absence finding, not a full implementation audit.",
-        "Unrelated Fidelity values and their revision-specific evidence remain inherited from the historical 110-scenario/412-clause migration audit at 722a2e0b28bf03303ca1576cf18b1fc55e9d7f37. EXPT-001 and EXPT-003 retain their historical missing-provenance notes. Coverage percentages do not represent a new whole-document audit.",
-        "The full migration source, candidate, manifest, cutover and audit artifacts remain immutable. The current contract's new propagation scenarios require focused committed-source review after delivery."
+        "A complete implementation audit has not run for all 129 scenarios. EXPC-001 through EXPC-010 remain MISSING at committed d6c041c; passing working-tree tests will not authorize VERIFIED before a committed-source audit.",
+        "The separate propagation audit verifies 41 clauses across REN-007 through REN-016 at d6c041cc3d6f6a16e6054184712a8fdba3289d00. Evidence: docs/requirements-audits/2026-12-03-export-propagation.md and exact-SHA CI https://github.com/mherod/resect/actions/runs/47111539177. Only nine historical MISSING Fidelity values are refreshed.",
+        "The earlier lexical audit remains at docs/requirements-audits/2026-12-03-lexical-rename.md, source a0b350cab9c00f108726506df3dc6c0b8b46283e, six scenarios and 24 clauses. Its original source/hash receipt is preserved separately.",
+        "Registry, public-library, MCP registration and rename/planning source searches at d6c041c find no named/default conversion command or conversion plan. This is a scoped absence finding, not a whole-document implementation audit.",
+        "Unrelated Fidelity and revision-specific evidence remain inherited from the historical migration audit at 722a2e0b28bf03303ca1576cf18b1fc55e9d7f37. EXPT-001 and EXPT-003 retain their missing-provenance notes. Coverage percentages are metadata summaries, not a new whole-document audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 119,
+    "totalScenarios": 129,
     "byDelivery": {
-      "V1": 116,
+      "V1": 126,
       "V2": 0,
       "LATER": 3,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 119,
+      "DECIDED": 129,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 72,
+      "P1": 82,
       "P2": 43,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 72,
+        "P1": 82,
         "P2": 40,
         "P3": 0
       },
@@ -120,16 +120,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 108,
+      "VERIFIED": 117,
       "DRIFTED": 0,
-      "MISSING": 11,
+      "MISSING": 12,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 116,
-        "verified": 107,
-        "percentage": 92.2
+        "eligible": 126,
+        "verified": 116,
+        "percentage": 92.1
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -170,8 +170,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 173,
-      "percentageBeforeFirstScenario": 13.4,
+      "linesBeforeFirstScenario": 177,
+      "percentageBeforeFirstScenario": 12.7,
       "warning": false,
       "disposition": null
     },
@@ -179,11 +179,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 72,
-        "total": 116,
-        "percentage": 62.1,
+        "count": 82,
+        "total": 126,
+        "percentage": 65.1,
         "warning": true,
-        "disposition": "The nine new P1 scenarios define the safety and compatibility of one high-priority accepted rename capability. Preserve the existing priorities and these inseparable delivery obligations rather than invent lower priorities to balance the distribution."
+        "disposition": "The ten new P1 scenarios define the safety and compatibility of one high-priority accepted export conversion capability. Preserve source-backed priorities rather than invent lower priorities to balance counts."
       },
       {
         "delivery": "LATER",
@@ -221,5 +221,25 @@
     ],
     "status": "PASS",
     "scope": "Six scenarios and 24 clauses at the pre-reconciliation requirements hash; no whole-document implementation claim."
+  },
+  "propagationImplementationEvidence": {
+    "report": "docs/requirements-audits/2026-12-03-export-propagation.md",
+    "reportSha256": "848c4b08d9466454df9836916056e9b08348cb38bd39bd8e57f66e8567e692c3",
+    "sourceCommit": "d6c041cc3d6f6a16e6054184712a8fdba3289d00",
+    "requirementsSha256": "e4bf25f663eb97863dd377a38de604f26753d71c6b1db12531f9102fe57013a8",
+    "scenarioIds": [
+      "REN-007",
+      "REN-008",
+      "REN-009",
+      "REN-010",
+      "REN-011",
+      "REN-012",
+      "REN-013",
+      "REN-014",
+      "REN-015",
+      "REN-016"
+    ],
+    "status": "PASS",
+    "scope": "Ten scenarios and 41 clauses at the pre-reconciliation requirements hash; no whole-document implementation claim."
   }
 }

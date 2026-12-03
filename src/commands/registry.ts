@@ -12,6 +12,8 @@ import {
 	toRegistryOptions,
 } from "./command-descriptor.ts";
 import { CLI_NAME, cliHelp } from "./command-spec.ts";
+import { convertExportCommand } from "./convert-export.ts";
+import { CONVERT_EXPORT_OPTIONS } from "./convert-export-descriptors.ts";
 import { depsCommand } from "./deps.ts";
 import {
 	DEPS_OPTION_DESCRIPTORS,
@@ -214,6 +216,27 @@ export const COMMANDS: CommandDef[] = [
 		},
 	},
 
+	{
+		name: "convert-export",
+		helpText: cliHelp("convert-export"),
+		options: CONVERT_EXPORT_OPTIONS.map((option) => option.name),
+		run: async ([file, oldName, newName], values) => {
+			requireArg("convert-export", "<file>", file);
+			requireArg("convert-export", "<oldName>", oldName);
+			requireArg("convert-export", "<newName>", newName);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				CONVERT_EXPORT_OPTIONS,
+				values
+			);
+			await convertExportCommand({
+				...options,
+				file,
+				oldName,
+				newName,
+				verify: !noVerify,
+			});
+		},
+	},
 	{
 		name: "undo",
 		helpText: cliHelp("undo"),

@@ -1,11 +1,12 @@
 import type { RenameRefusalCode } from "./lexical-rename.ts";
-import type {
-	ModuleNameBinding,
-	PropagationInventory,
-	PropagationModuleUsage,
-	PropagationRefusal,
-	PropagationSource,
-} from "./rename-propagation-inventory.ts";
+import {
+	type ModuleMutationInventory,
+	type ModuleMutationRefusal,
+	type ModuleMutationSource,
+	type ModuleMutationUsage,
+	type ModuleNameBinding,
+	outsideModuleInputs,
+} from "./module-mutation-inventory.ts";
 import type { TextChange } from "./text-changes.ts";
 
 export interface PropagationFileRequest {
@@ -15,11 +16,11 @@ export interface PropagationFileRequest {
 
 export interface PropagationRequests {
 	files: Map<string, PropagationFileRequest>;
-	errors: PropagationRefusal[];
+	errors: ModuleMutationRefusal[];
 }
 
 interface PlanningState extends PropagationRequests {
-	inventory: PropagationInventory;
+	inventory: ModuleMutationInventory;
 	oldName: string;
 	newName: string;
 	publicFiles: Set<string>;
@@ -131,7 +132,7 @@ function addPublicSurface(state: PlanningState, file: string): void {
 	state.queue.push(file);
 }
 
-function selectRoot(state: PlanningState, source: PropagationSource): void {
+function selectRoot(state: PlanningState, source: ModuleMutationSource): void {
 	const matches = source.exports.filter(
 		(entry) => entry.name === state.oldName
 	);
@@ -202,7 +203,7 @@ function propagateLocalExports(
 
 function propagateBinding(
 	state: PlanningState,
-	usage: PropagationModuleUsage,
+	usage: ModuleMutationUsage,
 	binding: ModuleNameBinding
 ): void {
 	if (binding.imported !== state.oldName) {
@@ -221,7 +222,7 @@ function propagateBinding(
 
 function propagateUsage(
 	state: PlanningState,
-	usage: PropagationModuleUsage
+	usage: ModuleMutationUsage
 ): void {
 	if (
 		usage.type === "import-side-effect" ||
@@ -250,7 +251,7 @@ function propagateUsage(
 /** Traverse original file/export identities, never rewritten ultimate targets.
  * Explicit aliases end public-name propagation, including same-spelling aliases. */
 export function planPropagationRequests(
-	inventory: PropagationInventory,
+	inventory: ModuleMutationInventory,
 	file: string,
 	oldName: string,
 	newName: string
@@ -285,21 +286,7 @@ export function planPropagationRequests(
 	} else {
 		selectRoot(state, source);
 	}
-	for (const member of inventory.sources.values()) {
-		for (const usage of member.usages) {
-			if (
-				usage.type !== "require-resolve" &&
-				!inventory.sources.has(usage.target)
-			) {
-				refuse(
-					state,
-					member.file,
-					"IncompleteCoverage",
-					`Line ${usage.line}: local module "${usage.specifier}" resolves outside the selected project, so its consumer chain cannot be proven complete.`
-				);
-			}
-		}
-	}
+	state.errors.push(...outsideModuleInputs(inventory));
 	for (
 		let next = 0;
 		next < state.queue.length && state.errors.length === 0;

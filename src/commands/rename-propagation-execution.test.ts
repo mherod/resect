@@ -3,9 +3,9 @@ import { loadProjectDirect } from "../core/project.ts";
 import { setLargeProjectSourceFiles } from "../core/project-scale.ts";
 import { bunRuntime } from "../runtime/index.ts";
 import { makeProject } from "./__test-helpers.ts";
+import { makeModuleMutationFixture } from "./module-mutation-test-helpers.ts";
 import { applyRenamePlan, executeRename } from "./rename.ts";
 import { planRenamePropagation } from "./rename-propagation.ts";
-import { makePropagationFixture } from "./rename-propagation-test-helpers.ts";
 
 const EXECUTION_FILES = {
 	"source.ts": "export const foo = 1;",
@@ -15,7 +15,7 @@ const EXECUTION_FILES = {
 
 test("[BDD:REN-008,REN-013] shared execution applies the complete preview", async () => {
 	const { fixture, files, project, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	const preview = await executeRename({ ...options, dryRun: true }, project);
 	expect(preview.success).toBe(true);
 	for (const [name, content] of Object.entries(files)) {
@@ -32,7 +32,7 @@ test("[BDD:REN-008,REN-013] shared execution applies the complete preview", asyn
 
 test("[BDD:REN-008,REN-013] disposable worker produces the same compact propagation plan and applies it", async () => {
 	const { fixture, project, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	const direct = await executeRename({ ...options, dryRun: true }, project);
 	setLargeProjectSourceFiles(1);
 	try {
@@ -51,7 +51,7 @@ test("[BDD:REN-008,REN-013] disposable worker produces the same compact propagat
 
 test("[BDD:REN-016] changed non-writing coverage input prevents every planned write", async () => {
 	const { fixture, files, project, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	const plan = await planRenamePropagation(
 		options.file,
 		options.oldName,
@@ -75,7 +75,7 @@ test("[BDD:REN-016] changed non-writing coverage input prevents every planned wr
 
 test("[BDD:REN-011] shared execution rejects position and workspace combinations even with force", async () => {
 	const { fixture, files, project, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	for (const scope of [{ position: 13 }, { workspace: true }]) {
 		const refused = await executeRename(
 			{ ...options, ...scope, force: true },
@@ -92,7 +92,7 @@ test("[BDD:REN-011] shared execution rejects position and workspace combinations
 
 test("[BDD:REN-016] a disappeared coverage input refuses before writing any target", async () => {
 	const { fixture, files, project, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	const plan = await planRenamePropagation(options.file, "foo", "bar", project);
 	await bunRuntime.fs.deleteFile(fixture.path("unrelated.ts"));
 	await applyRenamePlan(plan);
@@ -150,7 +150,7 @@ test("[BDD:REN-016] changed package import resolution invalidates an otherwise u
 
 test("[BDD:REN-011,REN-016] a stale project object cannot omit a consumer added before planning", async () => {
 	const { fixture, files, project, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	const added = 'import { foo } from "./source"; export const value = foo;';
 	await Bun.write(fixture.path("added.ts"), added);
 	const outcome = await executeRename(options, project);
@@ -164,7 +164,7 @@ test("[BDD:REN-011,REN-016] a stale project object cannot omit a consumer added 
 
 test("[BDD:REN-016] an external import becoming a local self-reference invalidates the plan", async () => {
 	const { fixture, files, options } =
-		await makePropagationFixture(EXECUTION_FILES);
+		await makeModuleMutationFixture(EXECUTION_FILES);
 	const externalConsumer = 'import { foo } from "new-self-name"; foo;';
 	await Bun.write(fixture.path("external.ts"), externalConsumer);
 	const project = loadProjectDirect(fixture.path("tsconfig.json"));

@@ -23,6 +23,29 @@ export interface TextChange {
 	newText: string;
 }
 
+/** A refused plan never carries changes that could be applied accidentally. */
+export function refuseTextChanges<Code extends string>(
+	code: Code,
+	message: string
+): { changes: TextChange[]; error: { code: Code; message: string } } {
+	return { changes: [], error: { code, message } };
+}
+
+/** Reject intersecting replacements before applying offsets to original text. */
+export function hasOverlappingChanges(changes: readonly TextChange[]): boolean {
+	const sorted = [...changes].sort(
+		(left, right) => left.start - right.start || left.end - right.end
+	);
+	let previousEnd = -1;
+	for (const change of sorted) {
+		if (change.start < previousEnd) {
+			return true;
+		}
+		previousEnd = change.end;
+	}
+	return false;
+}
+
 /**
  * A serializable edit produced by a mutating command preview.
  *

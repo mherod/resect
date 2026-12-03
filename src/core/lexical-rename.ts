@@ -1,7 +1,12 @@
 import ts from "typescript";
-import { hasModifier } from "./ast-utils.ts";
+import { hasModifier, isIdentifierName } from "./ast-utils.ts";
 import { createFileScopeLanguageService, parentOf } from "./source-file.ts";
-import { applyTextChanges, type TextChange } from "./text-changes.ts";
+import {
+	applyTextChanges,
+	hasOverlappingChanges,
+	refuseTextChanges as refusal,
+	type TextChange,
+} from "./text-changes.ts";
 
 export type RenameRefusalCode =
 	| "InvalidPosition"
@@ -45,10 +50,6 @@ interface RenameTarget {
 }
 
 type DeclarationMeaning = "type" | "value" | "both";
-
-function refusal(code: RenameRefusalCode, message: string): LexicalRenamePlan {
-	return { changes: [], error: { code, message } };
-}
 
 function identifierAt(
 	source: ts.SourceFile,
@@ -346,24 +347,6 @@ function hasUnsafeScope(source: ts.SourceFile): boolean {
 	return visit(source);
 }
 
-function validIdentifier(name: string): boolean {
-	const scanner = ts.createScanner(
-		ts.ScriptTarget.Latest,
-		false,
-		ts.LanguageVariant.Standard,
-		name
-	);
-	const token = scanner.scan();
-	return (
-		(token === ts.SyntaxKind.Identifier ||
-			(token >= ts.SyntaxKind.FirstKeyword &&
-				token <= ts.SyntaxKind.LastKeyword)) &&
-		scanner.getTokenText() === name &&
-		!name.includes("\\") &&
-		scanner.scan() === ts.SyntaxKind.EndOfFileToken
-	);
-}
-
 function declarationKeys(
 	symbol: ts.Symbol | undefined,
 	source: ts.SourceFile,
@@ -626,7 +609,7 @@ function planBindingRename(
 			"Position must be a zero-based UTF-16 offset inside an identifier."
 		);
 	}
-	if (!validIdentifier(newName)) {
+	if (!isIdentifierName(newName)) {
 		return refusal("InvalidName", `"${newName}" is not an identifier.`);
 	}
 	const scope = createFileScopeLanguageService(
@@ -880,12 +863,8 @@ function planInScope(
 	const changes = [...local, ...foreign].sort(
 		(left, right) => left.start - right.start
 	);
-	let previousEnd = -1;
-	for (const change of changes) {
-		if (change.start < previousEnd) {
-			return refusal("OverlappingEdits", "Compiler rename locations overlap.");
-		}
-		previousEnd = change.end;
+	if (hasOverlappingChanges(changes)) {
+		return refusal("OverlappingEdits", "Compiler rename locations overlap.");
 	}
 	return validateChanges(
 		scope,

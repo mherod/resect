@@ -90,7 +90,7 @@ resect move apps/web/src/utils/helper.ts packages/shared/src/helper.ts
 
 ### Dry-run diffs and structured edits
 
-`move`, `rename`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `rename`, `convert-export`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this same schema. No dry-run path
 writes files.
@@ -118,12 +118,12 @@ relocation first; an edit whose `file` is the destination then applies to the
 content moved from the source. Applying the reported relocation and edits
 verbatim produces the same file contents as the real command.
 
-The MCP `move`, `rename`, `alias`, and `tidy` tools return the identical
+The MCP `move`, `rename`, `convert-export`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `rename`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `rename`, `convert-export`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -350,6 +350,26 @@ Position mode preserves unrelated shadows, comments, strings, labels and propert
 The file must belong to the selected project and be TS/TSX or configured JS/JSX (including their module extensions). Position mode refuses `--workspace`, imported/exported bindings, members, parameter properties, ambient/namespace/enum declarations, merged/overloaded declarations, and top-level global-script bindings. It conservatively refuses files containing direct `eval` calls (including locally bound evaluators), `with`, catch/`var` binding aliases, or script block functions with ambiguous runtime bindings. Other nested script bindings are supported. Invalid identifiers, captures, duplicate bindings and stale plans return structured refusal codes before writes; `--force` cannot override them.
 
 The library exposes `executeRename(options, project, context?)`, returning the shared mutation outcome; pass a loaded `ProjectConfig` and either `position` or `propagate: true` in `RenameOptions`. MCP accepts the same options and defaults to preview. Existing `renameSymbol` callers retain exported-name behavior.
+
+### `convert-export <file> <oldName> <newName>`
+
+Convert a local export between named and default forms, preserving its private declaration name and every consumer's local binding. Exactly one name must be `default`; the other must be an explicit identifier export name.
+
+```bash
+resect convert-export src/Button.ts Button default --dry-run --json
+resect convert-export src/Button.ts Button default --journal
+resect convert-export src/Button.ts default Button --journal
+```
+
+Supported roots are named functions, named classes, and initialized single identifier `const` declarations. Direct exports and local export lists are supported, including aliases such as `export { Local as Public }`. Conversion uses live export aliases, preserving declaration identity, reassignment of function/class bindings, and object identity. It never turns a live binding into an `export default value` snapshot.
+
+A lone `import { Button }` becomes `import Button`. Mixed and type-only imports retain their modifiers and local aliases. Direct re-exports change their source-side name while retaining their public API: `export { Button } from "./Button"` becomes `export { default as Button } from "./Button"`. Downstream consumers keep using the barrel's `Button` export. Comments, strings, module specifiers, import attributes and unrelated exports remain intact.
+
+The whole operation is refused for destination export conflicts, anonymous/default expressions, `export =`, imported or direct re-export roots, mutable or destructured declarations, multiple declarators, type-only roots, and ambient, decorated, merged or overloaded declarations. Affected namespace/star/dynamic/require/mock/import-type usage, semantic JavaScript JSDoc module imports and module augmentations are also refused. Side-effect imports and `require.resolve` paths stay unchanged. Malformed or unreadable selected files, unresolved local/alias modules, required local files outside the selected project, and unresolved static consumer bindings prevent complete coverage. `--workspace` is unsupported; `--force` only relaxes the dirty-worktree guard.
+
+Preview returns the exact edits without writing files or history. Apply rechecks every scanned source, project configuration and module resolution before writing. Before/after type checking is enabled by default; failed writes or verification restore the affected files in clean projects, including outside Git. Forced-dirty failures preserve user work and report that rollback was disabled. Successful journaled conversions can be restored with `resect undo`.
+
+The library exports `convertExportCommand`, `executeConvertExport(options, project, context?)`, `ConvertExportOptions` and `ConvertExportResult`. The result includes `convertedExport`, exact `edits`, `updatedReferences` and structured `errors`. CLI and library calls apply by default; the MCP `convert-export` tool accepts the same selection and options and defaults to preview.
 
 ### `analyze <file>`
 
@@ -826,6 +846,7 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 |------|-------------|
 | `move` | Move a file and rewrite every import (relative, alias, cross-package barrel) |
 | `rename` | Rename an export, propagate through unaliased consumers, or select a local binding by `position` |
+| `convert-export` | Convert named/default exports while preserving local bindings and explicit barrel APIs |
 | `undo` | Preview or restore the latest or a named journaled operation |
 | `alias` | Normalize import specifiers to `alias`, `relative`, or `shortest` style |
 | `inline` | Inline a pure re-export barrel, retargeting all importers to the canonical source |
@@ -837,8 +858,8 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 Each mutating tool:
 
 - Defaults to `dryRun: true`; pass `dryRun: false` to apply.
-- `move`, `rename`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
-- `move`, `rename`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
+- `move`, `rename`, `convert-export`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
+- `move`, `rename`, `convert-export`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
 - When `dryRun: false` and `verify: true` (the default), runs `tsc --noEmit` before AND after and returns the diagnostic delta as `typecheck: { success, errorsBefore, errorsAfter, newErrors, fixedErrors, verificationIncomplete }` — the caller sees exactly which type errors the refactor introduced or fixed and whether both checks completed.
 - Refuses to mutate a dirty worktree unless `force: true` (returned as a structured error, never as a process exit).
 

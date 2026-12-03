@@ -1,24 +1,22 @@
 import { loadProjectDirect } from "../core/project.ts";
 import { makeProject } from "./__test-helpers.ts";
-import type { RenameOptions } from "./rename.ts";
 
-export async function makePropagationFixture<T extends Record<string, string>>(
-	files: T,
-	git = false
-) {
+export async function makeModuleMutationFixture<
+	T extends Record<string, string>,
+>(files: T, git = false, mode: "propagation" | "conversion" = "propagation") {
 	const fixture = await makeProject({
-		name: "propagation-mutation",
+		name: `${mode}-mutation`,
 		files,
 		tsconfig: "bundler",
 		outsideRepo: true,
 		git,
 	});
 	const project = loadProjectDirect(fixture.path("tsconfig.json"));
-	const options: RenameOptions = {
+	const options = {
 		file: fixture.path("source.ts"),
 		oldName: "foo",
-		newName: "bar",
-		propagate: true,
+		newName: mode === "propagation" ? "bar" : "default",
+		...(mode === "propagation" ? { propagate: true } : {}),
 		verify: false,
 	};
 	return { fixture, files, project, options };

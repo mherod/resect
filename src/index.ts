@@ -65,6 +65,16 @@ export {
 	barrelReportToJson,
 	buildBarrelReport,
 } from "./commands/barrel.ts";
+// ── Commands: convert-export ────────────────────────────────────────
+export type {
+	ConvertExportExecutionContext,
+	ConvertExportOptions,
+	ConvertExportResult,
+} from "./commands/convert-export.ts";
+export {
+	convertExportCommand,
+	executeConvertExport,
+} from "./commands/convert-export.ts";
 // ── Commands: deps ──────────────────────────────────────────────────
 export type {
 	DepsExecutionDependencies,

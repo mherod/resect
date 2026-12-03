@@ -89,6 +89,47 @@ before mutation support becomes ready. Internal context consolidation alone does
 outcomes. Review when [the workspace-scope issue #267](https://github.com/mherod/resect/issues/267)
 records the owner's decision. #222 remains the durable source and parent link.
 
+## DR-017
+
+**Decision**
+
+Convert one supported named value export to default or one supported default value to an explicit
+named export within a single selected project's declared source set. Preserve the private
+declaration, consumer-local names and existing barrel public names. The caller selects exactly one
+default side and one valid identifier name. Existing rename defaults remain unchanged.
+
+Supported roots are unambiguous named function/class declarations and initialized simple identifier
+const bindings in single-declarator statements, exported directly or through local export lists.
+Named default function/class declarations and local default export aliases are supported.
+Preserve declaration timing and live binding; never replace a live alias with a snapshot expression.
+
+Static ESM imports retain aliases, local references, type-only semantics, mixed bindings, attributes
+and specifier spelling. A lone converted named import uses default-import spelling; mixed lists and
+inline type-only specifiers may retain named-list spelling with an explicit default alias.
+Explicit re-exports change the source-side name while preserving the barrel's public name, so
+downstream consumers and local export lists keep their existing surface. Do not introduce wildcards.
+
+Refuse anonymous/default expressions, export-equals assignments, imported or direct re-export roots,
+mutable let/var roots, destructured or multi-declarator const roots, type-only roots, enums,
+namespaces, ambient/decorated/merged/overloaded roots, and duplicate or invalid destination names.
+Refuse ambiguous star/namespace consumption and unsupported dynamic, require, mock, import-type,
+semantic JavaScript JSDoc or augmentation consumers. Side-effect imports and require.resolve paths
+stay unchanged. A namespace beyond a preserved barrel surface is unaffected.
+
+Malformed, unreadable or skipped selected files, computed module loads, unresolved local/alias
+edges, and required local modules outside the selected set prevent complete coverage. Ordinary
+external packages remain outside the local consumer graph. Invalid pre-existing destination-name
+consumers must not silently acquire the new export. Refuse stale source, membership, compiler
+settings or resolution before writing. Force does not override any semantic or coverage refusal.
+
+Exact previews, MCP default preview, opted-in history, guarded undo and enabled exception recovery
+retain the existing mutation contract. No-consumer conversions still change the selected root.
+Invalid direction selectors refuse rather than report a no-op.
+
+**Sources**
+
+SRC-045
+
 ## Operator
 
 **Limitation and direct-attempt coverage**
@@ -102,6 +143,7 @@ Unforced inline conflicts precede all writes; INLN-003. Enabled exception recove
 original error and restoration outcome, settling pending writes first; ROLL-002, ROLL-003, ROLL-004.
 Propagated rename refuses incomplete coverage, semantic conflicts and stale inputs before writes;
 REN-011, REN-012, REN-016. Force does not override those boundaries.
+Export conversion has the same direct-attempt refusal boundary; EXPC-006, EXPC-007, EXPC-010.
 
 **Passive perspective**
 
@@ -115,6 +157,7 @@ ANLY-011, ANLY-012, BARL-001, BARL-002, CLI-001, CLI-003, CLI-006, CLI-007.
 Declared subpath moves and inline output preserve package and execution semantics; MOVE-006,
 MOVE-007, INLN-001, INLN-002.
 Propagated rename previews expose every affected file, symbol and exact edit; REN-013.
+Export conversion previews identify the selected export and every exact edit; EXPC-008.
 
 ## API Consumer
 
@@ -131,6 +174,7 @@ Inline conflicts and exceptional mutation recovery share the refactor boundary; 
 ROLL-002, ROLL-003, ROLL-004. Explicit MCP source selection survives execution; NAM-009, FIND-001.
 Propagated rename shares coverage, semantic and stale-input refusal across direct API calls;
 REN-011, REN-012, REN-016.
+Export conversion shares direct API scope, semantic and stale-input refusal; EXPC-006, EXPC-007, EXPC-010.
 
 **Passive perspective**
 
@@ -143,6 +187,7 @@ ANLY-012, BARL-001, BARL-002.
 Move and inline outcomes preserve binding identity; MOVE-006, MOVE-007, INLN-001. Deferred
 literal re-export metadata remains observable without changing membership; EXPT-001 through EXPT-003.
 Propagated rename previews are exact across surfaces, and MCP defaults to preview; REN-013, REN-014.
+Export conversion has the same exact-preview and MCP-default behavior; EXPC-008, EXPC-009.
 
 ## Entry
 
@@ -158,7 +203,7 @@ points are explicit.
 JOUR-001, UNDO-003, CFG-005, TRNS-003, BATCH-001, BATCH-006, NAM-001, NAM-003, NAM-004, AUDIT-001,
 AUDIT-002, AUDIT-003, AUDIT-004, ANLY-001, ANLY-002, ANLY-003, ANLY-004, ANLY-005, ANLY-006,
 ANLY-007, ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, BARL-002, CLI-003, CLI-004,
-CLI-005, CLI-006, CLI-007, REN-013, REN-014
+CLI-005, CLI-006, CLI-007, REN-013, REN-014, EXPC-008, EXPC-009
 
 **Decision or rationale**
 
@@ -185,7 +230,8 @@ Privacy, consent, and trust boundaries
 
 **Scenario IDs**
 
-UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006, REN-011, REN-012
+UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006, REN-011, REN-012,
+EXPC-006, EXPC-007
 
 **Reason or decision**
 
@@ -193,13 +239,15 @@ Host filesystem failures, dirty-worktree boundaries, path-scoped index mutations
 and executable-config trust must be visible; DR-003, DR-006, DR-007.
 Opted-in export propagation stays within one selected project and refuses incomplete or unsafe
 coverage without a force override; DR-016.
+Export conversion preserves that selected-project and refusal boundary; DR-017.
 
 ## Search and discovery
 
 **Scenario IDs**
 
 CFG-001, CFG-005, NAM-004, AUDIT-001, ANLY-001, ANLY-003, ANLY-004, ANLY-005, ANLY-006, ANLY-007,
-ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, FIND-001, EXPT-001, EXPT-002, EXPT-003
+ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, FIND-001, EXPT-001, EXPT-002, EXPT-003,
+EXPC-001, EXPC-002
 
 **Reason or decision**
 
@@ -210,12 +258,13 @@ stylesheet-asset, and module-reachability boundaries are discovered and applied.
 
 **Scenario IDs**
 
-UNDO-005, CFG-006, BATCH-005, BATCH-007, REN-015
+UNDO-005, CFG-006, BATCH-005, BATCH-007, REN-015, EXPC-001
 
 **Reason or decision**
 
 Missing undo history and config are handled explicitly, and empty batches are rejected.
 An unchanged propagated export name succeeds without edits or applied history.
+A supported export conversion still changes its root when no consumers exist; DR-017.
 
 ## concern-10
 
@@ -224,7 +273,8 @@ Errors, degraded states, retry, and recovery
 **Scenario IDs**
 
 UNDO-004, UNDO-005, MOVE-002, TIDY-001, TIDY-002, ROLL-001, BATCH-004, CLI-001, CLI-002,
-INLN-003, ROLL-002, ROLL-003, ROLL-004, REN-011, REN-012, REN-016
+INLN-003, ROLL-002, ROLL-003, ROLL-004, REN-011, REN-012, REN-016,
+EXPC-006, EXPC-007, EXPC-010
 
 **Reason or decision**
 
@@ -233,6 +283,7 @@ stdout pipe from unexpected stream failures.
 Inline conflicts are refused before mutation. Recovery-enabled apply and closing-verifier
 exceptions preserve the original failure and actual restoration outcome after pending writes settle.
 Propagated rename refuses unknown coverage, semantic conflicts and changed inputs before writing.
+Export conversion has the same whole-operation refusal boundary; DR-017.
 
 ## concern-11
 
@@ -250,7 +301,8 @@ Performance, freshness, and stale-data behavior
 **Scenario IDs**
 
 CFG-001, BATCH-002, BATCH-003, NAM-004, AUDIT-001, AUDIT-002, AUDIT-003, ANLY-001, ANLY-003,
-ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003, REN-016
+ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003, REN-016,
+EXPC-010
 
 **Reason or decision**
 
@@ -260,3 +312,5 @@ bundler-owned assets, reachability terminates on unreachable cycles, incomplete 
 traces remain non-destructive, and interactive progress is throttled to avoid materially slowing
 scans.
 Every source input required by a propagation plan must still match before its first write.
+Export conversion also rejects changed project membership, compiler settings and module resolution;
+EXPC-010.

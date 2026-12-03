@@ -291,10 +291,17 @@ files. Do not collect importer ASTs into an array or recreate a whole-project
 program. Move/barrel rewrites need syntax only; rename binds the declaration
 file's local symbol identities while graph resolution finds other files.
 Keep before/after compiler verification separate and test complete edit parity.
-Single-move and rename planning for large default-runtime projects also owns a
+Single-move, rename and export-conversion planning for large default-runtime projects also owns a
 disposable VM. Reserve the shared worker budget, keep filesystem mutations in
 the caller, and measure mixed analysis/mutation MCP sessions: individually
 small command peaks do not establish bounded server retention.
+
+`module-mutation-inventory.ts` owns complete source membership, plain module
+identities and hash/configuration/resolution preflight for propagation and export
+conversion. DO extend that owner rather than adding another module scanner.
+`export-conversion.ts` plans exact syntax changes without renaming private or
+consumer bindings. Keep every compiler scope confined to one file and dispose
+original and virtual snapshots before returning plain changes.
 
 `export-liveness.ts` owns destructive export-verdict policy for both `analyze`
 and `unused`: imported bindings, package/public/bin evidence, convention

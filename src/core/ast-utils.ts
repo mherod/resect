@@ -9,6 +9,25 @@ import ts from "typescript";
 
 export { default } from "typescript";
 
+/** An ECMAScript IdentifierName, including keywords allowed as export names. */
+export function isIdentifierName(name: string): boolean {
+	const scanner = ts.createScanner(
+		ts.ScriptTarget.Latest,
+		false,
+		ts.LanguageVariant.Standard,
+		name
+	);
+	const token = scanner.scan();
+	return (
+		(token === ts.SyntaxKind.Identifier ||
+			(token >= ts.SyntaxKind.FirstKeyword &&
+				token <= ts.SyntaxKind.LastKeyword)) &&
+		scanner.getTokenText() === name &&
+		!name.includes("\\") &&
+		scanner.scan() === ts.SyntaxKind.EndOfFileToken
+	);
+}
+
 /**
  * Check whether an AST node carries a given modifier keyword (such as
  * `export` or `default`). Returns false for nodes that cannot have modifiers.

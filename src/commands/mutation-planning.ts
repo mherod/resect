@@ -13,6 +13,10 @@ import {
 } from "../core/text-changes.ts";
 import { bunRuntime, getRuntime } from "../runtime/index.ts";
 import type { ProjectConfig } from "../types.ts";
+import type {
+	ConvertExportPlan,
+	planConvertExport,
+} from "./convert-export-plan.ts";
 import type { MoveModulePlan, planMoveModule } from "./move-module-plan.ts";
 import { buildMoveGraph } from "./move-workspace.ts";
 import { createMutationPlanningGraph } from "./mutation-graph.ts";
@@ -27,6 +31,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "convert-export";
+			args: Parameters<typeof planConvertExport>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "rename-propagation";
 			args: Parameters<typeof planRenamePropagation>;
@@ -58,7 +68,7 @@ export interface PlanningLog {
 }
 
 export interface MutationPlanningReply {
-	plan: MoveModulePlan | RenamePlan;
+	plan: MoveModulePlan | RenamePlan | ConvertExportPlan;
 	logs: PlanningLog[];
 }
 
@@ -129,6 +139,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "convert-export" }>
+): Promise<ConvertExportPlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "move" }>
 ): Promise<MoveModulePlan>;
 export function runMutationPlanning(
@@ -139,7 +152,7 @@ export function runMutationPlanning(
 ): Promise<RenamePlan>;
 export async function runMutationPlanning(
 	job: MutationPlanningJob
-): Promise<MoveModulePlan | RenamePlan> {
+): Promise<MoveModulePlan | RenamePlan | ConvertExportPlan> {
 	const [reply] = await runAnalysisJobs<
 		MutationWorkerJob,
 		MutationPlanningReply
@@ -165,7 +178,11 @@ export async function runMutationPlanning(
 export async function loadMutationPlanningGraphs(
 	job: MutationPlanningJob
 ): Promise<DependencyGraph[]> {
-	if (job.kind === "rename-binding" || job.kind === "rename-propagation") {
+	if (
+		job.kind === "rename-binding" ||
+		job.kind === "rename-propagation" ||
+		job.kind === "convert-export"
+	) {
 		return [];
 	}
 	const project = job.kind === "move" ? job.args[2] : job.args[3];

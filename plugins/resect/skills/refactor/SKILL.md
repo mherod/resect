@@ -1,8 +1,8 @@
 ---
 name: refactor
-description: Move or rename TypeScript and JavaScript modules and exports, inline barrels, or extract shared code and JSX components with Resect while updating imports. Use for requested structural code changes.
+description: Move or rename TypeScript and JavaScript modules and exports, convert named/default exports, inline barrels, or extract shared code and JSX components with Resect while updating imports. Use for requested structural code changes.
 metadata:
-  resect-commands: move,rename,inline,extract-common,extract-component
+  resect-commands: move,rename,convert-export,inline,extract-common,extract-component
 ---
 
 # Refactor with Resect
@@ -24,12 +24,13 @@ and destination resolution before choosing a target.
 | Move a module | `move`: `source`, `target`, and the relevant `project` |
 | Move several modules | `move`: ordered `batch` entries containing `source`/`target`; do not also supply top-level `source`/`target` |
 | Rename an exported symbol | `rename`: `file`, `oldName`, `newName`; use `move` for a filename change |
+| Convert a named/default export | `convert-export`: `file`, `oldName`, `newName`; exactly one name must be `default` |
 | Bypass a re-export-only barrel in consumers | `inline`: `barrelFile`; leaves the barrel in place |
 | Consolidate duplicate implementations | `extract-common`: select the reviewed group/canonical destination using the schema |
 | Extract JSX into a component | `extract-component`: `file`, `selector`, `newFile` |
 
 Read [advanced refactors](references/advanced-refactors.md) for batch ordering,
-cross-package policies, import style/extensions, AST transforms, extraction
+cross-package policies, import style/extensions, export conversion, AST transforms, extraction
 selectors and filters, unsupported barrel forms, or library integration.
 
 Preview the chosen operation with explicit `dryRun: true`. Check the reported
@@ -58,7 +59,7 @@ verification. Inspect `rolledBack`, `worktreeDirtyRollbackDisabled`, and the
 actual filesystem before retrying or recovering. Review the resulting Git diff
 and run the target project's proportionate tests/build checks.
 
-`move`, `rename`, `inline`, `extract-component`, and `extract-common` support
+`move`, `rename`, `convert-export`, `inline`, `extract-component`, and `extract-common` support
 `journal: true`; `alias` and `tidy` also support it. Use journaling when requested
 and the clean, committed Git baseline requirement is met; it is not a substitute
 for Git. For extraction, review every planned `writes` entry. All destinations

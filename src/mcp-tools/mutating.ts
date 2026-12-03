@@ -3,16 +3,17 @@
  *
  * Every tool here can write to the worktree, so each one goes through a
  * dirty-worktree guard before applying changes and honours the `dryRun: true`
- * default enforced by its registration. `moveTool`, `renameTool`, `aliasTool`,
- * `moveBatchTool`, and `inlineTool` route guard/journal/verify/rollback through
- * the shared `runMutation` pipeline (#221, #226, #229). Registrations live in
- * `src/mcp-server.ts`; this module must not import it (#186), keeping the
- * dependency direction one-way exactly as `./read-only.ts` does.
+ * default enforced by its registration. `moveTool`, `renameTool`,
+ * `convertExportTool`, `aliasTool`, `moveBatchTool`, and `inlineTool` route
+ * guard/journal/verify/rollback through the shared `runMutation` pipeline
+ * (#221, #226, #229). Registrations live in `register-mutation.ts`; this module
+ * must not import the server (#186), keeping the dependency direction one-way
+ * exactly as `./read-only.ts` does.
  *
  * These functions deliberately call the data-returning library functions
- * (`moveModule`, `executeRename`, `normalizeImports`, `runExtractCommon`,
- * `inlineBarrel`) rather than the `*Command` wrappers, which print to stdout
- * and call `process.exit()` — both fatal inside a stdio MCP server.
+ * (`moveModule`, `executeRename`, `executeConvertExport`, `normalizeImports`,
+ * `runExtractCommon`, `inlineBarrel`) rather than the `*Command` wrappers, which
+ * print to stdout and call `process.exit()` — both fatal inside a stdio MCP server.
  */
 
 import path from "node:path";
@@ -28,6 +29,11 @@ import {
 	rollbackAliasChanges,
 } from "../commands/alias.ts";
 import { setupCommandContext } from "../commands/command-context.ts";
+import {
+	type ConvertExportOptions,
+	executeConvertExport,
+	serializeConvertExportOutcome,
+} from "../commands/convert-export.ts";
 import { runExtractCommon } from "../commands/extract-common.ts";
 import { inlineBarrel, isInlinePlanBlocked } from "../commands/inline.ts";
 import {
@@ -362,6 +368,39 @@ export async function renameTool(args: {
 		typecheck: delta,
 		journalEntryId: journalEntry?.id,
 	});
+}
+
+export async function convertExportTool(
+	args: ConvertExportOptions
+): Promise<CallToolResult> {
+	const file = path.resolve(args.file);
+	const context = await setupCommandContext({
+		project: args.project,
+		searchPath: path.dirname(file),
+		targetFile: file,
+		workspace: "none",
+	});
+	if (!context) {
+		return tsconfigNotFound(file);
+	}
+	const outcome = await executeConvertExport(
+		{ ...args, file, dryRun: args.dryRun ?? true },
+		context.project,
+		{
+			blockDirtyDryRun: true,
+			guardDir: context.project.rootDir,
+		}
+	);
+	if (outcome.blocked || !outcome.result) {
+		return errorText(WORKTREE_BLOCKED_MESSAGE);
+	}
+	return jsonText(
+		serializeConvertExportOutcome(
+			outcome.result,
+			outcome,
+			context.project.rootDir
+		)
+	);
 }
 
 export async function aliasTool(args: {

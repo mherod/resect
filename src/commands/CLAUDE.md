@@ -64,6 +64,7 @@ bun src/cli.ts alias <target> --prefer=<alias|relative|shortest>
 bun src/cli.ts move <source> <target> [--dry-run]
 bun src/cli.ts move --batch <moves.json> [--dry-run]
 bun src/cli.ts rename <file> <old> <new> [--dry-run]
+bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 
@@ -220,14 +221,24 @@ For case-only file renames on macOS/APFS, call `safeCaseRename()` for the two-st
 ## Rename AST extensions
 
 Propagation is opt-in through `executeRename({ propagate: true, ... })` and cannot
-combine with position or workspace scope. Keep its complete module inventory,
-original export identities and alias boundaries in the propagation core owners;
-the bounded binding validator owns local references, keys and capture checks.
+combine with position or workspace scope. Keep complete module coverage in
+`core/module-mutation-inventory.ts`; original export identities and propagation
+alias boundaries belong in `core/rename-propagation-plan.ts`. The bounded binding
+validator owns local references, keys and capture checks.
 DO refuse the complete plan on unsupported affected edges, including semantic
 JavaScript JSDoc imports and module augmentations. Recheck supplied project
 membership, every scanned source and all resolution classifications before writes.
 An external import becoming local is stale too. Keep the legacy raw rename API
 and omitted/false propagation behavior unchanged.
+
+`convert-export` uses the same inventory, compact plan composer and covered-write
+adapter as propagation. Keep declaration/import/re-export rules in
+`core/export-conversion.ts`, transport defaults in their adapters, and recovery
+policy in `runMutation`. DO preserve private declarations and consumer-local
+names; explicit re-exports preserve their public names. Emit live export aliases,
+never default assignment snapshots. Refuse unsupported or unresolved affected
+bindings even with force. Reuse the disposable mutation worker for large plans,
+and exercise actual applications in the repeated MCP memory gate.
 
 `src/commands/rename.ts` extends scanner coverage:
 

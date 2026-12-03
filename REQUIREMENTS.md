@@ -21,7 +21,7 @@ findings, quiet CLI termination when a downstream stdout consumer closes normall
 liveness for long file scans without changing machine-readable or non-interactive output. It also
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
-position-selected lexical bindings, opted-in export rename propagation, and
+position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, and
 deferred literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
@@ -76,6 +76,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-042 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/284 | Typed parent-hook props and refusal to move hook calls |
 | SRC-043 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/285 | Position-selected lexical rename with binding and property-key safety |
 | SRC-044 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/286 | Opted-in export propagation with preserved aliases and complete safe coverage |
+| SRC-045 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/287 | Named/default export conversion with preserved live and local bindings |
 
 ## Delivery and Decision Register
 
@@ -97,6 +98,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-014 | Pass parent hook results as props; keep hook calls in place. | DECIDED | V1 | SRC-042 | The owner authorizes moving hook calls. |
 | DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
 | DR-016 | Propagate within one selected project; preserve explicit aliases and refuse incomplete coverage. | DECIDED | V1 | SRC-044 | The owner expands propagation scope or alias policy. |
+| DR-017 | [Details](docs/requirements-details.md#dr-017) | DECIDED | V1 | SRC-045 | The owner expands conversion syntax, scope or naming policy. |
 
 ## User Roles
 
@@ -143,6 +145,8 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Lexical rename | REN-002, REN-003, REN-004, REN-005, REN-006, REN-007, JOUR-001, UNDO-001, ROLL-001 | Selection, preview, apply, refusal, no-op, and recovery retain binding identity. |
 | Export propagation | REN-008, REN-009, REN-010, REN-013, REN-014, REN-015 | Opt-in selection, exact preview, apply and no-op preserve binding and alias identity. |
 | Propagation refusal and recovery | REN-011, REN-012, REN-016, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery retain their policies. |
+| Export conversion | EXPC-001, EXPC-002, EXPC-003, EXPC-004, EXPC-005, EXPC-008, EXPC-009 | Direction selection, exact preview and apply retain live and local identity. |
+| Conversion refusal and recovery | EXPC-006, EXPC-007, EXPC-010, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery keep their policies. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
@@ -310,7 +314,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### REN-008 — Refactor Consumer — Propagate a named export through unaliased consumers
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** one named export has completely resolved supported consumers within the selected project's declared source files
 **When** a Refactor Consumer applies a valid rename with propagation enabled
@@ -318,95 +322,77 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** type-only and mixed type/value semantics are preserved
 **And** distinct bindings, property keys, comments and strings remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts and rename tests at a0b350c. No evidence found: opted-in consumer-binding propagation.
-
 ### REN-009 — Refactor Consumer — Preserve deliberate consumer aliases during propagation
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** a supported consumer imports or re-exports the selected name with an explicit alias, including an alias with the same spelling
 **When** a Refactor Consumer propagates the source export rename
 **Then** the underlying imported name changes while the deliberate local or public alias retains its name
 **And** references and downstream consumers of that preserved alias retain their names
 
-> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts#updateImportReferences at a0b350c. No evidence found: alias-stopping propagation plans.
-
 ### REN-010 — Refactor Consumer — Rename an aliased root export without renaming its private binding
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** the selected source exposes a local binding under an explicit public export alias
 **When** a Refactor Consumer propagates a rename of that public export
 **Then** the public export and its supported unaliased consumer chain use the new name
 **And** the source's private binding and its local references retain their names
 
-> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts#findExport and rename planning at a0b350c. No evidence found: propagated root-alias rename.
-
 ### REN-011 — Refactor Consumer — Refuse incomplete or unsupported propagation coverage
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** a propagation target or scope is unsupported, or a required consumer edge is unresolved, unsupported, malformed, skipped or outside the selected project
 **When** a Refactor Consumer requests propagation, including with force
 **Then** the entire operation refuses with the concrete file and coverage or scope reason
 **And** project files and applied operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename planning and src/core/graph.ts at a0b350c. No evidence found: complete propagation coverage refusal.
-
 ### REN-012 — Refactor Consumer — Refuse a semantically unsafe propagated name
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** a propagated name is invalid, captures another binding, duplicates a binding or public export, or requires overlapping edits
 **When** a Refactor Consumer requests propagation, including with force
 **Then** the entire operation returns a structured semantic refusal before writing
 **And** project files and applied operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename conflict checks and lexical planner at a0b350c. No evidence found: cross-consumer propagation validation.
-
 ### REN-013 — Refactor Consumer — Preview the complete propagation edit set
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** a supported export rename has a complete safe propagation plan
 **When** a Refactor Consumer previews the propagation through the CLI, MCP or library
 **Then** the result identifies every affected file and symbol with the exact planned edits
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename reports, CLI options and MCP schema at a0b350c. No evidence found: exact propagation previews.
-
 ### REN-014 — API Consumer — Default an MCP propagation request to preview
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** an API Consumer supplies a supported propagated export rename to MCP without an explicit execution mode
 **When** the consumer invokes the rename tool
 **Then** the result reports the exact propagation preview
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/mcp-tools/register-mutation.ts and mutating.ts at a0b350c. No evidence found: MCP propagation requests.
-
 ### REN-015 — Refactor Consumer — Treat an unchanged propagated export name as a no-op
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** a supported export selected for propagation already has the requested new name
 **When** a Refactor Consumer requests its propagated rename
 **Then** the result succeeds with no edits
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts execution and tests at a0b350c. No evidence found: propagated-rename no-op handling.
-
 ### REN-016 — Refactor Consumer — Refuse stale propagation inputs before writing
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-044
 
 **Given** any source file required by a propagation plan has changed or disappeared since planning
 **When** a Refactor Consumer applies that plan
 **Then** the entire operation refuses before its first write and identifies the stale file
 **And** existing file contents and applied operation history remain unchanged
-
-> **Fidelity note — MISSING:** Search performed: rename application and compact write checks at a0b350c. No evidence found: all-input propagation freshness checks.
 
 ## Feature: Operation Journal and User-Initiated Undo
 
@@ -1277,16 +1263,132 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/analyze.ts and src/commands/find.ts projections@722a2e0. No evidence found: forwarded provenance.
 
+## Feature: Named and Default Export Conversion
+
+### EXPC-001 — Refactor Consumer — Convert a named value export to default
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** a selected project contains one supported named function, class or immutable value export with complete consumer coverage
+**When** a Refactor Consumer converts that export to default
+**Then** the selected module exposes the same local value as its default export and removes the selected named export
+**And** the private declaration, its local references and other explicit exports retain their identities
+**And** the conversion also succeeds when the selected export has no consumers
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: named-to-default conversion.
+
+### EXPC-002 — Refactor Consumer — Convert a default value export to a supplied name
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** a selected project contains a supported named default declaration or a local value exported through a default alias
+**When** a Refactor Consumer converts that default export to a valid explicit name
+**Then** the selected module exposes the same local value under the requested name and removes its default export
+**And** the private declaration, its local references and other explicit exports retain their identities
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: default-to-named conversion.
+
+### EXPC-003 — Refactor Consumer — Preserve consumer bindings during export conversion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** supported static imports consume the selected export through aliased, mixed or type-only bindings
+**When** a Refactor Consumer converts the selected export between named and default forms
+**Then** those imports select the converted export while retaining every consumer-local name and reference
+**And** type-only and mixed type/value semantics, import attributes and module-specifier spelling remain unchanged
+**And** unrelated bindings, property keys, comments and strings remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts@d6c041c. No evidence found: binding-preserving export-form conversion.
+
+### EXPC-004 — Refactor Consumer — Preserve a barrel's public surface during conversion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** supported explicit re-export chains or imported bindings passed through local export lists expose the selected value
+**When** a Refactor Consumer converts that value's source export form
+**Then** each affected explicit re-export selects the converted value while retaining the barrel's existing public name
+**And** downstream consumers and unrelated exports retain their bindings without introducing wildcard exports
+
+> **Fidelity note — MISSING:** Search performed: src/core/rename-propagation-plan.ts@d6c041c. No evidence found: export-form conversion with preserved barrel surfaces.
+
+### EXPC-005 — Refactor Consumer — Preserve live export behavior
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** a supported export refers to a local declaration with observable initialization or later binding changes
+**When** a Refactor Consumer converts that export between named and default forms
+**Then** consumers continue to observe the same live binding
+**And** declaration timing and side effects remain unchanged without introducing a snapshot-valued default expression
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/commands/rename.ts@d6c041c. No evidence found: live-binding conversion.
+
+### EXPC-006 — Refactor Consumer — Refuse unsupported or incomplete export conversion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** an export conversion target or scope is unsupported, or required consumer coverage is unresolved, ambiguous, malformed, skipped or outside the selected project
+**When** a Refactor Consumer requests conversion, including with force
+**Then** the entire operation refuses with the concrete file and target, scope or coverage reason
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/mcp-tools/register-mutation.ts@d6c041c. No evidence found: conversion coverage refusal.
+
+### EXPC-007 — Refactor Consumer — Refuse invalid or conflicting export conversion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** conversion selectors are invalid, the destination export already exists, or conversion would capture an unresolved binding or require overlapping edits
+**When** a Refactor Consumer requests conversion, including with force
+**Then** the entire operation returns a structured refusal before writing
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: export conversion conflict preflight.
+
+### EXPC-008 — Refactor Consumer — Preview the complete export conversion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** a supported named/default conversion has a complete safe plan
+**When** a Refactor Consumer previews the conversion through the CLI, MCP or library
+**Then** the result identifies the selected export and every affected file with the exact planned edits
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: exact conversion previews.
+
+### EXPC-009 — API Consumer — Default an MCP export conversion to preview
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** an API Consumer supplies a supported named/default export conversion to MCP without an explicit execution mode
+**When** the consumer invokes the conversion tool
+**Then** the result reports the exact conversion preview
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/mcp-tools/register-mutation.ts@d6c041c. No evidence found: a registered default-preview conversion tool.
+
+### EXPC-010 — Refactor Consumer — Refuse stale export conversion inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+
+**Given** a required source, project membership, compiler setting or module resolution has changed since conversion planning
+**When** a Refactor Consumer applies that conversion plan
+**Then** the entire operation refuses before its first write and identifies the stale input
+**And** existing file contents and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/core/rename-propagation-inventory.ts@d6c041c. No evidence found: stale conversion-plan refusal.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-006 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-006 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-007 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-007 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are
 independent. Counts, hashes, source commit, validator identities, timestamps, warning dispositions, and
 evidence summaries live only in the derived status artifact. Exact invocations remain in transient task or CI logs.
 The completed migration audit remains archived. The committed lexical audit is recorded in
-[the focused rename report](docs/requirements-audits/2026-12-03-lexical-rename.md); the full revised contract awaits implementation review.
+[the focused rename report](docs/requirements-audits/2026-12-03-lexical-rename.md).
+The committed propagation audit is recorded in
+[the focused propagation report](docs/requirements-audits/2026-12-03-export-propagation.md); the full revised contract awaits implementation review.

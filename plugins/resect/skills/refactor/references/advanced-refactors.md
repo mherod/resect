@@ -43,6 +43,43 @@ target's real extension to rewritten relative specifiers; `preserve` is the
 default. Explicit does not mean synthesizing `.js` for a `.ts` target. Check the
 actual loader: Node's type stripping does not resolve tsconfig path aliases.
 
+## Named and default exports
+
+`convert-export` changes one selected module's public export form within one
+configured project. Supply `file`, `oldName`, and `newName`; exactly one name
+must be `default`, and the other must be an explicit valid identifier export
+name. It rejects `workspace: true`. Use `rename` for a named-to-named change.
+
+```json mcp-call
+{
+  "name": "convert-export",
+  "arguments": {
+    "file": "/repo/src/Button.ts",
+    "oldName": "Button",
+    "newName": "default",
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+For the reverse direction, use `oldName: "default"` and an explicit named
+destination such as `newName: "Button"`. Supported roots are unambiguous local
+named functions/classes and initialized single-identifier `const` declarations,
+including local export-list aliases. Private declaration names and consumer-local
+bindings remain unchanged. Live export aliases preserve identity; direct explicit
+barrels retain their public names, so downstream consumers keep their existing API.
+
+Review `convertedExport`, exact `edits`, affected references and structured
+`errors`. Anonymous/default expressions, mutable or destructured bindings,
+type-only roots, imported/re-exported roots, destination collisions and ambiguous
+or incomplete consumer coverage refuse before any write. Affected namespace/star,
+dynamic import, `require`, mock and import-type forms are also refused when
+identity cannot be proven. `force` cannot override these semantic refusals.
+Use the shared preview, verification and recovery workflow; `journal: true`
+records every changed path after a successful apply with a clean tracked baseline.
+
 ## AST transforms during a move
 
 `transform` names a trusted config that exports `{ transforms: [{ from, to }] }`
@@ -125,5 +162,6 @@ guards, and verification deliberately; MCP field names/defaults are not a librar
 contract. For example, library `moveModule` takes parsed transform rules rather
 than the MCP transform-config path.
 Data-returning entrypoints include `findInProject`, `discoverProjectReport`,
-`runExtractCommon`, `previewExtractComponent`, and `executeWorkspaceAlias`.
+`runExtractCommon`, `previewExtractComponent`, `executeConvertExport`, and
+`executeWorkspaceAlias`.
 `applyNamingFix` and `applyTidyFixes` expose the corresponding repair paths.

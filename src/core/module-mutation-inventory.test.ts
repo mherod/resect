@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { makeProject } from "../commands/__test-helpers.ts";
+import { buildModuleMutationInventory } from "./module-mutation-inventory.ts";
 import { loadProjectDirect } from "./project.ts";
-import { buildPropagationInventory } from "./rename-propagation-inventory.ts";
 
 test("[BDD:REN-008] complete inventory retains direct edges, alias spelling, local exports and type queries", async () => {
 	const fixture = await makeProject({
@@ -19,7 +19,7 @@ test("[BDD:REN-008] complete inventory retains direct edges, alias spelling, loc
 				'import * as ns from "./source"; export * from "./source"; export * as surface from "./source";',
 		},
 	});
-	const inventory = await buildPropagationInventory(
+	const inventory = await buildModuleMutationInventory(
 		loadProjectDirect(fixture.path("tsconfig.json"))
 	);
 	expect(inventory.errors).toEqual([]);
@@ -73,7 +73,7 @@ for (const expression of [
 				"source.ts": `const path = "source"; ${expression}; export const foo = 1;`,
 			},
 		});
-		const inventory = await buildPropagationInventory(
+		const inventory = await buildModuleMutationInventory(
 			loadProjectDirect(fixture.path("tsconfig.json"))
 		);
 		expect(inventory.errors[0]).toMatchObject({
@@ -100,7 +100,7 @@ test("[BDD:REN-011] unresolved configured aliases are coverage failures rather t
 			"source.ts": 'import { foo } from "@missing/api"; export { foo };',
 		},
 	});
-	const inventory = await buildPropagationInventory(
+	const inventory = await buildModuleMutationInventory(
 		loadProjectDirect(fixture.path("tsconfig.json"))
 	);
 	expect(inventory.errors[0]?.code).toBe("IncompleteCoverage");
@@ -114,7 +114,7 @@ test("[BDD:REN-011] malformed project members prevent a complete inventory", asy
 		tsconfig: "bundler",
 		files: { "broken.ts": "export const = ;" },
 	});
-	const inventory = await buildPropagationInventory(
+	const inventory = await buildModuleMutationInventory(
 		loadProjectDirect(fixture.path("tsconfig.json"))
 	);
 	expect(inventory.errors[0]).toMatchObject({
@@ -133,7 +133,7 @@ test("[BDD:REN-008] default package imports and computed require.resolve paths d
 				'import external from "a-package"; const path = "file"; require.resolve(path); export const foo = external;',
 		},
 	});
-	const inventory = await buildPropagationInventory(
+	const inventory = await buildModuleMutationInventory(
 		loadProjectDirect(fixture.path("tsconfig.json"))
 	);
 	expect(inventory.errors).toEqual([]);

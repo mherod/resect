@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { validateModuleMutationInputs } from "../core/module-mutation-inventory.ts";
 import { loadProjectDirect } from "../core/project.ts";
-import { validatePropagationInputs } from "../core/rename-propagation-inventory.ts";
 import { applyStructuredEdits } from "../core/text-changes.ts";
 import { makeProject } from "./__test-helpers.ts";
 import { planRenamePropagation } from "./rename-propagation.ts";
@@ -147,7 +147,7 @@ test("[BDD:REN-016] an unchanged-by-plan source is still a required coverage inp
 		throw new Error("Expected complete coverage inputs");
 	}
 	expect(
-		await validatePropagationInputs(plan.inputs, plan.scope)
+		await validateModuleMutationInputs(plan.inputs, plan.scope)
 	).toMatchObject({ file: fixture.path("unrelated.ts"), code: "StaleSource" });
 });
 
@@ -163,7 +163,7 @@ test("[BDD:REN-016] a new project member invalidates coverage", async () => {
 		throw new Error("Expected complete coverage inputs");
 	}
 	expect(
-		await validatePropagationInputs(plan.inputs, plan.scope)
+		await validateModuleMutationInputs(plan.inputs, plan.scope)
 	).toMatchObject({ file: fixture.path("tsconfig.json"), code: "StaleSource" });
 });
 

@@ -41,6 +41,10 @@ import {
 	type CommandDescriptor,
 } from "./command-descriptor.ts";
 import {
+	CONVERT_EXPORT_OPTIONS,
+	CONVERT_EXPORT_POSITIONALS,
+} from "./convert-export-descriptors.ts";
+import {
 	DEPS_OPTION_DESCRIPTORS,
 	DEPS_POSITIONAL_DESCRIPTORS,
 	DISCOVER_OPTION_DESCRIPTORS,
@@ -518,6 +522,48 @@ Examples:
 `,
 		mcpDescription:
 			"Rename an export and its import references. Set propagate=true to rename unaliased consumer bindings, resolved references and named/local re-export chains in one selected project. Explicit aliases, including same-spelling aliases, retain their local/public names; an explicitly aliased root renames only its public name. Propagation refuses incomplete coverage, unsupported namespace/star/dynamic/import-type usage, unresolved or out-of-project local dependencies, captures and collisions even with force. It cannot be combined with position or workspace. Alternatively provide position (zero-based UTF-16 offset) for one local, non-exported binding; it preserves property keys and refuses unsupported targets. Omitting both options retains exported-name behavior, preserving consumer bindings and optional workspace scope. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns exact edits, references, refusal codes, recovery status and diagnostic delta.",
+	},
+	{
+		name: "convert-export",
+		usage: "<file> <oldName> <newName>",
+		summary: "Convert a local export between named and default forms",
+		options: CONVERT_EXPORT_OPTIONS,
+		positionals: CONVERT_EXPORT_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} convert-export <file> <oldName> <newName> [options]
+
+Convert one local export while preserving declaration identity, live bindings,
+consumer-local names, explicit barrel APIs, type modifiers and module specifiers.
+Exactly one name must be default; the other must be an explicit identifier.
+
+Arguments:
+  file       Source file in one configured project
+  oldName    Current public export name
+  newName    Destination public export name
+
+Options:
+${toCliHelpOptions(CONVERT_EXPORT_OPTIONS)}
+
+Supported roots:
+  Named functions, named classes and initialized single identifier const declarations.
+  Direct exports and local export lists, including explicit public aliases.
+  Private declaration names and references remain unchanged; aliases stay live.
+
+Refusals:
+  Anonymous/default expressions, export=, imported/re-export roots, mutable or
+  destructured declarations, multiple declarators, type-only roots, ambient,
+  decorated, merged or overloaded declarations, and duplicate destination exports.
+  Affected namespace/star/dynamic/require/mock/import-type consumers, semantic
+  JavaScript JSDoc imports, module augmentations and incomplete project coverage.
+  Unresolved static bindings and stale source/configuration also refuse all writes.
+  --force only relaxes the dirty-worktree guard. Preview creates no history.
+
+Examples:
+  ${CLI_NAME} convert-export src/Button.ts Button default --dry-run --json
+  ${CLI_NAME} convert-export src/Button.ts default Button --journal
+`,
+		mcpDescription:
+			"Convert one local export between named and default forms. Exactly one of oldName/newName must be default; the other is an explicit identifier export name. Supports named functions/classes and initialized single const declarations, including local export-list aliases. Preserves private declaration identity, live binding behavior, consumer local names, type-only/mixed imports and explicit barrel public names. Refuses unsupported roots, destination conflicts, ambiguous namespace/star/dynamic consumers, unresolved bindings and incomplete/stale project coverage even with force. Select one project; workspace is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Returns exact edits, convertedExport, updated references, structured refusals, recovery status and diagnostic delta.",
 	},
 	{
 		name: "undo",
