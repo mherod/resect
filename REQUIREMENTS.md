@@ -20,7 +20,8 @@ framework-dispatched entrypoint safety, package public API protection, framework
 findings, quiet CLI termination when a downstream stdout consumer closes normally, and interactive
 liveness for long file scans without changing machine-readable or non-interactive output. It also
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
-execution safety, exception recovery, explicit MCP source selection, and deferred literal re-export provenance. Other
+execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
+and deferred literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -71,6 +72,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-039 | Repository owner issue | 2026-10-23 acceptance | https://github.com/mherod/resect/issues/273 | Test/spec exclusion from automatic barrel exports during moves |
 | SRC-040 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/276 | Undo for retained moves after failed verification and truthful journal failure reporting |
 | SRC-041 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/296 | Successful extraction history, recoverable targets, and exact previews |
+| SRC-042 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/284 | Typed parent-hook props and refusal to move hook calls |
 
 ## Delivery and Decision Register
 
@@ -89,6 +91,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-011 | Exclude tests from automatic move-barrel exports; retain explicit exports. | DECIDED | V1 | SRC-039 | The owner changes test-publication policy. |
 | DR-012 | Journal retained failed plain moves only when opted in. | DECIDED | V1 | SRC-040 | The owner changes move recovery or journaling policy. |
 | DR-013 | Journal successful extractions only when every changed path is recoverable. | DECIDED | V1 | SRC-041 | The owner changes extraction recovery or the Git-backed history contract. |
+| DR-014 | Pass parent hook results as props; keep hook calls in place. | DECIDED | V1 | SRC-042 | The owner authorizes moving hook calls. |
 
 ## User Roles
 
@@ -131,6 +134,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Journal entry lifecycle | JOUR-001, JOUR-002, UNDO-001, UNDO-002, UNDO-005 | Entries move from recorded to retained, selected, restored, or unavailable. |
 | Retained failed moves | JOUR-003, JOUR-004, UNDO-001, UNDO-003, UNDO-004 | Retained changes remain undoable; verification and journal failures stay visible. |
 | Extraction recovery | JOUR-005, JOUR-006, EXTR-001, UNDO-001, UNDO-003, UNDO-004, ROLL-001 | Preview and refusal preserve files; recorded successes restore prior contents and created-file absence. |
+| Parent hook extraction | EXTR-002, EXTR-003, EXTR-004 | Extracted children retain parent bindings; hook calls stay in the parent and unsafe selections refuse. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
@@ -278,36 +282,65 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### JOUR-005 — Refactor Consumer — Record a successful extraction for later undo
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-041
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-041
 
 **Given** a Refactor Consumer enables journaling for component or common-function extraction in a clean Git project
 **When** the extraction succeeds and changes files
 **Then** the result identifies one undo entry covering every modified and created file
 **And** the entry distinguishes files that existed before extraction from newly created files
 
-> **Fidelity note — DRIFTED:** Expected: extraction history. Observed: extraction disables journaling. Gap: recording and surface options. Evidence: src/commands/extract-common.ts@ac55d81.
-
 ### JOUR-006 — Refactor Consumer — Refuse extraction without a recoverable journal baseline
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-041
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-041
 
 **Given** an extraction journal has no Git repository or targets an outside path, nested repository, symlink, or ignored untracked file
 **When** a Refactor Consumer applies that extraction with journaling enabled
 **Then** the extraction refuses before changing any file
 **And** the refusal identifies the unavailable recovery boundary
 
-> **Fidelity note — DRIFTED:** Expected: recovery preflight. Observed: extraction ignores the journal option. Gap: target validation. Evidence: src/commands/extract-component-apply.ts@ac55d81.
-
 ### EXTR-001 — Refactor Consumer — Preview the exact extraction writes
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-041
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-041
 
 **Given** a Refactor Consumer selects a supported component or common-function extraction
 **When** the consumer previews the extraction
 **Then** the result describes the exact planned changes to existing and new files
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — DRIFTED:** Expected: complete planned edits. Observed: previews omit some source rewrites. Gap: complete edit plan. Evidence: src/commands/extract-common.ts@ac55d81.
+### EXTR-002 — Refactor Consumer — Extract JSX that uses parent hook values
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-042
+
+**Given** selected JSX reads parent useState values or setters, useMemo results, or useCallback functions
+**When** a Refactor Consumer extracts that JSX into a child component
+**Then** the child receives only the referenced parent values as typed props
+**And** the original hook calls remain byte-for-byte unchanged and in the same order in the parent
+**And** passed setters and callbacks retain their original parent state ownership
+
+> **Fidelity note — DRIFTED:** Expected: hook-result props. Observed: hook results are blocked. Gap: value capture. Evidence: src/commands/extract-component-analyze.ts@77c6235.
+
+### EXTR-003 — Refactor Consumer — Preserve hook-value symbol and type identity
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-042
+
+**Given** selected JSX uses parent hook values alongside shadowed bindings and imported types
+**When** a Refactor Consumer extracts that JSX into a child component
+**Then** captured props identify the same symbols referenced by the selected JSX
+**And** required imported types remain resolvable without introducing implicit any
+**And** bindings declared within the selected JSX remain local to it
+
+> **Fidelity note — DRIFTED:** Expected: typed hook props. Observed: hook results are blocked. Gap: captured symbol types. Evidence: src/commands/extract-component-analyze.ts@77c6235.
+
+### EXTR-004 — Refactor Consumer — Refuse extraction that moves a hook call
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-042
+
+**Given** selected JSX contains a hook invocation that extraction would move out of its original context
+**When** a Refactor Consumer requests extraction of that JSX
+**Then** extraction refuses with a reason identifying the hook invocation
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — DRIFTED:** Expected: hook-call refusal. Observed: free-value checks only. Gap: call detection. Evidence: src/commands/extract-component-analyze.ts@77c6235.
 
 ### UNDO-001 — Refactor Consumer — Restore the latest journaled operation
 

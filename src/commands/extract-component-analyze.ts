@@ -16,22 +16,20 @@ export interface PropCandidate {
 }
 
 /**
- * A free identifier whose value derives from a React hook call in the parent
- * component body. Lifting it into a child detaches it from the hook and changes
- * behavior, so it cannot be passed as a plain prop.
+ * A hook invocation inside the selected JSX. Moving the invocation into a child
+ * changes its execution context; passing an existing parent hook value does not.
  */
 export interface UnliftableHook {
-	/** Identifier name as it appears in the subtree. */
+	/** Call target as it appears in the subtree. */
 	name: string;
-	/** The hook the value derives from, e.g. `useState`. */
+	/** Resolved hook name, e.g. `useState`, including imported aliases. */
 	derivedFrom: string;
 }
 
 /**
  * Classification report for the free variables of a target JSX subtree.
- * `blocked` is the default policy: extraction is refused while unliftable hook
- * values are referenced, so the offending hooks surface instead of being
- * silently misclassified as props.
+ * Parent hook values are ordinary typed props. `blocked` reports hook calls
+ * inside the selected subtree that cannot move to a different execution context.
  */
 export interface FreeVariableReport {
 	propCandidates: PropCandidate[];
@@ -39,7 +37,59 @@ export interface FreeVariableReport {
 	blocked: boolean;
 }
 
-const HOOK_NAME_PATTERN = /^use[A-Z]/;
+const HOOK_NAME_PATTERN = /^use(?:[A-Z0-9]|$)/;
+
+/** Resolve imported/local aliases through the symbol and call signature. */
+function invokedHookName(
+	call: ts.CallExpression,
+	checker: ts.TypeChecker
+): string | undefined {
+	const callee =
+		ts.isPropertyAccessExpression(call.expression) &&
+		(call.expression.name.text === "call" ||
+			call.expression.name.text === "apply")
+			? call.expression.expression
+			: call.expression;
+	const symbol = checker.getSymbolAtLocation(callee);
+	const target =
+		symbol?.flags === ts.SymbolFlags.Alias
+			? checker.getAliasedSymbol(symbol)
+			: symbol;
+	const signature =
+		callee === call.expression
+			? checker.getResolvedSignature(call)
+			: checker.getTypeAtLocation(callee).getCallSignatures()[0];
+	const declaration = signature?.declaration;
+	const names = [target?.getName()];
+	if (
+		declaration &&
+		"name" in declaration &&
+		declaration.name &&
+		ts.isIdentifier(declaration.name)
+	) {
+		names.push(declaration.name.text);
+	}
+	if (
+		declaration &&
+		ts.isVariableDeclaration(declaration.parent) &&
+		ts.isIdentifier(declaration.parent.name)
+	) {
+		names.push(declaration.parent.name.text);
+	}
+	if (ts.isIdentifier(callee)) {
+		names.push(callee.text);
+	} else if (ts.isPropertyAccessExpression(callee)) {
+		names.push(callee.name.text);
+	} else if (
+		ts.isElementAccessExpression(callee) &&
+		ts.isStringLiteral(callee.argumentExpression)
+	) {
+		names.push(callee.argumentExpression.text);
+	}
+	return names.find(
+		(name) => name !== undefined && HOOK_NAME_PATTERN.test(name)
+	);
+}
 
 type FunctionLike =
 	| ts.FunctionDeclaration
@@ -56,9 +106,16 @@ function isFunctionLike(node: ts.Node): node is FunctionLike {
 	);
 }
 
-/** Nearest function-like ancestor of `node` — the component owning the JSX. */
-function enclosingFunction(node: ts.Node): ts.Node | undefined {
-	return ts.findAncestor(node.parent, isFunctionLike) ?? undefined;
+/** Include parent component bindings when JSX sits inside a nested callback. */
+function outermostEnclosingFunction(node: ts.Node): ts.Node | undefined {
+	let owner: ts.Node | undefined;
+	ts.findAncestor(node.parent, (ancestor) => {
+		if (isFunctionLike(ancestor)) {
+			owner = ancestor;
+		}
+		return false;
+	});
+	return owner;
 }
 
 function isWithinSpan(
@@ -70,41 +127,6 @@ function isWithinSpan(
 	const nodeStart = node.getStart(sourceFile);
 	const nodeEnd = node.getEnd();
 	return nodeStart >= start && nodeEnd <= end;
-}
-
-/**
- * If `declaration` is (or sits inside) a variable declaration whose initializer
- * is a `use*` hook call, return the hook name; otherwise `null`. Covers both
- * `const value = useMemo(...)` and destructured `const [v, setV] = useState(...)`.
- */
-function hookOrigin(declaration: ts.Node): string | null {
-	// Climb from the binding (BindingElement / pattern) to its VariableDeclaration,
-	// bailing out ("quit") the moment we leave binding-pattern territory so an
-	// unrelated outer variable declaration is never mistaken for the origin.
-	const variableDeclaration = ts.findAncestor(declaration, (node) => {
-		if (ts.isVariableDeclaration(node)) {
-			return true;
-		}
-		const isBindingNode =
-			node === declaration ||
-			ts.isBindingElement(node) ||
-			ts.isObjectBindingPattern(node) ||
-			ts.isArrayBindingPattern(node);
-		return isBindingNode ? false : "quit";
-	});
-	if (!(variableDeclaration && ts.isVariableDeclaration(variableDeclaration))) {
-		return null;
-	}
-	const { initializer } = variableDeclaration;
-	if (
-		initializer &&
-		ts.isCallExpression(initializer) &&
-		ts.isIdentifier(initializer.expression) &&
-		HOOK_NAME_PATTERN.test(initializer.expression.text)
-	) {
-		return initializer.expression.text;
-	}
-	return null;
 }
 
 /**
@@ -137,15 +159,15 @@ function isReferencePosition(node: ts.Identifier, parent: ts.Node): boolean {
  * - declared inside the subtree → bound (e.g. a `.map` callback param), skipped.
  * - imported → recreated by codegen, skipped here.
  * - local callable helper → passed by reference as a typed prop.
- * - declared in the owner but outside the subtree → free local → classified as a
- *   prop candidate, or an unliftable hook when its value derives from a hook call.
+ * - declared in the owner but outside the subtree → typed prop, including hook
+ *   results whose original invocation remains in the owner.
  */
 export function classifyFreeVariables(
 	jsxNode: ts.Node,
 	sourceFile: ts.SourceFile,
 	checker: ts.TypeChecker
 ): FreeVariableReport {
-	const owner = enclosingFunction(jsxNode);
+	const owner = outermostEnclosingFunction(jsxNode);
 	const subtreeStart = jsxNode.getStart(sourceFile);
 	const subtreeEnd = jsxNode.getEnd();
 	const ownerStart = owner?.getStart(sourceFile) ?? 0;
@@ -156,6 +178,15 @@ export function classifyFreeVariables(
 	const seen = new Set<ts.Symbol>();
 
 	const visit = (node: ts.Node, parent: ts.Node): void => {
+		if (ts.isCallExpression(node)) {
+			const hook = invokedHookName(node, checker);
+			if (hook) {
+				unliftableHooks.push({
+					name: node.expression.getText(sourceFile),
+					derivedFrom: hook,
+				});
+			}
+		}
 		if (ts.isIdentifier(node) && isReferencePosition(node, parent)) {
 			const symbol = ts.isShorthandPropertyAssignment(parent)
 				? checker.getShorthandAssignmentValueSymbol(parent)
@@ -183,18 +214,13 @@ export function classifyFreeVariables(
 						.length > 0;
 				if (!declInSubtree && (declInOwner || localHelper)) {
 					seen.add(symbol);
-					const hook = hookOrigin(declaration);
-					if (hook) {
-						unliftableHooks.push({ name: node.text, derivedFrom: hook });
-					} else {
-						const type = checker.typeToString(
-							checker.getTypeOfSymbolAtLocation(symbol, node),
-							node,
-							ts.TypeFormatFlags.NoTruncation +
-								ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope
-						);
-						propCandidates.push({ name: node.text, type });
-					}
+					const type = checker.typeToString(
+						checker.getTypeOfSymbolAtLocation(symbol, node),
+						node,
+						ts.TypeFormatFlags.NoTruncation +
+							ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope
+					);
+					propCandidates.push({ name: node.text, type });
 				}
 			}
 		}

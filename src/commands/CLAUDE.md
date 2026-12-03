@@ -353,7 +353,15 @@ command adapter. Update `src/core/export-liveness.ts`, including
 
 ## Extract component
 
-`extract-component` splits JSX/TSX into a typed component (#101, #107-#110). `executeExtractComponent()` runs worktree and destination/name guards plus `runTypeCheckDetailed`. `classifyFreeVariables()` uses symbol identity; hook-derived `use*` values become `UnliftableHook`, set `blocked:true`, and write nothing.
+`extract-component` splits JSX/TSX into a typed component (#101, #107-#110).
+`executeExtractComponent()` runs worktree and destination/name guards plus
+`runTypeCheckDetailed`. `classifyFreeVariables()` uses symbol identity to pass
+referenced parent hook values as typed props, retaining the original hook
+declarations and order. Resolve captures through enclosing callbacks and keep
+bindings declared inside the selection local. Hook invocations inside selected
+JSX become `UnliftableHook`, set `blocked:true`, and write nothing, even with
+`force`. Resolve imported and local call aliases; never move hook declarations
+or treat a parent's existing result as an invocation.
 
 Rollback must snapshot content in memory, restore originals, and call `rt.fs.deleteFile` for created files; `git restore` cannot cover new files or non-git trees.
 

@@ -329,7 +329,7 @@ export interface ExtractComponentTypecheck {
 export interface ExtractComponentApplyResult {
 	dryRun: boolean;
 	success: boolean;
-	/** True when unliftable hooks prevented extraction; nothing was written. */
+	/** True when a selected hook invocation prevented extraction; nothing was written. */
 	blocked: boolean;
 	unliftableHooks: UnliftableHook[];
 	/** A call-site name/binding or destination-exists conflict, when one aborted the write. */
@@ -493,7 +493,7 @@ export function planExtractComponentWrites(params: {
  * check, call-site conflict detection, and a closing `tsc --noEmit` gate that
  * rolls every write back on any new type error or incomplete verification.
  *
- * Blocks (writing nothing) when the subtree references unliftable hook values.
+ * Blocks (writing nothing) when the subtree contains a hook invocation.
  * Honors `dryRun` (plan only) and `force` (override the worktree + conflict
  * guards). Mirrors the apply/verify/rollback contract of `mock-cleanup`/`move`.
  */
@@ -543,7 +543,7 @@ export async function executePreparedExtractComponent(
 			callSite: "",
 			writes: [],
 			errors: [
-				`Extraction blocked: subtree references hook-derived value(s): ${hooks}. Nothing written.`,
+				`Extraction blocked: selected JSX contains hook invocation(s): ${hooks}. Nothing written.`,
 			],
 		};
 	}

@@ -252,15 +252,15 @@ function printClassification(
 		}
 	}
 	if (unliftableHooks.length > 0) {
-		logger.info("   Unliftable hooks (block extraction):");
+		logger.info("   Hook invocations (block extraction):");
 		for (const hook of unliftableHooks) {
 			logger.info(`     - ${hook.name} (from ${hook.derivedFrom})`);
 		}
 	}
 	logger.info(
 		blocked
-			? "   ⛔ Extraction blocked: subtree references hook-derived values."
-			: "   ✅ Extraction safe: no unliftable hooks referenced."
+			? "   ⛔ Extraction blocked: selected JSX contains hook invocations."
+			: "   ✅ Extraction safe: parent hook values can be passed as props."
 	);
 	logger.empty();
 }

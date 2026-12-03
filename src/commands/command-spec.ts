@@ -635,9 +635,11 @@ Extract a JSX/TSX subtree into its own typed sub-component.
 
 Writes the generated module to <new-file>, inserts its import into the source
 file, and replaces the extracted span with <NewComponent propA={propA} … />
-passing each classified prop. Refuses to write when the subtree references
-hook-derived values, on a dirty worktree (unless --force), or when a call-site
-name conflict is detected. Runs tsc --noEmit before/after and rolls every write
+passing each classified prop, including parent hook values and callbacks.
+Hook declarations stay in the parent. Refuses to move hook invocations inside
+the selected JSX, even with --force. Also refuses on a dirty worktree (unless
+--force) or when a call-site name conflict is detected.
+Runs tsc --noEmit before/after and rolls every write
 back on any new type error. Use --dry-run to preview the generated module and
 complete source rewrite without writing. Add --journal when applying to record
 successful extraction for undo from a clean Git baseline.
@@ -661,7 +663,7 @@ Examples:
   ${CLI_NAME} extract-component src/App.tsx L12-40 src/Panel.tsx --dry-run --json
 `,
 		mcpDescription:
-			"Split a JSX/TSX subtree into its own typed sub-component. Resolves a selector — a line range ('L12-40' or '12-40', 1-based inclusive) or a JSX tag/component name ('Card', 'div') — to exactly ONE JSX node. Returns its kind (element/self-closing/fragment), tag name, character span, line range, and (when the file resolves to a tsconfig project) a `classification`: prop candidates (name + resolved type) and unliftable hooks (values derived from useState/use* that cannot be lifted into a child) with a `blocked` flag; `classificationError` is set instead when the type-checker is unavailable. Defaults to `dryRun: true`, returning the located node, `generatedModule` text and complete planned `writes` for both files without writing. When `dryRun: false`, it writes the new module to newFile, inserts its import into the source file, replaces the extracted span with `<NewComponent propA={propA} … />`, then runs `tsc --noEmit` before/after and returns a `result` with success, the writes, modifiedFiles, and the typecheck delta — rolling every write back on any new type error. Set `journal: true` to record successful extraction and return `result.journalEntryId`; every planned write must be recoverable from the same clean Git baseline. Refuses to write when the subtree references hook-derived values (blocked), on a dirty worktree unless `force: true`, or when a call-site name conflict is detected. Errors clearly when nothing matches or the selector is ambiguous (lists candidates so you can narrow with a line range).",
+			"Split a JSX/TSX subtree into its own typed sub-component. Resolves a selector — a line range ('L12-40' or '12-40', 1-based inclusive) or a JSX tag/component name ('Card', 'div') — to exactly ONE JSX node. Returns its kind (element/self-closing/fragment), tag name, character span, line range, and (when the file resolves to a tsconfig project) a `classification`: prop candidates (name + resolved type), including parent hook values, setters and callbacks, and unliftable hooks (hook invocations inside the selected JSX) with a `blocked` flag; `classificationError` is set instead when the type-checker is unavailable. Parent hook declarations remain unchanged. Defaults to `dryRun: true`, returning the located node, `generatedModule` text and complete planned `writes` for both files without writing. When `dryRun: false`, it writes the new module to newFile, inserts its import into the source file, replaces the extracted span with `<NewComponent propA={propA} … />`, then runs `tsc --noEmit` before/after and returns a `result` with success, the writes, modifiedFiles, and the typecheck delta — rolling every write back on any new type error. Set `journal: true` to record successful extraction and return `result.journalEntryId`; every planned write must be recoverable from the same clean Git baseline. Refuses to move selected hook invocations even with `force: true`, to write on a dirty worktree unless forced, or to introduce a call-site name conflict. Errors clearly when nothing matches or the selector is ambiguous (lists candidates so you can narrow with a line range).",
 	},
 	{
 		name: "audit",

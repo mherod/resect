@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
-  "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
-  "generatedAt": "2026-12-03T06:18:36Z",
+  "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+  "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
+  "generatedAt": "2026-12-03T07:02:52Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -13,14 +13,14 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261203-002",
+      "receiptId": "STRUCT-20261203-003",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
-      "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
-      "generatedAt": "2026-12-03T06:18:36Z",
+      "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+      "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
+      "generatedAt": "2026-12-03T07:02:52Z",
       "counts": {
-        "checked": 101,
+        "checked": 104,
         "errors": 0,
         "warnings": 1
       },
@@ -31,21 +31,21 @@
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261203-002",
+      "receiptId": "QUALITY-20261203-003",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
-      "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
-      "generatedAt": "2026-12-03T06:18:36Z",
+      "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+      "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
+      "generatedAt": "2026-12-03T07:02:52Z",
       "counts": {
-        "checked": 101,
+        "checked": 104,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Targeted issue 296 review: SRC-041 and DR-013 ground JOUR-005 successful extraction history, JOUR-006 unavailable recovery refusal, and EXTR-001 exact no-write preview. Each has one actor, one trigger and one observation or mutation boundary.",
-        "All 98 pre-existing behavior clauses and IDs are preserved. Programmatic comparison confirms 96 complete scenario blocks unchanged; JOUR-003 and JOUR-004 only refresh Fidelity and remove obsolete drift notes after their verified delivery.",
-        "Reviewed exact word diff, actor group coverage, source and decision references, lifecycle, trust and accountability mappings, refusal/preview/success/rollback boundaries, metadata ordering and physical line lengths.",
+        "Targeted issue 284 review: SRC-042 and DR-014 ground EXTR-002 parent-hook-value props, EXTR-003 symbol/type preservation, and EXTR-004 refusal to move hook calls. Each has one actor, one extraction trigger and one transformation/refusal boundary.",
+        "All 101 pre-existing behavior clauses and IDs are preserved. Programmatic comparison confirms 98 complete scenario blocks unchanged; JOUR-005, JOUR-006 and EXTR-001 only refresh Fidelity and remove obsolete drift notes after verified delivery.",
+        "Reviewed exact word diff, actor groups, source/decision references, extraction lifecycle, typed values, shadowing, callback ownership, no-write refusal, metadata order and Unicode line lengths. All prior source and decision rows remain byte-identical.",
         "LATER/P2 warning accepted: the three deferred scenarios are atomic parts of one optional additive metadata request. Existing document review remains inherited; no broad product revision is claimed."
       ]
     },
@@ -54,44 +54,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
-      "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
-      "generatedAt": "2026-12-03T06:18:36Z",
+      "requirementsSha256": "0fb4a8fbb5f90fca44cbb8581eb381ef4a9655c6609bd0c70b74147259f9321d",
+      "sourceCommit": "77c62352f842b5a66d92d85eb404cc054fa831d6",
+      "generatedAt": "2026-12-03T07:02:52Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "A complete implementation audit has not run for all 101 scenarios. Resume with an explicit full clause audit; existing unrelated Fidelity metadata remains historical evidence.",
-        "Focused JOUR-003/JOUR-004 acceptance is verified at ac55d81 by src/commands/move-journal.test.ts, src/commands/journal-integration.test.ts and src/core/mutation-pipeline.test.ts; all 1796 tests and exact-commit CI run 47042646757 passed.",
-        "Focused static evidence at ac55d81: src/commands/extract-component-apply.ts and src/commands/extract-common.ts disable journaling; CLI/MCP adapters omit the option and complete planned writes. JOUR-005, JOUR-006 and EXTR-001 are DRIFTED pending implementation.",
-        "Coverage percentages derive from labels and do not represent a fresh full implementation audit. Prior receipt is preserved at https://github.com/mherod/resect/blob/ac55d81c0615e4406050a1dd8943e2644a4d737d/.requirements-status.json."
+        "A complete implementation audit has not run for all 104 scenarios. Existing unrelated Fidelity metadata and its revision-specific notes remain historical evidence; coverage percentages do not represent a fresh full audit.",
+        "Focused JOUR-005/JOUR-006/EXTR-001 acceptance is verified at 77c6235 by src/commands/extract-journal.test.ts, src/commands/extract-journal-surfaces.test.ts, src/core/journal-paths.test.ts and src/core/mutation-pipeline.test.ts; exact-commit CI 47052287583 passed all 1847 tests.",
+        "Focused static evidence at 77c6235: src/commands/extract-component-analyze.ts classifies parent hook results as unliftable and has no selected-hook-call guard; src/commands/extract-component.test.ts confirms blanket rejection. EXTR-002, EXTR-003 and EXTR-004 are DRIFTED pending implementation.",
+        "Prior requirements receipt is preserved at https://github.com/mherod/resect/blob/77c62352f842b5a66d92d85eb404cc054fa831d6/.requirements-status.json. No unrelated Fidelity label is refreshed by this targeted reconciliation."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 101,
+    "totalScenarios": 104,
     "byDelivery": {
-      "V1": 98,
+      "V1": 101,
       "V2": 0,
       "LATER": 3,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 101,
+      "DECIDED": 104,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 54,
+      "P1": 57,
       "P2": 43,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 54,
+        "P1": 57,
         "P2": 40,
         "P3": 0
       },
@@ -115,16 +115,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 85,
+      "VERIFIED": 88,
       "DRIFTED": 14,
       "MISSING": 2,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 98,
-        "verified": 84,
-        "percentage": 85.7
+        "eligible": 101,
+        "verified": 87,
+        "percentage": 86.1
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -165,8 +165,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 161,
-      "percentageBeforeFirstScenario": 14.4,
+      "linesBeforeFirstScenario": 165,
+      "percentageBeforeFirstScenario": 14.3,
       "warning": false,
       "disposition": null
     },

@@ -270,8 +270,8 @@ describe("classifyFreeVariables — prop candidates", () => {
 	});
 });
 
-describe("classifyFreeVariables — unliftable hooks", () => {
-	test("flags hook-derived values as unliftable, not props", () => {
+describe("classifyFreeVariables — parent hook props", () => {
+	test("captures referenced parent state and its setter as typed props", () => {
 		const text = `declare function useState<T>(init: T): [T, (next: T) => void];
 function Counter() {
 	const [count, setCount] = useState(0);
@@ -279,14 +279,12 @@ function Counter() {
 }
 `;
 		const report = classify(text, "button");
-		const hookNames = report.unliftableHooks.map((h) => h.name);
-		expect(hookNames).toContain("count");
-		expect(hookNames).toContain("setCount");
-		for (const hook of report.unliftableHooks) {
-			expect(hook.derivedFrom).toBe("useState");
-		}
-		expect(report.propCandidates.map((p) => p.name)).not.toContain("count");
-		expect(report.blocked).toBe(true);
+		expect(report.propCandidates).toEqual([
+			{ name: "setCount", type: "(next: number) => void" },
+			{ name: "count", type: "number" },
+		]);
+		expect(report.unliftableHooks).toEqual([]);
+		expect(report.blocked).toBe(false);
 	});
 });
 
@@ -875,7 +873,7 @@ export function Card({ footer }: { footer: ReactNode }) {
 		}
 	});
 
-	test("hook-block: refuses to write when the subtree references hook state", async () => {
+	test("hook values: extracts parent state without moving its declaration", async () => {
 		const dir = await makeEcFixture("hook", {
 			"Counter.tsx": `function useState<T>(value: T): [T, (next: T) => void] {
 	return [value, () => undefined];
@@ -901,29 +899,28 @@ export function Counter() {
 				extractComponentCommand({ ...options, dryRun: true, json: true })
 			);
 			expect(JSON.parse(stdout)).toMatchObject({
-				classification: { blocked: true },
-				generatedModule: null,
+				classification: { blocked: false },
+				generatedModule: expect.stringContaining("count: number;"),
 			});
 			expect(buildExtractComponentModule(options).moduleText).toContain(
-				"export function CounterBody()"
+				"export function CounterBody({ count }: CounterBodyProps)"
 			);
 			const operation: Promise<ExtractComponentApplyResult> =
 				executeExtractComponent(options);
 			const result = await operation;
 
-			expect(result.blocked).toBe(true);
-			expect(result.success).toBe(false);
-			expect(result.modifiedFiles).toEqual([]);
-			expect(result.unliftableHooks.map((hook) => hook.name)).toContain(
-				"count"
-			);
+			expect(result.blocked).toBe(false);
+			expect(result.success).toBe(true);
+			expect(result.modifiedFiles).toEqual([options.file, options.newFile]);
+			expect(result.unliftableHooks).toEqual([]);
+			expect(result.typecheck?.newErrors).toEqual([]);
 
 			expect(await Bun.file(path.join(dir, "CounterBody.tsx")).exists()).toBe(
-				false
+				true
 			);
 			const original = await Bun.file(path.join(dir, "Counter.tsx")).text();
 			expect(original).toContain("const [count, setCount] = useState(0);");
-			expect(original).not.toContain("CounterBody");
+			expect(original).toContain("<CounterBody count={count} />");
 		} finally {
 			await cleanup(dir);
 		}

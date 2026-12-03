@@ -531,7 +531,12 @@ The selector targets the subtree to lift — either a JSX element name (`Card`) 
 - Replaces the original subtree with a call to the new component, threading the captured values through as props.
 - Runs `tsc --noEmit` before and after, and rolls back on regression.
 
-Free variables derived from hooks (`use*`) cannot be lifted as props — when one is detected the extraction is blocked and nothing is written. Mutating; CLI writes by default (`--dry-run` previews), the MCP tool defaults to `dryRun: true`.
+Parent hook values, including state, setters, memoized results and callbacks,
+become typed props when referenced. Their hook declarations stay in the parent
+in their original order. A hook invocation inside the selected JSX blocks
+extraction, including with `--force`, because moving the call changes its
+execution context. Blocked plans write nothing. CLI writes by default
+(`--dry-run` previews); the MCP tool defaults to `dryRun: true`.
 
 The preview includes complete `writes` for both the generated module and the
 rewritten source. Add `--journal` when applying to make a successful extraction

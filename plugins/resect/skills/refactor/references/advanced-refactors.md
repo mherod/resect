@@ -89,13 +89,16 @@ For `extract-component`, use a JSX tag/component name or a one-based inclusive
 range such as `L12-40`/`12-40`. A selector must resolve to exactly one JSX node;
 use reported candidates to narrow ambiguous tags. Review `classification`,
 prop types, captured values, generated imports, and `generatedModule`.
-`classificationError` or `blocked` hook-derived values are not a valid extraction
-plan. Resolve the specific limitation within scope before applying; don't force
-an unliftable hook into a child. This tool accepts `file`, `selector`, `newFile`,
-`project`, `dryRun`, and `force`; use `project` for an explicit tsconfig, including
-nonstandard filenames. It has no `verify` or `journal` argument. It performs its
-own before/after typecheck and rollback; inspect the nested `result` and run the
-target project's relevant checks.
+Parent state, setters, memoized results and callbacks can become typed props;
+their hook declarations remain in the parent. `classificationError` or `blocked`
+hook invocations inside the selection are not a valid extraction plan. Resolve
+the specific limitation within scope before applying; `force` cannot move those
+calls into a child. This tool accepts `file`, `selector`, `newFile`, `project`,
+`dryRun`, `force`, and `journal`; use `project` for an explicit tsconfig, including
+nonstandard filenames. It has no `verify` argument. It performs its own
+before/after typecheck and rollback. Opt into `journal` for undo of a successful
+extraction; inspect the nested `result` and run the target project's relevant
+checks.
 
 ## Barrel inlining
 
