@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rename, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { initializeGitRepository } from "../commands/__test-helpers.ts";
 import { runIsolatedReadOnlyTool } from "../mcp-tools/isolated-read-only.ts";
 import { similarTool } from "../mcp-tools/read-only.ts";
 import { analyzeSimilarity } from "./similarity.ts";
@@ -13,11 +14,7 @@ test("large reports refresh exclusions, contents and source membership without e
 	const declaration =
 		"export function calculate(value: number) { const next = value + 2; return next * next; }";
 	try {
-		const git = Bun.spawn(["git", "init", "--quiet", directory], {
-			stdout: "ignore",
-			stderr: "pipe",
-		});
-		expect(await git.exited).toBe(0);
+		await initializeGitRepository(directory, { commit: false });
 		await write("tsconfig.json", JSON.stringify({ include: ["*.ts"] }));
 		for (let index = 0; index < 2046; index++) {
 			await write(`empty-${index}.ts`, "export {};");

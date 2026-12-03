@@ -2,7 +2,11 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { loadProject, resolveTsConfig } from "../core/project.ts";
-import { cleanup, makeTempDir } from "./__test-helpers.ts";
+import {
+	cleanup,
+	initializeGitRepository,
+	makeTempDir,
+} from "./__test-helpers.ts";
 import { moveModule, rollbackTransformMove } from "./move.ts";
 
 // rollbackTransformMove restores via `git restore`, so the fixture must be a real
@@ -22,12 +26,7 @@ async function gitInitFixture(files: Record<string, string>): Promise<string> {
 		await mkdir(path.dirname(full), { recursive: true });
 		await Bun.write(full, content);
 	}
-	const sh = Bun.$.cwd(dir);
-	await sh`git init -q`.quiet();
-	await sh`git config user.email test@example.com`.quiet();
-	await sh`git config user.name Test`.quiet();
-	await sh`git add -A`.quiet();
-	await sh`git commit -q -m fixture`.quiet();
+	await initializeGitRepository(dir, { commitMessage: "fixture" });
 	return dir;
 }
 

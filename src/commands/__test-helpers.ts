@@ -158,6 +158,8 @@ export async function initializeGitRepository(
 		? ["init", "-b", options.branch]
 		: ["init", "--template="];
 	await runGitCommand(dir, initArgs);
+	// Temporary repositories must not inherit a setting that starts a persistent daemon.
+	await runGitCommand(dir, ["config", "--local", "core.fsmonitor", "false"]);
 	await runGitCommand(dir, ["config", "user.name", "Resect Test"]);
 	await runGitCommand(dir, ["config", "user.email", "resect@example.invalid"]);
 	if (options.commit === false) {

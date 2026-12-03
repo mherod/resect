@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import path from "node:path";
-import { cleanup, makeTempDir } from "../src/commands/__test-helpers.ts";
+import {
+	cleanup,
+	initializeGitRepository,
+	makeTempDir,
+} from "../src/commands/__test-helpers.ts";
 
 const PRE_COMMIT_HOOK = path.join(import.meta.dir, "../.husky/pre-commit");
 const AFFECTED_TEST_RUNNER = path.join(
@@ -78,7 +82,7 @@ describe("pre-commit hook", () => {
 
 		const dir = await makeTempDir("pre-commit-hash");
 		dirs.push(dir);
-		await Bun.$`git init -q -b main`.cwd(dir).quiet();
+		await initializeGitRepository(dir, { branch: "main", commit: false });
 		const file = path.join(dir, "example.ts");
 		await Bun.write(file, "export const value = 1;\n");
 		await Bun.$`git add example.ts`.cwd(dir).quiet();

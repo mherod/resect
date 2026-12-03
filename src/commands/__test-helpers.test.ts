@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import { makeProject, makeTempDir, runGitCommand } from "./__test-helpers.ts";
+import {
+	initializeGitRepository,
+	makeProject,
+	makeTempDir,
+	runGitCommand,
+} from "./__test-helpers.ts";
 
 describe("declarative project fixtures", () => {
 	test("creates files from a tsconfig preset and resolves paths", async () => {
@@ -82,6 +87,51 @@ describe("declarative project fixtures", () => {
 			"--json",
 		]);
 		expect(report.files).toEqual([]);
+	});
+
+	test.each([
+		{},
+		{ branch: "main" },
+		{ commit: false },
+	])("Git fixture initialization avoids background monitors: %j", async (options) => {
+		const project = await makeProject({
+			name: "helper-fsmonitor",
+			files: { "value.ts": "export const value = 1;\n" },
+			outsideRepo: true,
+		});
+		await runGitCommand(project.dir, ["init", "--template="]);
+		await runGitCommand(project.dir, ["config", "core.fsmonitor", "true"]);
+		try {
+			await initializeGitRepository(project.dir, options);
+			await runGitCommand(project.dir, ["add", "."]);
+			await runGitCommand(project.dir, ["status", "--porcelain"]);
+			const daemon = Bun.spawn(["git", "fsmonitor--daemon", "status"], {
+				cwd: project.dir,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+			const [stdout, stderr, exitCode] = await Promise.all([
+				new Response(daemon.stdout).text(),
+				new Response(daemon.stderr).text(),
+				daemon.exited,
+			]);
+			expect(exitCode, `${stdout}${stderr}`).not.toBe(0);
+			expect(
+				await runGitCommand(project.dir, [
+					"config",
+					"--local",
+					"--bool",
+					"core.fsmonitor",
+				])
+			).toBe("false\n");
+		} finally {
+			const daemon = Bun.spawn(["git", "fsmonitor--daemon", "stop"], {
+				cwd: project.dir,
+				stdout: "ignore",
+				stderr: "ignore",
+			});
+			await daemon.exited;
+		}
 	});
 
 	test("captures in-process output through the project interface", async () => {

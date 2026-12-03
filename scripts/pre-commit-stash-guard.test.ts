@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import path from "node:path";
-import { cleanup, makeTempDir } from "../src/commands/__test-helpers.ts";
+import {
+	cleanup,
+	initializeGitRepository,
+	makeTempDir,
+} from "../src/commands/__test-helpers.ts";
 
 /**
  * Offline regression coverage for .husky/lib/stash-guard.sh (#153).
@@ -35,12 +39,8 @@ afterAll(async () => {
 
 async function gitRepo(): Promise<string> {
 	const dir = await makeTempDir("stash-guard");
-	await Bun.$`git init -q -b main`.cwd(dir).quiet();
-	await Bun.$`git config user.email resect-test@example.com`.cwd(dir).quiet();
-	await Bun.$`git config user.name "Resect Test"`.cwd(dir).quiet();
 	await Bun.file(path.join(dir, "README.md")).write("initial\n");
-	await Bun.$`git add .`.cwd(dir).quiet();
-	await Bun.$`git commit -q -m initial`.cwd(dir).quiet();
+	await initializeGitRepository(dir, { branch: "main" });
 	return dir;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
+import { initializeGitRepository } from "../commands/__test-helpers.ts";
 import { ensureCleanWorktree, isWorktreeDirty, stageMove } from "./git";
 
 // Use a project-local tmp base to avoid macOS /tmp filesystem race conditions.
@@ -34,9 +35,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 }
 
 async function initRepo(dir: string): Promise<void> {
-	await git(dir, "init", "--template=");
-	await git(dir, "config", "user.email", "test@test.com");
-	await git(dir, "config", "user.name", "Test");
+	await initializeGitRepository(dir, { commit: false });
 }
 
 describe("stageMove", () => {

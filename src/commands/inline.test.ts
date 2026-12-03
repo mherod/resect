@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadProject } from "../core/project.ts";
-import { makeProject } from "./__test-helpers.ts";
+import { initializeGitRepository, makeProject } from "./__test-helpers.ts";
 import { applyChanges } from "./alias.ts";
 import { inlineBarrel, inlineCommand } from "./inline.ts";
 
@@ -463,15 +463,8 @@ describe("inlineCommand — end-to-end dry run via CLI wrapper", () => {
 
 		// inlineCommand calls process.exit on failures, so test a clean dry-run
 		// using a fresh git repo to satisfy the worktree guard
-		const { execSync } = await import("node:child_process");
 		try {
-			execSync(
-				"git init --template= && git config user.email test@test.com && git config user.name Test && git add . && git commit -m init",
-				{
-					cwd: dir,
-					stdio: "pipe",
-				}
-			);
+			await initializeGitRepository(dir, { commitMessage: "init" });
 		} catch {
 			// If git is unavailable skip the worktree guard by using force
 		}
