@@ -95,28 +95,30 @@ test("MCP inline refuses a mixed unforced plan before any writes or journal comp
 	expect(payload.journalEntryId).toBeUndefined();
 });
 
-test("inline JSON applies the same bytes as human output and emits one verified report", async () => {
+test.each([
+	false,
+	true,
+])("inline CLI json=%s applies the expected bytes and verifies changes", async (json) => {
 	const fixture = await makeInlineProject("named");
-	const response = await runInline(fixture, ["--json", "--journal"]);
+	const response = await runInline(
+		fixture,
+		json ? ["--json", "--journal"] : []
+	);
 	expect(response.exitCode, `${response.stdout}\n${response.stderr}`).toBe(0);
 	expect(await Bun.file(fixture.path("consumer.ts")).text()).toBe(
 		namedConsumer.replace("./barrel", "./real")
 	);
-	const payload = JSON.parse(response.stdout) as InlinePayload;
-	expect(response.exitCode).toBe(0);
-	expect(response.stderr).toBe("");
-	expect(payload.success).toBe(true);
-	expect(payload.filesChanged).toBe(1);
-	expect(payload.typecheck?.success).toBe(true);
-	expect(payload.journalEntryId).toBeDefined();
-	expect((await readOperationJournal(fixture.dir)).entries).toHaveLength(1);
-	const humanFixture = await makeInlineProject("named");
-	const human = await runInline(humanFixture, []);
-	expect(human.exitCode, human.stderr).toBe(0);
-	expect(human.stdout).toContain("Type checking passed");
-	expect(await Bun.file(humanFixture.path("consumer.ts")).text()).toBe(
-		await Bun.file(fixture.path("consumer.ts")).text()
-	);
+	if (json) {
+		const payload = JSON.parse(response.stdout) as InlinePayload;
+		expect(response.stderr).toBe("");
+		expect(payload.success).toBe(true);
+		expect(payload.filesChanged).toBe(1);
+		expect(payload.typecheck?.success).toBe(true);
+		expect(payload.journalEntryId).toBeDefined();
+		expect((await readOperationJournal(fixture.dir)).entries).toHaveLength(1);
+	} else {
+		expect(response.stdout).toContain("Type checking passed");
+	}
 });
 
 test.each([
@@ -182,45 +184,46 @@ test.each([
 	expect((await readOperationJournal(fixture.dir)).entries).toHaveLength(1);
 });
 
-test.each([
-	{ dryRun: false, force: false },
-	{ dryRun: true, force: false },
-	{ dryRun: true, force: true },
-	{ dryRun: false, force: true },
-])("CLI human and JSON share mixed-plan policy %j", async ({
+test.each(
+	[
+		{ dryRun: false, force: false },
+		{ dryRun: true, force: false },
+		{ dryRun: true, force: true },
+		{ dryRun: false, force: true },
+	].flatMap((policy) => [false, true].map((json) => ({ ...policy, json })))
+)("CLI output modes share mixed-plan policy %j", async ({
 	dryRun,
 	force,
+	json,
 }) => {
-	for (const json of [false, true]) {
-		const fixture = await makeInlineProject("mixed");
-		const args = [
-			"--journal",
-			...(json ? ["--json"] : []),
-			...(dryRun ? ["--dry-run"] : []),
-			...(force ? ["--force"] : []),
-		];
-		const response = await runInline(fixture, args);
-		const applied = force && !dryRun;
-		expect(response.exitCode).toBe(dryRun ? 0 : 1);
-		expect(await Bun.file(fixture.path("consumer.ts")).text()).toBe(
-			applied ? namedConsumer.replace("./barrel", "./real") : namedConsumer
-		);
-		expect(await Bun.file(fixture.path("namespace.ts")).text()).toBe(
-			namespaceConsumer
-		);
-		expect((await readOperationJournal(fixture.dir)).entries).toHaveLength(
-			applied ? 1 : 0
-		);
-		if (json) {
-			const payload = JSON.parse(response.stdout) as InlinePayload;
-			expect(payload.filesChanged).toBe(applied ? 1 : 0);
-			expect(payload.plannedFiles).toBe(1);
-			expect(payload.partial).toBe(applied);
-			expect(payload.conflicts).toHaveLength(1);
-			expect(payload.rewrites).toHaveLength(1);
-		} else if (!applied) {
-			expect(response.stdout).not.toContain("Rewrote");
-		}
+	const fixture = await makeInlineProject("mixed");
+	const args = [
+		"--journal",
+		...(json ? ["--json"] : []),
+		...(dryRun ? ["--dry-run"] : []),
+		...(force ? ["--force"] : []),
+	];
+	const response = await runInline(fixture, args);
+	const applied = force && !dryRun;
+	expect(response.exitCode).toBe(dryRun ? 0 : 1);
+	expect(await Bun.file(fixture.path("consumer.ts")).text()).toBe(
+		applied ? namedConsumer.replace("./barrel", "./real") : namedConsumer
+	);
+	expect(await Bun.file(fixture.path("namespace.ts")).text()).toBe(
+		namespaceConsumer
+	);
+	expect((await readOperationJournal(fixture.dir)).entries).toHaveLength(
+		applied ? 1 : 0
+	);
+	if (json) {
+		const payload = JSON.parse(response.stdout) as InlinePayload;
+		expect(payload.filesChanged).toBe(applied ? 1 : 0);
+		expect(payload.plannedFiles).toBe(1);
+		expect(payload.partial).toBe(applied);
+		expect(payload.conflicts).toHaveLength(1);
+		expect(payload.rewrites).toHaveLength(1);
+	} else if (!applied) {
+		expect(response.stdout).not.toContain("Rewrote");
 	}
 });
 
