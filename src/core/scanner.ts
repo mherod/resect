@@ -876,9 +876,15 @@ function resolveCallArgument(
 	};
 }
 
-/**
- * Scan a source file for all exports
- */
+function exportProvenance(
+	node: ts.ExportDeclaration
+): Pick<ExportInfo, "from"> {
+	return node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
+		? { from: node.moduleSpecifier.text }
+		: {};
+}
+
+/** Scan visible exports, with syntax provenance for named and namespace re-exports. */
 export function scanExports(sourceFile: ts.SourceFile): ExportInfo[] {
 	const exports: ExportInfo[] = [];
 
@@ -1003,6 +1009,7 @@ export function scanExports(sourceFile: ts.SourceFile): ExportInfo[] {
 					type: "named",
 					isType: element.isTypeOnly || node.isTypeOnly,
 					line: line + 1,
+					...exportProvenance(node),
 				});
 			}
 		}
@@ -1021,6 +1028,7 @@ export function scanExports(sourceFile: ts.SourceFile): ExportInfo[] {
 				type: "named",
 				isType: node.isTypeOnly,
 				line: line + 1,
+				...exportProvenance(node),
 			});
 		}
 

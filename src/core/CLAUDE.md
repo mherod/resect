@@ -108,6 +108,14 @@ Non-string specifiers, `import.meta.url`, and `export namespace` are out of scop
 | `export default x` assignment | `default` |
 | `export = x` assignment | `default` |
 | local `export { x, y }` | named local exports |
+| `export { x as y } from "source"` | named export with literal `from` |
+| `export * as ns from "source"` | named namespace export with literal `from` |
+| bare `export * from "source"` | no entry; names require resolution |
+
+DO treat `ExportInfo.from` as syntax provenance, not resolved ownership. It is
+absent on local declarations and local export lists, including imported bindings
+exported later. Preserve an empty string literal and existing export membership,
+ordering, flags and one-based binding lines. Keep scanning free of file I/O.
 
 `scanBarrelExports()` maps `export *` to `all`, `export * as x` to `all-as`, and `export { x } from` to one `named` entry per binding.
 

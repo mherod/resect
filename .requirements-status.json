@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "2fca67ffcdfd348fb26d7ac69bc485eb023c0bf7b139c459c873a6b2b6b65549",
-  "sourceCommit": "21b77bec25392ef6dfb629a782eb697ce8bb21aa",
-  "generatedAt": "2026-12-03T16:43:24Z",
+  "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
+  "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
+  "generatedAt": "2026-12-03T22:56:54Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,43 +14,42 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261203-008",
+      "receiptId": "STRUCT-20261203-009",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "2fca67ffcdfd348fb26d7ac69bc485eb023c0bf7b139c459c873a6b2b6b65549",
-      "sourceCommit": "21b77bec25392ef6dfb629a782eb697ce8bb21aa",
-      "generatedAt": "2026-12-03T16:43:24Z",
+      "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
+      "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
+      "generatedAt": "2026-12-03T22:56:54Z",
       "counts": {
         "checked": 145,
         "errors": 0,
-        "warnings": 2
+        "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 passes the revised canonical document: 145 valid records, 560 clauses, zero structural errors and no overlong physical lines. Paired status and canonical assertion are repeated after generation.",
-        "All 129 prior stable IDs and every prior source/decision row are preserved. The exact V1+DECIDED+P0 set remains BATCH-004, MOVE-002, TIDY-001, TIDY-002.",
-        "All fourteen historical migration artifacts retain their reviewed SHA-256 values; targeted reconciliation does not rewrite them."
+        "Installed validate-bdd 2.0.0 and canonical assertion pass the reconciled 145-scenario, 560-clause document; paired-status validation is repeated after generation.",
+        "All stable IDs, clauses, actor/source references and the exact BATCH-004/MOVE-002/TIDY-001/TIDY-002 critical set are preserved. No new scenario or retirement is introduced.",
+        "The selected EXPT-001/002/003 slice and DR-009 move from LATER to V1 under the owner-selected roadmap. Historical migration artifacts and prior audit reports are untouched."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261203-008",
+      "receiptId": "QUALITY-20261203-009",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "2fca67ffcdfd348fb26d7ac69bc485eb023c0bf7b139c459c873a6b2b6b65549",
-      "sourceCommit": "21b77bec25392ef6dfb629a782eb697ce8bb21aa",
-      "generatedAt": "2026-12-03T16:43:24Z",
+      "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
+      "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
+      "generatedAt": "2026-12-03T22:56:54Z",
       "counts": {
         "checked": 145,
         "errors": 0,
-        "warnings": 2
+        "warnings": 1
       },
       "notes": [
-        "Targeted issue 288 review: SRC-046 and DR-018 ground MDEC-001 through MDEC-016. Sixteen single-action scenarios and 69 clauses cover selection, imported dependencies, consumer identity, initialization safety, complete refusal, exact preview, MCP default, freshness, history, undo and enabled restoration. No atomicity waiver is needed.",
-        "Programmatic comparison preserves 119 complete prior scenario blocks byte-for-byte. EXPC-001 through EXPC-010 change only Fidelity and remove matching stale notes after the committed-source conversion audit. All 129 old identities and behavioral clauses remain unchanged.",
-        "Manual full word-diff review retains existing product facts, exact metadata ordering, ordered Sources and both canonical actors. DR-018 records supported/refused roots, type-only and initialization proof, nearest-package scope, exact edits and unchanged forced-dirty recovery policy.",
-        "All existing lifecycle, journal/undo/recovery and fifteen cross-cutting applicability decisions remain coherent. Movement links cover direct attempts, empty consumer sets, new destinations, preview, application, refusal, stale inputs, recording and reversal. No account, service, telemetry, quota or concurrency policy is inferred.",
-        "Prior full document-quality evidence remains in the immutable migration review. This reconciliation independently reviews all new or changed normative text and reuses unchanged clauses; it does not rediscover unrelated product areas.",
-        "V1/P1 and LATER/P2 warnings are accepted for the source-backed reasons in receipts.prioritySkew; no priority changes merely balance counts."
+        "Targeted manual reconciliation follows issue 251's complete body and one comment, roadmap 283 rank 8 and the owner's priority-order implementation instruction. SRC-029 retains the accepted optional literal provenance contract.",
+        "All 142 unrelated scenario blocks are byte-identical. The three EXPT blocks change only Delivery and the two refreshed missing-evidence locators; all twelve focused clauses are unchanged and remain atomic and observable.",
+        "Ground truth, DR-009, lifecycle and API Consumer coverage remove obsolete deferred wording consistently. Actor, source, boundary, empty/local/bare-star and no-resolution outcomes remain explicit. ANLY-005 and ANLY-006 are unchanged.",
+        "The full word diff was reviewed for semantic preservation. No independent transition, permission, service, mutation, concurrency, telemetry or ownership-tracing promise is added. Existing document-quality evidence is reused only for unchanged normative text.",
+        "The single V1/P1 distribution warning is accepted for the source-backed reason in receipts.prioritySkew. The now-empty LATER slice produces no skew warning."
       ]
     },
     "implementation": {
@@ -58,29 +57,28 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "2fca67ffcdfd348fb26d7ac69bc485eb023c0bf7b139c459c873a6b2b6b65549",
-      "sourceCommit": "21b77bec25392ef6dfb629a782eb697ce8bb21aa",
-      "generatedAt": "2026-12-03T16:43:24Z",
+      "requirementsSha256": "3bd4df969b3eae6cf41ca143ba23a03c025bf79d5af2c3d6b25c5502f7f04593",
+      "sourceCommit": "a8ca7de0a0a4e405bfba0750a17b0dc0d29219b8",
+      "generatedAt": "2026-12-03T22:56:54Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "A complete implementation audit has not run for all 145 scenarios. MDEC-001 through MDEC-016 remain MISSING at committed 21b77be; passing working-tree tests cannot authorize VERIFIED before a committed-source audit.",
-        "The separate conversion audit verifies 42 clauses across EXPC-001 through EXPC-010 at 21b77bec25392ef6dfb629a782eb697ce8bb21aa. Evidence: docs/requirements-audits/2026-12-03-export-conversion.md and exact-SHA CI https://github.com/mherod/resect/actions/runs/47142699188. Only those ten historical MISSING Fidelity values are refreshed.",
-        "The earlier propagation and lexical audits remain in docs/requirements-audits/2026-12-03-export-propagation.md and docs/requirements-audits/2026-12-03-lexical-rename.md with their original source/hash receipts. Their evidence is not rebound to this revision.",
-        "Registry, public-library, MCP registration, move and duplicate-extraction source searches at 21b77be find no position-selected single-declaration movement command or plan. This scoped absence finding is not a whole-document implementation audit.",
-        "Unrelated Fidelity and revision-specific evidence remain inherited from the historical migration audit at 722a2e0b28bf03303ca1576cf18b1fc55e9d7f37. EXPT-001 and EXPT-003 retain their missing-provenance notes. Coverage percentages summarize metadata only."
+        "No whole-document implementation audit is claimed. Fresh source inspection at a8ca7de confirms EXPT-001 and EXPT-003 remain MISSING: ExportInfo/scanExports lack literal from metadata and analyze/find explicitly omit it.",
+        "The pre-implementation scanner baseline passes 10 tests with 15 assertions. EXPT-002 retains VERIFIED for existing local/star omission and visible-export membership; it is not a provenance implementation claim.",
+        "Unrelated Fidelity remains historical. MDEC-001 through MDEC-016 retain their explicit pre-implementation snapshot at 21b77be; the delivered declaration-movement commit and its passing CI are not silently substituted for a clause audit.",
+        "Existing conversion, propagation, lexical and migration audit artifacts retain their original hashes and source revisions. Coverage percentages summarize the current metadata, not a fresh full implementation review."
       ]
     }
   },
   "metrics": {
     "totalScenarios": 145,
     "byDelivery": {
-      "V1": 142,
+      "V1": 145,
       "V2": 0,
-      "LATER": 3,
+      "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
@@ -97,7 +95,7 @@
       "V1": {
         "P0": 4,
         "P1": 98,
-        "P2": 40,
+        "P2": 43,
         "P3": 0
       },
       "V2": {
@@ -109,7 +107,7 @@
       "LATER": {
         "P0": 0,
         "P1": 0,
-        "P2": 3,
+        "P2": 0,
         "P3": 0
       },
       "UNSLICED": {
@@ -127,9 +125,9 @@
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 142,
-        "verified": 126,
-        "percentage": 88.7
+        "eligible": 145,
+        "verified": 127,
+        "percentage": 87.6
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -180,19 +178,10 @@
         "delivery": "V1",
         "tier": "P1",
         "count": 98,
-        "total": 142,
-        "percentage": 69,
+        "total": 145,
+        "percentage": 67.6,
         "warning": true,
-        "disposition": "The sixteen new P1 scenarios cover one high-priority declaration-movement capability, including its inseparable safety and recovery boundaries. Preserve accepted source-backed priorities rather than lower them to balance counts."
-      },
-      {
-        "delivery": "LATER",
-        "tier": "P2",
-        "count": 3,
-        "total": 3,
-        "percentage": 100,
-        "warning": true,
-        "disposition": "The three deferred scenarios describe one optional additive metadata request; preserve their source-backed P2 priority."
+        "disposition": "Accepted source-backed priorities remain unchanged; scheduling the three existing P2 provenance scenarios does not justify lowering unrelated P1 safety or refactoring contracts."
       }
     ]
   },

@@ -38,13 +38,15 @@ async function makeMockFixture(name: string, files: Record<string, string>) {
 describe("mock-cleanup command", () => {
 	test("reports and removes orphan vi.mock factory keys", async () => {
 		const dir = await makeMockFixture("orphans", {
-			"mod.ts": "export const foo = 1;\nexport const bar = 2;\n",
+			"origin.ts": "export const value = 1;\n",
+			"mod.ts":
+				'export const foo = 1;\nexport const bar = 2;\nexport { value as alias } from "./origin";\nexport * as ns from "./origin";\n',
 			"mod.test.ts": `
 				declare const vi: {
 					fn(): unknown;
 					mock(specifier: string, factory: () => Record<string, unknown>): void;
 				};
-				vi.mock("./mod", () => ({ foo: vi.fn(), bar: vi.fn(), baz: vi.fn() }));
+				vi.mock("./mod", () => ({ foo: vi.fn(), bar: vi.fn(), alias: vi.fn(), ns: vi.fn(), baz: vi.fn() }));
 			`,
 		});
 
@@ -75,7 +77,9 @@ describe("mock-cleanup command", () => {
 			expect(result.modifiedFiles).toHaveLength(1);
 
 			const next = await Bun.file(path.join(dir, "mod.test.ts")).text();
-			expect(next).toContain("{ foo: vi.fn(), bar: vi.fn() }");
+			expect(next).toContain(
+				"{ foo: vi.fn(), bar: vi.fn(), alias: vi.fn(), ns: vi.fn() }"
+			);
 			expect(next).not.toContain("baz");
 		} finally {
 			await cleanup(dir);

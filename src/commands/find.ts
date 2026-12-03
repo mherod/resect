@@ -59,6 +59,7 @@ export function findReportToJson(
 		line: number;
 		isType: boolean;
 		kind: ExportInfo["type"];
+		from?: string;
 	}>;
 } {
 	return {
@@ -70,6 +71,7 @@ export function findReportToJson(
 			line: match.export.line,
 			isType: match.export.isType,
 			kind: match.export.type,
+			...(match.export.from === undefined ? {} : { from: match.export.from }),
 		})),
 	};
 }

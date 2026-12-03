@@ -6,6 +6,26 @@ import {
 } from "./conflict-detection.ts";
 import { createSourceFileFromText } from "./source-file.ts";
 
+test("re-export provenance preserves named and namespace export conflicts", () => {
+	const targetSourceFile = createSourceFileFromText(
+		"target.ts",
+		'export { value as Alias } from "./origin";\nexport * as Namespace from "./origin";'
+	);
+	expect(
+		checkAllConflicts({
+			targetSourceFile,
+			exportNames: ["Alias", "Namespace", "available"],
+			importingFiles: [],
+		})
+	).toEqual({
+		hasConflict: true,
+		conflicts: [
+			{ file: "target.ts", name: "Alias", line: 1, column: 0 },
+			{ file: "target.ts", name: "Namespace", line: 2, column: 0 },
+		],
+	});
+});
+
 test("moving an import preserves nested shadowing while rename still detects capture", () => {
 	const sourceFile = createSourceFileFromText(
 		"consumer.ts",

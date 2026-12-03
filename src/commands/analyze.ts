@@ -22,7 +22,7 @@ import {
 } from "../core/source-file.ts";
 import { collectUnresolvableDiagnostics } from "../core/verify.ts";
 import { filterToWorkspaceBoundary } from "../core/workspace.ts";
-import type { AnalysisResult } from "../types/analysis.ts";
+import type { AnalysisResult, ExportInfo } from "../types/analysis.ts";
 import type { ProjectConfig } from "../types.ts";
 import { setupCommandContext } from "./command-context.ts";
 import type { DescriptorInputOptions } from "./command-descriptor.ts";
@@ -44,6 +44,16 @@ export interface AnalyzeFileOptions {
 	onlyRelatedTo?: string;
 }
 
+function serializeAnalysisExport(exp: ExportInfo) {
+	return {
+		name: exp.name,
+		line: exp.line,
+		isType: exp.isType,
+		kind: exp.type,
+		...(exp.from === undefined ? {} : { from: exp.from }),
+	};
+}
+
 /**
  * Serialize an analysis result to the stable JSON report shape (#141).
  *
@@ -56,12 +66,7 @@ export function analysisReportToJson(
 ): Record<string, unknown> {
 	return {
 		file: path.relative(rootDir, result.file),
-		exports: result.exports.map((exp) => ({
-			name: exp.name,
-			line: exp.line,
-			isType: exp.isType,
-			kind: exp.type,
-		})),
+		exports: result.exports.map(serializeAnalysisExport),
 		imports: result.imports.map((imp) => ({
 			specifier: imp.specifier,
 			type: imp.type,
@@ -90,13 +95,9 @@ export function analysisReportToJson(
 			isType: exp.isType,
 			internalUsage: exp.internalUsage,
 			internalRefCount: exp.internalRefCount,
+			...(exp.from === undefined ? {} : { from: exp.from }),
 		})),
-		publicApiExports: result.publicApiExports.map((exp) => ({
-			name: exp.name,
-			line: exp.line,
-			isType: exp.isType,
-			kind: exp.type,
-		})),
+		publicApiExports: result.publicApiExports.map(serializeAnalysisExport),
 		publicApiTraceIncomplete: result.publicApiTraceIncomplete,
 		...(result.publicApiTraceReasons?.length
 			? { publicApiTraceReasons: result.publicApiTraceReasons }

@@ -949,6 +949,20 @@ To remove it: `codex mcp remove resect`.
 
 ## Programmatic API
 
+`scanExports(sourceFile)` returns visible export names. Its optional
+`ExportInfo.from` field contains the literal module specifier for explicit named
+and namespace re-exports (`export { x as y } from "./source"` and
+`export * as ns from "./source"`). Local declarations and local export lists omit
+the property, including an imported binding exported by a later local list.
+This field describes syntax; it does not resolve the ultimate declaration owner.
+Bare `export *` statements still produce no named entries. `analyze` and `find`
+preserve this metadata in their structured CLI, MCP and library reports; human
+output and export membership remain unchanged.
+
+Use `entry.from !== undefined` to recognize an explicit re-export (including an
+empty literal). Complete alias and origin traversal still requires barrel and
+dependency-graph information.
+
 resect is also an importable library — the third entry point alongside the `resect` CLI and the `resect-mcp` server. Every command is exported as a `<name>Command` function plus the underlying pure compute seams (`analyze`, `findUnusedExports`, `analyzeBarrels`, `moveModule`, `executeUndo`, `buildAuditReport`, …) and their option/report types.
 
 ```ts

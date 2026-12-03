@@ -185,8 +185,8 @@ exclusions, package public API and unknown-usage classifications, and framework-
 findings are structured; JOUR-001, UNDO-003, BATCH-006, NAM-001, NAM-004, AUDIT-004, ANLY-001,
 ANLY-002, ANLY-003, ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-008, ANLY-009, ANLY-010, ANLY-011,
 ANLY-012, BARL-001, BARL-002.
-Move and inline outcomes preserve binding identity; MOVE-006, MOVE-007, INLN-001. Deferred
-literal re-export metadata remains observable without changing membership; EXPT-001 through EXPT-003.
+Move and inline outcomes preserve binding identity; MOVE-006, MOVE-007, INLN-001.
+Literal re-export metadata remains observable without changing membership; EXPT-001 through EXPT-003.
 Propagated rename previews are exact across surfaces, and MCP defaults to preview; REN-013, REN-014.
 Export conversion has the same exact-preview and MCP-default behavior; EXPC-008, EXPC-009.
 

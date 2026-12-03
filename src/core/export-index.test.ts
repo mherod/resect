@@ -57,10 +57,24 @@ describe("bounded incremental export index (#248)", () => {
 			const ownership = new Map<string, unknown>();
 			for (let i = 0; i < 130; i++) {
 				const file = path.join(dir, `${i}.ts`);
-				await writeFile(file, "export const sharedValue = 1;\n");
+				await writeFile(
+					file,
+					'export const sharedValue = 1;\nexport { value as sharedAlias } from "./missing";\nexport * as sharedNamespace from "./missing";\n'
+				);
 				ownership.set(file, null);
 			}
 			const expected = search("shared", ownership, dir, "all");
+			expect(expected.exports).toHaveLength(390);
+			expect(
+				expected.exports.filter(
+					({ export: entry }) => entry.from === "./missing"
+				)
+			).toHaveLength(260);
+			expect(
+				expected.exports.filter(
+					({ export: entry }) => !Object.hasOwn(entry, "from")
+				)
+			).toHaveLength(130);
 			clearExportIndex();
 			setExportIndexLimitForTests(2);
 			for (const expectedParses of [130, 128, 128]) {

@@ -22,7 +22,7 @@ liveness for long file scans without changing machine-readable or non-interactiv
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
-deferred literal re-export provenance. Other
+literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -60,7 +60,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-026 | Repository owner issue | 2026-08-09 | https://github.com/mherod/resect/issues/202 | Git-ignored files treated as non-source and excluded from architecture analysis |
 | SRC-027 | Repository owner issue | 2026-08-10 | https://github.com/mherod/resect/issues/207 | Package `bin` targets rooting module reachability without conferring public API |
 | SRC-028 | Repository owner issue | 2026-08-10 | https://github.com/mherod/resect/issues/208 | Duplicate-declaration verdicts distinguishing shared structure from shared identity |
-| SRC-029 | Repository owner issue | 2026-08-22 | https://github.com/mherod/resect/issues/251 | Literal re-export provenance without changing export membership |
+| SRC-029 | Repository owner issue | 2026-12-03 scheduling | https://github.com/mherod/resect/issues/251 | Literal re-export provenance without changing export membership |
 | SRC-030 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/252 | Inline alias identity and consumer bindings |
 | SRC-031 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/253 | Checkpoint recovery after apply or verifier exceptions |
 | SRC-032 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/254 | Inline JSON rendering after the selected execution mode |
@@ -91,7 +91,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-006 | [Details](docs/requirements-details.md#dr-006) | DECIDED | V1 | SRC-011 | A repository-owner decision introduces transactional history, another retention limit, or automatic journaling. |
 | DR-007 | [Details](docs/requirements-details.md#dr-007) | DECIDED | V1 | SRC-019 | A repository-owner decision makes index mutation opt-in or expands staging beyond moved paths. |
 | DR-008 | [Details](docs/requirements-details.md#dr-008) | DECIDED | V1 | [Details](docs/requirements-details.md#dr-008) | The owner changes the cited safety or scope outcomes. |
-| DR-009 | Literal re-export provenance preserves export membership. | DECIDED | LATER | SRC-029 | The owner schedules or changes the metadata contract. |
+| DR-009 | Literal re-export provenance preserves export membership. | DECIDED | V1 | SRC-029 | The owner changes the metadata contract. |
 | DR-010 | [Details](docs/requirements-details.md#dr-010) | OPEN | LATER | SRC-038 | The owner decides the workspace mutation and verification boundary. |
 | DR-011 | Exclude tests from automatic move-barrel exports; retain explicit exports. | DECIDED | V1 | SRC-039 | The owner changes test-publication policy. |
 | DR-012 | Journal retained failed plain moves only when opted in. | DECIDED | V1 | SRC-040 | The owner changes move recovery or journaling policy. |
@@ -155,7 +155,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
 | Conflict and exception recovery | INLN-003, ROLL-002, ROLL-003, ROLL-004 | Refusal precedes writes; enabled restoration waits for pending writes to settle. |
-| Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Deferred metadata describes authored re-exports without changing membership. |
+| Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Literal metadata describes authored re-exports without changing membership. |
 
 ## Cross-Cutting Applicability
 
@@ -1238,18 +1238,18 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### EXPT-001 — API Consumer — Observe a direct re-export source
 
-**Delivery:** LATER | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-029
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-029
 
 **Given** a source file directly re-exports named or namespace exports from a module specifier
 **When** an API Consumer scans the file's exports
 **Then** each corresponding export record includes an optional from field containing the authored module-specifier text
 **And** obtaining the provenance requires no module resolution or additional filesystem reads
 
-> **Fidelity note — MISSING:** Search performed: src/core/scanner.ts#scanExports and src/types/analysis.ts@722a2e0. No evidence found: literal source provenance.
+> **Fidelity note — MISSING:** Search performed: src/core/scanner.ts#scanExports and src/types/analysis.ts@a8ca7de. No evidence found: literal source provenance.
 
 ### EXPT-002 — API Consumer — Preserve export membership without invented provenance
 
-**Delivery:** LATER | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-029
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-029
 
 **Given** a source contains local declarations, local export lists, imported-then-exported symbols, export assignments, or bare star re-exports
 **When** an API Consumer scans its exports
@@ -1258,14 +1258,14 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### EXPT-003 — API Consumer — Retain provenance in structured export reports
 
-**Delivery:** LATER | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-029
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-029
 
 **Given** an export scan has a direct re-export record with literal source provenance
 **When** an API Consumer receives analyze export, unused-export, public-API-export, or find export JSON results
 **Then** the corresponding result preserves that provenance field
 **And** existing human-readable output remains unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/analyze.ts and src/commands/find.ts projections@722a2e0. No evidence found: forwarded provenance.
+> **Fidelity note — MISSING:** Search performed: src/commands/analyze.ts and src/commands/find.ts projections@a8ca7de. No evidence found: forwarded provenance.
 
 ## Feature: Named and Default Export Conversion
 
@@ -1548,8 +1548,8 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-008 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-008 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-009 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-009 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

@@ -37,6 +37,12 @@ export interface ExportInfo {
 	type: "named" | "default" | "namespace";
 	isType: boolean;
 	line: number;
+	/**
+	 * Literal module specifier on an explicit named or namespace re-export.
+	 * Omitted for local export lists, including imported bindings exported locally.
+	 * Syntax provenance only; it does not identify the declaration's ultimate owner.
+	 */
+	from?: string;
 }
 
 /**

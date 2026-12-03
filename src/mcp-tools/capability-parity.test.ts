@@ -88,6 +88,65 @@ const compilerOptions = {
 const duplicate =
 	"export function calculate(value: number) {\n const next = value + 2;\n const square = next * next;\n return square;\n}\n";
 
+test("[BDD:EXPT-003] re-export provenance agrees across CLI, registered MCP and library reports", async () => {
+	const barrel =
+		'export { value as Alias } from "./origin";\nexport * as Namespace from "./origin";\nexport const local = 2;\n';
+	const root = await makeFixture(
+		"export-provenance-surfaces",
+		{
+			"package.json": JSON.stringify({
+				name: "provenance-fixture",
+				exports: "./public.ts",
+			}),
+			"tsconfig.json": JSON.stringify({ compilerOptions, include: ["*.ts"] }),
+			"origin.ts": "export const value = 1;\n",
+			"public.ts": barrel,
+			"private.ts": barrel,
+		},
+		{ outsideRepo: true }
+	);
+	const project = path.join(root, "tsconfig.json");
+	const config = loadProject(project);
+	for (const name of ["public.ts", "private.ts"]) {
+		const file = path.join(root, name);
+		const result = await analyze(file, config);
+		const expected = analysisReportToJson(result, config.rootDir);
+		const command = await cli(root, ["analyze", file, "-p", project, "--json"]);
+		expect(command.exitCode, command.stderr).toBe(0);
+		expect(JSON.parse(command.stdout)).toEqual(expected);
+		expect(
+			parseMcpTextPayload<unknown>(await invoke("analyze", { file, project }))
+		).toEqual(expected);
+		const classified =
+			name === "public.ts" ? result.publicApiExports : result.unusedExports;
+		expect(
+			classified.map(({ name: exportName, from }) => ({
+				name: exportName,
+				from,
+			}))
+		).toEqual([
+			{ name: "Alias", from: "./origin" },
+			{ name: "Namespace", from: "./origin" },
+			{ name: "local", from: undefined },
+		]);
+		expect(Object.hasOwn(result.exports[2] ?? {}, "from")).toBe(false);
+	}
+	const result = await findInProject({ query: "Alias", project });
+	const expected = findReportToJson("Alias", result);
+	const command = await cli(root, ["find", "Alias", "-p", project, "--json"]);
+	expect(command.exitCode, command.stderr).toBe(0);
+	expect(JSON.parse(command.stdout)).toEqual(expected);
+	expect(
+		parseMcpTextPayload<unknown>(
+			await invoke("find", { query: "Alias", project })
+		)
+	).toEqual(expected);
+	expect(result.exports).toHaveLength(2);
+	expect(
+		result.exports.every(({ export: entry }) => entry.from === "./origin")
+	).toBe(true);
+});
+
 async function workspace() {
 	const config = JSON.stringify({
 		compilerOptions: {

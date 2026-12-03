@@ -6,6 +6,11 @@ All notable user-facing changes to this project are documented here.
 
 ### Library API
 
+- **Re-export provenance**: `ExportInfo.from` now carries the literal source of
+  named and namespace re-exports. Local exports omit it; bare star exports and
+  existing export membership are unchanged. `analyze` and `find` retain this
+  optional field in structured CLI, MCP and library reports.
+
 - **`unused` and `barrel` are now part of the programmatic library API**
   (`src/index.ts`, the package `.` export). Both commands were already
   reachable via the CLI and the MCP server but were the only two of the 17
