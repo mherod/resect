@@ -808,6 +808,7 @@ const MCP_PARITY_GAPS = {
 			"workspace",
 			"dryRun",
 			"force",
+			"journal",
 			"verify",
 			"nameThreshold",
 			"sameNameOnly",
@@ -817,6 +818,15 @@ const MCP_PARITY_GAPS = {
 			"skipDirectives",
 			"skipWrappers",
 			"strict", // #129
+		],
+		"extract-component": [
+			"file",
+			"selector",
+			"newFile",
+			"project",
+			"dryRun",
+			"force",
+			"journal",
 		],
 		naming: [
 			"directory",
@@ -832,13 +842,7 @@ const MCP_PARITY_GAPS = {
 			"force",
 		],
 	},
-	uncovered: [
-		"extract-component",
-		"inline",
-		"organise",
-		"test-relocation",
-		"mock-cleanup",
-	],
+	uncovered: ["inline", "organise", "test-relocation", "mock-cleanup"],
 };
 
 const MCP_PARITY_ROWS = [

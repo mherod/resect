@@ -311,7 +311,7 @@ export function buildPreparedComponentModule(
 export interface ExtractComponentWrite {
 	/** Absolute path of the file. */
 	file: string;
-	/** `create` for the new module, `modify` for the rewritten original. */
+	/** `create` for an absent module, `modify` for an existing module or source. */
 	kind: "create" | "modify";
 	/** Full new contents of the file. */
 	content: string;
@@ -348,6 +348,7 @@ export interface ExtractComponentApplyResult {
 	rolledBack: boolean;
 	errors: string[];
 	typecheck?: ExtractComponentTypecheck;
+	journalEntryId?: string;
 }
 
 /** True when `decl`'s import clause binds `name` (default, namespace, or named). */
@@ -433,6 +434,7 @@ export function planExtractComponentWrites(params: {
 	codegen: ComponentCodegenResult;
 	originalFile: string;
 	newFile: string;
+	destinationExists?: boolean;
 }): {
 	writes: ExtractComponentWrite[];
 	importSpecifier: string;
@@ -472,7 +474,11 @@ export function planExtractComponentWrites(params: {
 
 	return {
 		writes: [
-			{ file: newFile, kind: "create", content: codegen.moduleText },
+			{
+				file: newFile,
+				kind: params.destinationExists ? "modify" : "create",
+				content: codegen.moduleText,
+			},
 			{ file: originalFile, kind: "modify", content: rewrittenOriginal },
 		],
 		importSpecifier,
@@ -503,7 +509,10 @@ export async function executeExtractComponent(
 /** Apply a prepared extraction without analyzing the source a second time. */
 export async function executePreparedExtractComponent(
 	prepared: PreparedExtractComponent,
-	options: Pick<ExtractComponentOptions, "newFile" | "dryRun" | "force">
+	options: Pick<
+		ExtractComponentOptions,
+		"newFile" | "dryRun" | "force" | "journal"
+	>
 ): Promise<ExtractComponentApplyResult> {
 	const dryRun = options.dryRun ?? false;
 	const force = options.force ?? false;
@@ -540,17 +549,19 @@ export async function executePreparedExtractComponent(
 	}
 
 	const codegen = buildPreparedComponentModule(prepared, options.newFile);
+	const rt = getRuntime();
+	const destinationExists = await rt.fs.exists(newFileAbs);
 	const plan = planExtractComponentWrites({
 		sourceFile,
 		jsxNode,
 		codegen,
 		originalFile: absolutePath,
 		newFile: newFileAbs,
+		destinationExists,
 	});
 
-	const rt = getRuntime();
 	let conflict = plan.conflict;
-	if (!(conflict || force) && (await rt.fs.exists(newFileAbs))) {
+	if (!(conflict || force) && destinationExists) {
 		conflict = `Destination file already exists: ${options.newFile}. Rerun with --force to overwrite.`;
 	}
 	if (conflict && !force) {
@@ -612,7 +623,12 @@ export async function executePreparedExtractComponent(
 			dryRun: false,
 			force,
 			guardDir: path.dirname(absolutePath),
-			journalEnabled: false,
+			journalEnabled: options.journal ?? false,
+			journalFiles: modifiedFiles,
+			journalDetails: {
+				command: "extract-component",
+				args: { file: absolutePath, newFile: newFileAbs, force },
+			},
 			operation: "extract-component",
 			project,
 			rollbackStrategy: async () => {
@@ -641,7 +657,7 @@ export async function executePreparedExtractComponent(
 		return {
 			...planned,
 			success: false,
-			modifiedFiles,
+			modifiedFiles: outcome.rolledBack ? [] : modifiedFiles,
 			rolledBack: outcome.rolledBack,
 			errors: delta.verificationIncomplete
 				? [
@@ -659,5 +675,8 @@ export async function executePreparedExtractComponent(
 		modifiedFiles,
 		errors: [],
 		typecheck,
+		...(outcome.journalEntry
+			? { journalEntryId: outcome.journalEntry.id }
+			: {}),
 	};
 }

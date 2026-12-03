@@ -34,3 +34,13 @@ export interface MutatingCommandOptions {
 	/** Persist a reversible operation record in .resect/history.json */
 	journal?: boolean;
 }
+
+/** Complete file contents shared by mutation previews and their apply pass. */
+export interface PlannedFileWrite {
+	/** Absolute path of the file. */
+	file: string;
+	/** Whether the file exists before the planned write. */
+	kind: "create" | "modify";
+	/** Full contents after the write. */
+	content: string;
+}

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { getRuntime } from "../runtime/index.ts";
 import { mapConcurrent } from "./concurrency.ts";
@@ -310,7 +310,8 @@ export async function markOperationJournalEntryUndone(
 
 export async function prepareOperationJournal(
 	historyRoot: string,
-	enabled: boolean
+	enabled: boolean,
+	plannedFiles?: readonly string[]
 ): Promise<OperationJournalContext | null> {
 	if (!enabled) {
 		return null;
@@ -332,12 +333,126 @@ export async function prepareOperationJournal(
 			"Cannot journal an operation from a dirty worktree. Commit or stash existing changes, or run without journaling."
 		);
 	}
-	return {
+	const context = {
 		baseRevision,
 		historyRoot: resolvedHistoryRoot,
 		historyPathFromRepository,
 		repositoryRoot,
 	};
+	if (plannedFiles) {
+		await mapConcurrent([...new Set(plannedFiles)], async (file) =>
+			validatePlannedJournalFile(context, file)
+		);
+	}
+	return context;
+}
+
+/** Resolve new nested destinations through their nearest existing ancestor. */
+async function resolveJournalTarget(file: string): Promise<{
+	file: string;
+	existingDirectory: string;
+	exists: boolean;
+}> {
+	let ancestor = path.resolve(file);
+	const missingSegments: string[] = [];
+	for (;;) {
+		try {
+			const stats = await lstat(ancestor);
+			if (stats.isSymbolicLink()) {
+				throw new Error(`Cannot journal a symbolic-link write target: ${file}`);
+			}
+			const exists = missingSegments.length === 0;
+			if (exists ? !stats.isFile() : !stats.isDirectory()) {
+				throw new Error(`Cannot journal a non-file write target: ${file}`);
+			}
+			const canonical = await realpath(ancestor);
+			return {
+				file: path.join(canonical, ...missingSegments),
+				existingDirectory: exists ? path.dirname(canonical) : canonical,
+				exists,
+			};
+		} catch (error) {
+			if (
+				!(error instanceof Error && "code" in error && error.code === "ENOENT")
+			) {
+				throw error;
+			}
+			const parent = path.dirname(ancestor);
+			if (parent === ancestor) {
+				throw error;
+			}
+			missingSegments.unshift(path.basename(ancestor));
+			ancestor = parent;
+		}
+	}
+}
+
+async function validatePlannedJournalFile(
+	context: OperationJournalContext,
+	file: string
+): Promise<void> {
+	const target = await resolveJournalTarget(file);
+	const relative = path.relative(context.repositoryRoot, target.file);
+	if (
+		relative === ".." ||
+		relative.startsWith(`..${path.sep}`) ||
+		path.isAbsolute(relative)
+	) {
+		throw new Error(
+			`Cannot journal a write outside the Git repository: ${file}`
+		);
+	}
+	const journalRelative = normalizeJournalPath(
+		context.repositoryRoot,
+		target.file
+	);
+	if (
+		journalRelative === context.historyPathFromRepository ||
+		relative.split(path.sep).includes(".git")
+	) {
+		throw new Error(
+			`Cannot journal a write to Git metadata or operation history: ${file}`
+		);
+	}
+	if (
+		(await resolveRepositoryRoot(target.existingDirectory)) !==
+		context.repositoryRoot
+	) {
+		throw new Error(
+			`Journaled writes must belong to the same Git repository: ${file}`
+		);
+	}
+	const baseline = await runGit(context.repositoryRoot, [
+		"--literal-pathspecs",
+		"ls-tree",
+		context.baseRevision,
+		"--",
+		journalRelative,
+	]);
+	if (
+		baseline.stdout.startsWith("100644 ") ||
+		baseline.stdout.startsWith("100755 ")
+	) {
+		return;
+	}
+	if (target.exists || baseline.stdout.length > 0) {
+		throw new Error(
+			`Cannot journal an untracked or non-file baseline: ${file}`
+		);
+	}
+	const ignored = await runGit(
+		context.repositoryRoot,
+		["check-ignore", "--no-index", "--quiet", "--", journalRelative],
+		{ allowFailure: true }
+	);
+	if (ignored.exitCode === 0) {
+		throw new Error(`Cannot journal an ignored untracked target: ${file}`);
+	}
+	if (ignored.exitCode !== 1) {
+		throw new Error(
+			`Cannot check the journal target's Git ignore status: ${ignored.stderr.trim()}`
+		);
+	}
 }
 
 export async function completeOperationJournal(

@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
+import type { PlannedFileWrite } from "../types/commands.ts";
 import {
 	type FreeVariableReport,
 	prepareExtractComponent,
@@ -8,6 +10,7 @@ import {
 	buildPreparedComponentModule,
 	type ExtractComponentApplyResult,
 	executeExtractComponent,
+	planExtractComponentWrites,
 } from "./extract-component-apply.ts";
 import {
 	describeCandidate,
@@ -115,6 +118,9 @@ function printExtractComponentResult(
 	for (const file of result.modifiedFiles) {
 		logger.info(`   ${file}`);
 	}
+	if (result.journalEntryId) {
+		logger.info(`Journaled operation ${result.journalEntryId}`);
+	}
 }
 
 export interface ExtractComponentPreview {
@@ -122,6 +128,7 @@ export interface ExtractComponentPreview {
 	classification: FreeVariableReport | null;
 	classificationError: string | null;
 	generatedModule: string | null;
+	writes: PlannedFileWrite[];
 }
 
 /** Preview the target, with a locate-only result if project analysis fails. */
@@ -138,13 +145,25 @@ export function previewExtractComponent(
 	try {
 		const prepared = prepareExtractComponent(options);
 		const { classification } = prepared;
+		const codegen = classification.blocked
+			? null
+			: buildPreparedComponentModule(prepared, newFile);
+		const writes = codegen
+			? planExtractComponentWrites({
+					sourceFile: prepared.sourceFile,
+					jsxNode: prepared.jsxNode,
+					codegen,
+					originalFile: prepared.absolutePath,
+					newFile: path.resolve(newFile),
+					destinationExists: existsSync(path.resolve(newFile)),
+				}).writes
+			: [];
 		return {
 			report,
 			classification,
 			classificationError: null,
-			generatedModule: classification.blocked
-				? null
-				: buildPreparedComponentModule(prepared, newFile).moduleText,
+			generatedModule: codegen?.moduleText ?? null,
+			writes,
 		};
 	} catch (error) {
 		return {
@@ -153,6 +172,7 @@ export function previewExtractComponent(
 			classificationError:
 				error instanceof Error ? error.message : String(error),
 			generatedModule: null,
+			writes: [],
 		};
 	}
 }
@@ -166,20 +186,27 @@ function printExtractComponentDryRun(options: ExtractComponentOptions): void {
 		process.exit(1);
 	}
 
-	const { report, classification, classificationError, generatedModule } =
-		preview;
+	const {
+		report,
+		classification,
+		classificationError,
+		generatedModule,
+		writes,
+	} = preview;
 
 	if (options.json) {
 		logger.info(
-			JSON.stringify({ ...report, classification, generatedModule }, null, 2)
+			JSON.stringify(
+				{ ...report, classification, generatedModule, writes },
+				null,
+				2
+			)
 		);
 		return;
 	}
 
 	const { located } = report;
-	logger.info(
-		"\n🧩 extract-component (dry-run — slices 1-3: locate + classify + codegen)"
-	);
+	logger.info("\n🧩 extract-component (dry-run)");
 	logger.info(`   File:     ${report.file}`);
 	logger.info(`   Selector: ${report.selector}`);
 	logger.info(`   New file: ${report.newFile}`);
@@ -195,9 +222,13 @@ function printExtractComponentDryRun(options: ExtractComponentOptions): void {
 		logger.info(generatedModule);
 		logger.empty();
 	}
-	logger.info(
-		"Read-only: no files written. The call-site rewrite + tsc verify/rollback (#110) follows."
-	);
+	for (const write of writes) {
+		if (write.file !== path.resolve(options.newFile)) {
+			logger.info(`Planned ${write.kind}: ${write.file}`);
+			logger.info(write.content);
+		}
+	}
+	logger.info("Read-only: no files or operation history written.");
 }
 
 function printClassification(

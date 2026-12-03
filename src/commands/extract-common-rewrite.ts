@@ -12,6 +12,7 @@ import {
 import { createSourceFileFromText } from "../core/source-file.ts";
 import { applyTextChanges, type TextChange } from "../core/text-changes.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
+import type { PlannedFileWrite } from "../types/commands.ts";
 import type { ExtractionPlan } from "./extract-common-plan.ts";
 import {
 	type FunctionNode,
@@ -177,15 +178,17 @@ export function collectPlanToOutputUpdates(
 }
 
 /**
- * Apply all pending file updates: removals then import insertions, in one
- * read+write per file.
+ * Plan removals and import insertions once for both preview and apply.
+ * Supplied contents include any output append that precedes these rewrites.
  */
-export async function applyFileUpdates(
-	updates: Map<string, FileUpdate>
-): Promise<string[]> {
-	const filesModified: string[] = [];
+export async function planFileUpdates(
+	updates: Map<string, FileUpdate>,
+	initialContents: ReadonlyMap<string, string> = new Map()
+): Promise<PlannedFileWrite[]> {
+	const writes: PlannedFileWrite[] = [];
 	for (const [filePath, update] of updates) {
-		const content = await Bun.file(filePath).text();
+		const content =
+			initialContents.get(filePath) ?? (await Bun.file(filePath).text());
 		let newContent = applyTextChanges(content, update.changes);
 
 		if (update.imports.length > 0) {
@@ -203,10 +206,11 @@ export async function applyFileUpdates(
 		}
 
 		newContent = newContent.replace(/\n{3,}/g, "\n\n");
-		await Bun.write(filePath, newContent);
-		filesModified.push(filePath);
+		if (content !== newContent) {
+			writes.push({ file: filePath, kind: "modify", content: newContent });
+		}
 	}
-	return filesModified;
+	return writes;
 }
 
 /**

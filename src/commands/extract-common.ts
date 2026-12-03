@@ -15,16 +15,20 @@ import {
 import type { SimilarityDiscoveryOptions } from "../core/similarity.ts";
 import { analyzeSimilarity } from "../core/similarity.ts";
 import type { VerificationResult } from "../core/verify.ts";
-import type { MutatingCommandOptions } from "../types/commands.ts";
+import { getRuntime } from "../runtime/index.ts";
+import type {
+	MutatingCommandOptions,
+	PlannedFileWrite,
+} from "../types/commands.ts";
 import type { ProjectConfig } from "../types.ts";
 import { planExtractions } from "./extract-common-plan.ts";
 import {
-	applyFileUpdates,
 	checkOutputDeclarationConflicts,
 	collectPlanToOutputUpdates,
 	collectPlanUpdates,
 	detectKeepExtension,
 	type FileUpdate,
+	planFileUpdates,
 } from "./extract-common-rewrite.ts";
 
 export interface ExtractCommonOptions
@@ -53,6 +57,9 @@ interface ExtractCommonJsonOutput {
 	totalGroups: number;
 	groups: ExtractCommonJsonGroup[];
 	dryRun: boolean;
+	journalEntryId?: string;
+	modifiedFiles: string[];
+	writes: PlannedFileWrite[];
 }
 
 /**
@@ -68,6 +75,8 @@ export interface ExtractCommonResult {
 	totalRemoved: number;
 	/** Files actually modified on disk (empty when dryRun=true) */
 	modifiedFiles: string[];
+	/** Complete planned file contents, also returned without writes on dry-run. */
+	writes: PlannedFileWrite[];
 	dryRun: boolean;
 	/** True when the worktree had uncommitted changes (independent of force). */
 	worktreeDirty: boolean;
@@ -76,6 +85,7 @@ export interface ExtractCommonResult {
 	typecheck?: VerificationResult;
 	/** True when a failed verification restored the extraction. */
 	rolledBack?: boolean;
+	journalEntryId?: string;
 }
 
 /**
@@ -106,9 +116,8 @@ function describeGroups(
 
 /**
  * Placeholder project for a directory with no owning tsconfig. `runMutation`
- * reads `project` only to root the journal (disabled here) and to drive the
- * typecheck guard (`verify: "none"` in this case), so no field is ever used —
- * it exists to satisfy the pipeline's non-optional parameter.
+ * uses the directory as its journal root, while verification remains disabled
+ * because there is no owning compiler configuration.
  */
 function unverifiableProject(rootDir: string): ProjectConfig {
 	return {
@@ -120,6 +129,39 @@ function unverifiableProject(rootDir: string): ProjectConfig {
 		rootDir,
 		tsconfigPath: path.join(rootDir, "tsconfig.json"),
 	};
+}
+
+async function prepareCommonWrites(
+	fileUpdates: Map<string, FileUpdate>,
+	output: string | undefined,
+	outputAppends: readonly string[]
+): Promise<PlannedFileWrite[]> {
+	const writes = new Map<string, PlannedFileWrite>();
+	const initialContents = new Map<string, string>();
+	if (output) {
+		let content = "";
+		let kind: PlannedFileWrite["kind"] = "modify";
+		try {
+			content = await Bun.file(output).text();
+		} catch (error) {
+			if (
+				!(error instanceof Error && "code" in error && error.code === "ENOENT")
+			) {
+				throw error;
+			}
+			kind = "create";
+		}
+		for (const fnText of outputAppends) {
+			const separator = content.length > 0 ? "\n\n" : "";
+			content = `${content}${separator}${fnText}\n`;
+		}
+		writes.set(output, { file: output, kind, content });
+		initialContents.set(output, content);
+	}
+	for (const write of await planFileUpdates(fileUpdates, initialContents)) {
+		writes.set(write.file, write);
+	}
+	return [...writes.values()];
 }
 
 function extractCommonVerificationFailure(
@@ -184,6 +226,7 @@ export async function runExtractCommon(
 			groups: [],
 			totalRemoved: 0,
 			modifiedFiles: [],
+			writes: [],
 			dryRun,
 			worktreeDirty,
 			errors: [
@@ -219,6 +262,7 @@ export async function runExtractCommon(
 			groups: [],
 			totalRemoved: 0,
 			modifiedFiles: [],
+			writes: [],
 			dryRun,
 			worktreeDirty,
 			errors: [],
@@ -237,6 +281,7 @@ export async function runExtractCommon(
 			groups: [],
 			totalRemoved: 0,
 			modifiedFiles: [],
+			writes: [],
 			dryRun,
 			worktreeDirty,
 			errors: [
@@ -256,6 +301,7 @@ export async function runExtractCommon(
 			groups: [],
 			totalRemoved: 0,
 			modifiedFiles: [],
+			writes: [],
 			dryRun,
 			worktreeDirty,
 			errors: [],
@@ -264,15 +310,13 @@ export async function runExtractCommon(
 
 	let totalRemoved = 0;
 	const absOutput = output ? path.resolve(output) : undefined;
-	const keepExtension = dryRun
-		? false
-		: await detectKeepExtension(absoluteDir, project);
+	const keepExtension = await detectKeepExtension(absoluteDir, project);
 	const fileUpdates = new Map<string, FileUpdate>();
 
 	// Duplicate-declaration guard: appending a canonical into an EXISTING output
 	// file must not silently shadow a declaration already there. Mirrors the
 	// move/rename guard — block unless force, annotated with a similarity verdict.
-	if (absOutput && !dryRun) {
+	if (absOutput) {
 		const conflict = await checkOutputDeclarationConflicts(
 			absOutput,
 			plans,
@@ -285,6 +329,7 @@ export async function runExtractCommon(
 				groups: [],
 				totalRemoved: 0,
 				modifiedFiles: [],
+				writes: [],
 				dryRun,
 				worktreeDirty,
 				errors: conflict.messages.map((message) => ({
@@ -304,33 +349,37 @@ export async function runExtractCommon(
 		} else {
 			totalRemoved += plan.duplicates.length;
 		}
-		if (!dryRun) {
-			if (absOutput) {
-				let fnText = plan.canonical.text.trimStart();
-				if (!plan.canonical.exported) {
-					fnText = `export ${fnText}`;
-				}
-				outputAppends.push(fnText);
-				collectPlanToOutputUpdates(
-					plan,
-					absOutput,
-					fileUpdates,
-					keepExtension,
-					ws ?? undefined
-				);
-			} else {
-				collectPlanUpdates(plan, fileUpdates, keepExtension, ws ?? undefined);
+		if (absOutput) {
+			let fnText = plan.canonical.text.trimStart();
+			if (!plan.canonical.exported) {
+				fnText = `export ${fnText}`;
 			}
+			outputAppends.push(fnText);
+			collectPlanToOutputUpdates(
+				plan,
+				absOutput,
+				fileUpdates,
+				keepExtension,
+				ws ?? undefined
+			);
+		} else {
+			collectPlanUpdates(plan, fileUpdates, keepExtension, ws ?? undefined);
 		}
 	}
+	const writes = await prepareCommonWrites(
+		fileUpdates,
+		absOutput,
+		outputAppends
+	);
 
-	if (dryRun) {
+	if (dryRun || writes.length === 0) {
 		return {
 			success: true,
 			totalGroups: plans.length,
 			groups: describeGroups(plans),
 			totalRemoved,
 			modifiedFiles: [],
+			writes,
 			dryRun,
 			worktreeDirty,
 			errors: [],
@@ -349,10 +398,8 @@ export async function runExtractCommon(
 	const projectConfig = tsconfigPath
 		? loadProject(tsconfigPath, absoluteDir)
 		: null;
-	const destinations = [
-		...(absOutput ? [absOutput] : []),
-		...fileUpdates.keys(),
-	];
+	const destinations = writes.map((write) => write.file);
+	const runtime = getRuntime();
 
 	let checkpoint: RollbackCheckpoint<unknown> | undefined;
 	const outcome = await runMutation<string[]>(
@@ -361,22 +408,10 @@ export async function runExtractCommon(
 				checkpoint = await createRollbackCheckpoint(
 					createFileContentsRollbackStrategy(destinations)
 				);
-				if (absOutput) {
-					// Read once and accumulate, reproducing byte-for-byte what the
-					// previous read-modify-write-per-plan loop produced.
-					let content = "";
-					try {
-						content = await Bun.file(absOutput).text();
-					} catch {
-						// File doesn't exist yet — will be created
-					}
-					for (const fnText of outputAppends) {
-						const separator = content.length > 0 ? "\n\n" : "";
-						content = `${content}${separator}${fnText}\n`;
-					}
-					await Bun.write(absOutput, content);
+				for (const write of writes) {
+					await runtime.fs.writeFile(write.file, write.content);
 				}
-				return applyFileUpdates(fileUpdates);
+				return destinations;
 			},
 			dryRun: false,
 			force,
@@ -384,7 +419,19 @@ export async function runExtractCommon(
 			// pointed at a directory that need not share a repository with the
 			// tsconfig that happens to own it.
 			guardDir: absoluteDir,
-			journalEnabled: false,
+			journalEnabled: options.journal ?? false,
+			journalFiles: destinations,
+			journalDetails: {
+				command: "extract-common",
+				args: {
+					directory: absoluteDir,
+					output: absOutput ?? null,
+					threshold,
+					group: targetGroup ?? null,
+					workspace,
+					force,
+				},
+			},
 			operation: "extract-common",
 			project: projectConfig ?? unverifiableProject(absoluteDir),
 			rollbackStrategy: async () =>
@@ -403,6 +450,7 @@ export async function runExtractCommon(
 			groups: describeGroups(plans),
 			totalRemoved,
 			modifiedFiles: outcome.rolledBack ? [] : uniqueModified,
+			writes,
 			dryRun,
 			worktreeDirty,
 			errors: [
@@ -425,11 +473,15 @@ export async function runExtractCommon(
 		groups: describeGroups(plans),
 		totalRemoved,
 		modifiedFiles: uniqueModified,
+		writes,
 		dryRun,
 		worktreeDirty,
 		errors: [],
 		...(delta ? { typecheck: delta } : {}),
 		rolledBack: false,
+		...(outcome.journalEntry
+			? { journalEntryId: outcome.journalEntry.id }
+			: {}),
 	};
 }
 
@@ -487,6 +539,8 @@ export async function extractCommonCommand(
 				totalGroups: 0,
 				groups: [],
 				dryRun,
+				modifiedFiles: [],
+				writes: [],
 			};
 			process.stdout.write(`${JSON.stringify(empty, null, 2)}\n`);
 		} else {
@@ -507,6 +561,9 @@ export async function extractCommonCommand(
 			totalGroups: result.totalGroups,
 			groups: result.groups,
 			dryRun,
+			journalEntryId: result.journalEntryId,
+			modifiedFiles: result.modifiedFiles,
+			writes: result.writes,
 		};
 		process.stdout.write(`${JSON.stringify(jsonOutput, null, 2)}\n`);
 		if (strict && result.totalGroups > 0) {
@@ -556,6 +613,9 @@ export async function extractCommonCommand(
 		logger.info(
 			`✅ Extracted ${result.totalGroups} group(s), removed ${result.totalRemoved} duplicate(s) across ${result.modifiedFiles.length} file(s).`
 		);
+		if (result.journalEntryId) {
+			logger.info(`Journaled operation ${result.journalEntryId}`);
+		}
 	}
 	logger.empty();
 

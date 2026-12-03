@@ -571,6 +571,7 @@ export async function extractCommonTool(args: {
 	workspace: boolean;
 	dryRun: boolean;
 	force: boolean;
+	journal?: boolean;
 	verify: boolean;
 	strict?: boolean;
 	nameThreshold?: number;
@@ -599,6 +600,7 @@ export async function extractCommonTool(args: {
 		workspace: args.workspace,
 		dryRun: args.dryRun,
 		force: args.force,
+		journal: args.journal,
 		verify: args.verify,
 		nameThreshold: args.nameThreshold,
 		sameNameOnly: args.sameNameOnly,
@@ -618,6 +620,10 @@ export async function extractCommonTool(args: {
 		totalGroups: result.totalGroups,
 		totalRemoved: result.totalRemoved,
 		modifiedFiles: result.modifiedFiles.map((f) => path.relative(root, f)),
+		writes: result.writes.map((write) => ({
+			...write,
+			file: path.relative(root, write.file),
+		})),
 		groups: result.groups.map((g) => ({
 			canonical: {
 				file: path.relative(root, g.canonical.file),
@@ -638,6 +644,7 @@ export async function extractCommonTool(args: {
 		errors: result.errors,
 		typecheck: result.typecheck,
 		rolledBack: result.rolledBack ?? false,
+		journalEntryId: result.journalEntryId,
 	};
 
 	// Mirror the CLI's `--strict` gate: surface duplicate groups as a tool error

@@ -43,6 +43,13 @@ export const renameSpecifierInputSchema = z
 	.string()
 	.refine((value) => value.includes("="), "Must be '<from>=<to>'");
 
+const extractionJournalSchema = z
+	.boolean()
+	.optional()
+	.describe(
+		"Record successful extraction for undo (default false); requires a clean Git baseline covering every changed file"
+	);
+
 /** Register every mutation tool on the server. */
 export function registerMutationTools(server: McpServer): void {
 	server.registerTool(
@@ -75,7 +82,7 @@ export function registerMutationTools(server: McpServer): void {
 					.boolean()
 					.optional()
 					.describe(
-						"Preview the located node + generated module without writing (default true). Set false to apply the extraction."
+						"Preview the located node, generated module and complete source rewrite without writing (default true). Set false to apply the extraction."
 					),
 				force: z
 					.boolean()
@@ -83,14 +90,16 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Override the dirty-worktree guard and call-site conflict check when dryRun=false"
 					),
+				journal: extractionJournalSchema,
 			},
 		},
-		async ({ file, selector, newFile, project, dryRun, force }) => {
+		async ({ file, selector, newFile, project, dryRun, force, journal }) => {
 			return withErrorHandling(async () => {
 				return extractComponentTool(file, selector, newFile, {
 					project,
 					dryRun,
 					force,
+					journal,
 				});
 			});
 		}
@@ -417,6 +426,7 @@ export function registerMutationTools(server: McpServer): void {
 		{
 			description: mcpDescription("extract-common"),
 			inputSchema: {
+				journal: extractionJournalSchema,
 				directory: z
 					.string()
 					.describe(
@@ -529,6 +539,7 @@ export function registerMutationTools(server: McpServer): void {
 			workspace,
 			dryRun,
 			force,
+			journal,
 			verify,
 			nameThreshold,
 			sameNameOnly,
@@ -550,6 +561,7 @@ export function registerMutationTools(server: McpServer): void {
 					workspace: workspace ?? false,
 					dryRun: dryRun ?? true,
 					force: force ?? false,
+					journal: journal ?? false,
 					verify: verify ?? defaults.verify ?? true,
 					nameThreshold,
 					sameNameOnly,

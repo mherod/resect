@@ -122,18 +122,28 @@ export async function extractComponentTool(
 	file: string,
 	selector: string,
 	newFile: string,
-	options: { project?: string; dryRun?: boolean; force?: boolean } = {}
+	options: {
+		project?: string;
+		dryRun?: boolean;
+		force?: boolean;
+		journal?: boolean;
+	} = {}
 ): Promise<CallToolResult> {
 	const absolutePath = path.resolve(file);
 	// Default to a preview so callers always see the plan before any write.
 	const dryRun = options.dryRun ?? true;
-	const { report, classification, classificationError, generatedModule } =
-		previewExtractComponent({
-			file: absolutePath,
-			selector,
-			newFile,
-			project: options.project,
-		});
+	const {
+		report,
+		classification,
+		classificationError,
+		generatedModule,
+		writes,
+	} = previewExtractComponent({
+		file: absolutePath,
+		selector,
+		newFile,
+		project: options.project,
+	});
 
 	if (dryRun) {
 		return jsonText({
@@ -142,6 +152,7 @@ export async function extractComponentTool(
 			classification,
 			classificationError,
 			generatedModule,
+			writes,
 		});
 	}
 
@@ -154,6 +165,7 @@ export async function extractComponentTool(
 		project: options.project,
 		dryRun: false,
 		force: options.force,
+		journal: options.journal,
 	});
 	return jsonText({
 		...report,

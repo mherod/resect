@@ -648,6 +648,7 @@ describe("extract-component — project preparation", () => {
 				),
 				classification,
 				generatedModule: codegen.moduleText,
+				writes: planned.writes,
 			});
 			expect(planned.writes).toContainEqual({
 				file: options.newFile,
@@ -699,6 +700,7 @@ describe("extract-component — project preparation", () => {
 				...locateExtractComponentTarget(file, "Card", newFile),
 				classification: null,
 				generatedModule: null,
+				writes: [],
 			});
 			const missingSelector = await runPreview(file, "MissingTag");
 			expect(missingSelector.exitCode).toBe(1);

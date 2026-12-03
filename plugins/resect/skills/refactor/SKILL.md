@@ -58,9 +58,12 @@ verification. Inspect `rolledBack`, `worktreeDirtyRollbackDisabled`, and the
 actual filesystem before retrying or recovering. Review the resulting Git diff
 and run the target project's proportionate tests/build checks.
 
-`move`, `rename`, and `inline` support `journal: true`; `alias` and `tidy` also
-support it. Extraction tools do not. Use journaling when requested and the clean,
-committed Git baseline requirement is met; it is not a substitute for Git.
+`move`, `rename`, `inline`, `extract-component`, and `extract-common` support
+`journal: true`; `alias` and `tidy` also support it. Use journaling when requested
+and the clean, committed Git baseline requirement is met; it is not a substitute
+for Git. For extraction, review every planned `writes` entry. All destinations
+must be recoverable within the same repository; ignored untracked files,
+symlink write targets and nested repositories are refused before mutation.
 Record the returned entry ID and use the `undo` skill for recovery. Report what
 changed and the actual verification outcome; applying a refactor does not
 authorize a push or release.

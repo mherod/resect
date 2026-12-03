@@ -527,6 +527,27 @@ describe("runMutation contract", () => {
 		expect(events).toEqual(["guard:/fake/project/src"]);
 	});
 
+	test("planned journal paths are validated before verification or writes", async () => {
+		const { baseOptions, dependencies, events } = makeRig();
+		const journalFiles = ["/fake/project/src/a.ts", "/outside/output.ts"];
+		const failure = new Error(
+			"Cannot journal a write outside the Git repository"
+		);
+		const error = await runMutation(
+			{ ...baseOptions, journalFiles },
+			{
+				...dependencies,
+				prepareOperationJournal: async (_root, enabled, files) => {
+					expect(enabled).toBe(true);
+					expect(files).toEqual(journalFiles);
+					throw failure;
+				},
+			}
+		).catch((caught: unknown) => caught);
+		expect(error).toBe(failure);
+		expect(events).toEqual(["guard:/fake/project/src"]);
+	});
+
 	test("journal completes only on verified success", async () => {
 		const { baseOptions, dependencies, events } = makeRig({
 			delta: {

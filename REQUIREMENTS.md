@@ -12,7 +12,8 @@
 Resect is a local TypeScript and JavaScript refactoring tool exposed through a CLI, an MCP server, and
 a programmatic API. This baseline covers safe move failures, staged Git renames for successful
 single and batch moves, CommonJS-interop-safe moves and renames, truthful tidy rollback, reusable
-rollback behavior, opt-in operation journaling including retained failed moves, user-initiated undo, project-wide defaults,
+rollback behavior, opt-in operation journaling including retained failed moves and successful extractions,
+user-initiated undo, project-wide defaults,
 transform configuration trust and import preference, shared-context batch moves, explicit
 filename-casing enforcement, framework-aware naming safety, source-focused read-only analysis,
 framework-dispatched entrypoint safety, package public API protection, framework-aware barrel
@@ -69,6 +70,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-038 | Repository owner issue | 2026-08-12 | https://github.com/mherod/resect/issues/222 | Deferred organise and mock-cleanup workspace scope |
 | SRC-039 | Repository owner issue | 2026-10-23 acceptance | https://github.com/mherod/resect/issues/273 | Test/spec exclusion from automatic barrel exports during moves |
 | SRC-040 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/276 | Undo for retained moves after failed verification and truthful journal failure reporting |
+| SRC-041 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/296 | Successful extraction history, recoverable targets, and exact previews |
 
 ## Delivery and Decision Register
 
@@ -86,6 +88,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-010 | [Details](docs/requirements-details.md#dr-010) | OPEN | LATER | SRC-038 | The owner decides the workspace mutation and verification boundary. |
 | DR-011 | Exclude tests from automatic move-barrel exports; retain explicit exports. | DECIDED | V1 | SRC-039 | The owner changes test-publication policy. |
 | DR-012 | Journal retained failed plain moves only when opted in. | DECIDED | V1 | SRC-040 | The owner changes move recovery or journaling policy. |
+| DR-013 | Journal successful extractions only when every changed path is recoverable. | DECIDED | V1 | SRC-041 | The owner changes extraction recovery or the Git-backed history contract. |
 
 ## User Roles
 
@@ -127,6 +130,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | LIFE-NA-002 — Subject and observer perspectives | N/A — no action targets another account or tenant | Decision: DR-002 |
 | Journal entry lifecycle | JOUR-001, JOUR-002, UNDO-001, UNDO-002, UNDO-005 | Entries move from recorded to retained, selected, restored, or unavailable. |
 | Retained failed moves | JOUR-003, JOUR-004, UNDO-001, UNDO-003, UNDO-004 | Retained changes remain undoable; verification and journal failures stay visible. |
+| Extraction recovery | JOUR-005, JOUR-006, EXTR-001, UNDO-001, UNDO-003, UNDO-004, ROLL-001 | Preview and refusal preserve files; recorded successes restore prior contents and created-file absence. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
@@ -139,9 +143,9 @@ operation history, and verification boundaries but has no account, tenant, or re
 |---|---|---|---|
 | Accessibility and keyboard or assistive-technology equivalence | N/A | — | Text CLI and structured API only; no graphical interaction in baseline; DR-002; XC-NA-001. |
 | Localisation, time, and timezone | N/A | — | No locale-sensitive display or time-driven transition; journal timestamps are machine-readable operation metadata; DR-002, DR-006; XC-NA-002. |
-| Privacy, consent, and trust boundaries | APPLIES | UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008 | [Details](docs/requirements-details.md#concern-3) |
+| Privacy, consent, and trust boundaries | APPLIES | UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006 | [Details](docs/requirements-details.md#concern-3) |
 | Security, session expiry or revocation, and abuse | APPLIES | TRNS-003 | Transform configs execute with host process privileges, so the consumer is warned before execution; SRC-009, DR-003. |
-| Audit and accountability | APPLIES | JOUR-001, JOUR-003, JOUR-004 | Opt-in history records retained changes and reports recording failures; SRC-011, SRC-040, DR-006, DR-012. |
+| Audit and accountability | APPLIES | JOUR-001, JOUR-003, JOUR-004, JOUR-005 | Opt-in history records retained changes and reports recording failures; SRC-011, SRC-040; DR-006, DR-012. |
 | Notifications and communication preferences | N/A | — | No notification channel or preference model; DR-002; XC-NA-005. |
 | Search and discovery | APPLIES | [Details](docs/requirements-details.md#search-and-discovery) | [Details](docs/requirements-details.md#search-and-discovery) |
 | Empty and first-run states | APPLIES | UNDO-005, CFG-006, BATCH-005, BATCH-007 | Missing undo history and config are handled explicitly, and empty batches are rejected. |
@@ -256,25 +260,54 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### JOUR-003 — Refactor Consumer — Retain undo history after move verification fails
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-040
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-040
 
 **Given** a Refactor Consumer enables journaling for a plain move in a clean Git project
 **When** the move applies changes but verification finds new errors or cannot complete
 **Then** the failed result preserves the verification diagnostics and identifies an undo entry for the retained changes
 **And** the entry records the original file and Git index baseline without claiming verification succeeded
 
-> **Fidelity note — DRIFTED:** Expected: retained-move history. Observed: failed checks skip history. Gap: recording policy. Evidence: src/core/mutation-pipeline.ts#runMutation@35d1036.
-
 ### JOUR-004 — Refactor Consumer — Report journal failure alongside failed verification
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-040
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-040
 
 **Given** a journaled plain move remains applied after failed or incomplete verification and its journal cannot be persisted
 **When** a Refactor Consumer receives the move result
 **Then** the failed result includes both the verification diagnostics and the journal failure
 **And** the result claims no newly recorded undo entry
 
-> **Fidelity note — DRIFTED:** Expected: both failures. Observed: failed checks skip recording. Gap: journal error report. Evidence: src/core/mutation-pipeline.ts#runMutation@35d1036.
+### JOUR-005 — Refactor Consumer — Record a successful extraction for later undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-041
+
+**Given** a Refactor Consumer enables journaling for component or common-function extraction in a clean Git project
+**When** the extraction succeeds and changes files
+**Then** the result identifies one undo entry covering every modified and created file
+**And** the entry distinguishes files that existed before extraction from newly created files
+
+> **Fidelity note — DRIFTED:** Expected: extraction history. Observed: extraction disables journaling. Gap: recording and surface options. Evidence: src/commands/extract-common.ts@ac55d81.
+
+### JOUR-006 — Refactor Consumer — Refuse extraction without a recoverable journal baseline
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-041
+
+**Given** an extraction journal has no Git repository or targets an outside path, nested repository, symlink, or ignored untracked file
+**When** a Refactor Consumer applies that extraction with journaling enabled
+**Then** the extraction refuses before changing any file
+**And** the refusal identifies the unavailable recovery boundary
+
+> **Fidelity note — DRIFTED:** Expected: recovery preflight. Observed: extraction ignores the journal option. Gap: target validation. Evidence: src/commands/extract-component-apply.ts@ac55d81.
+
+### EXTR-001 — Refactor Consumer — Preview the exact extraction writes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-041
+
+**Given** a Refactor Consumer selects a supported component or common-function extraction
+**When** the consumer previews the extraction
+**Then** the result describes the exact planned changes to existing and new files
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — DRIFTED:** Expected: complete planned edits. Observed: previews omit some source rewrites. Gap: complete edit plan. Evidence: src/commands/extract-common.ts@ac55d81.
 
 ### UNDO-001 — Refactor Consumer — Restore the latest journaled operation
 

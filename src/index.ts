@@ -374,7 +374,10 @@ export type {
 	BarrelScan,
 	SubpathShadowing,
 } from "./types/barrel.ts";
-export type { MutatingCommandOptions } from "./types/commands.ts";
+export type {
+	MutatingCommandOptions,
+	PlannedFileWrite,
+} from "./types/commands.ts";
 // ── Types: dependency contracts ─────────────────────────────────────
 export type {
 	ConsumerDependencyContract,

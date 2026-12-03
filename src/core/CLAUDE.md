@@ -166,6 +166,13 @@ are attempted before reporting an aggregate restoration failure.
 
 DO let an injected `checkRollbackSafeWorktree` stand as already-decided. When a caller computes the guard to own its own refusal message and exit code, the pipeline must not re-check; that is what keeps one guard per command.
 
+DO validate optional `journalFiles` during journal preparation, before verification
+or apply. Resolve existing ancestors for new destinations and require every
+write to be recoverable from the same Git baseline. Reject outside/nested
+repositories, symlink targets, reserved metadata paths and ignored untracked
+files; tracked files matched by ignore rules remain eligible. Keep callers that
+omit this opt-in path validation on their established journal policy.
+
 DO keep `ensureCleanWorktree()` and `ensureRollbackSafeWorktree()` exiting only as CLI-renderer conveniences, and keep `checkRollbackSafeWorktree()` free of `process.exit`. A data-layer exit kills the `resect-mcp` stdio server.
 
 DON'T weaken the stricter guard inside `undoJournalOperation()` (`assertUndoState`, `journal.ts:439`) into the generic dirty-worktree check. It permits its journal entry's own files while refusing unrelated changes and sha256 divergence; the generic guard would refuse every legitimate undo.

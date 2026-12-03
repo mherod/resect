@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
-  "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
-  "generatedAt": "2026-12-03T03:15:20Z",
+  "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
+  "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
+  "generatedAt": "2026-12-03T06:18:36Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -13,40 +13,40 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261203-001",
+      "receiptId": "STRUCT-20261203-002",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
-      "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
-      "generatedAt": "2026-12-03T03:15:20Z",
+      "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
+      "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
+      "generatedAt": "2026-12-03T06:18:36Z",
       "counts": {
-        "checked": 98,
+        "checked": 101,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 passed the revised contract and paired status-log validation. Validator script SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128.",
-        "The computed V1 + DECIDED + P0 set remains BATCH-004, MOVE-002, TIDY-001, TIDY-002."
+        "Installed validate-bdd 2.0.0 passed the revised contract. Validator SHA-256: 8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128. Paired status-log validation is required after regeneration.",
+        "Computed V1 + DECIDED + P0 membership remains BATCH-004, MOVE-002, TIDY-001, TIDY-002."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261203-001",
+      "receiptId": "QUALITY-20261203-002",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
-      "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
-      "generatedAt": "2026-12-03T03:15:20Z",
+      "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
+      "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
+      "generatedAt": "2026-12-03T06:18:36Z",
       "counts": {
-        "checked": 98,
+        "checked": 101,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Focused accepted-intent correction for issue 276: SRC-040 and DR-012 ground JOUR-003 retained-failure history and JOUR-004 journal-write failure reporting. Each has one observable transition, a declared actor and a durable accepted source.",
-        "Programmatic comparison confirms all 96 existing scenario blocks are unchanged. New P1 scenarios preserve the existing critical path; no existing priority, delivery, decision or fidelity metadata changed.",
-        "Reviewed the requirements word diff, source and decision register, lifecycle and accountability mappings, exact metadata ordering, atomicity and physical line lengths. Existing source and scenario review is inherited from the preceding receipt; this targeted review does not claim new implementation acceptance.",
-        "LATER/P2 warning accepted: the three deferred scenarios remain atomic parts of one optional additive metadata request, with source-backed P2 priority."
+        "Targeted issue 296 review: SRC-041 and DR-013 ground JOUR-005 successful extraction history, JOUR-006 unavailable recovery refusal, and EXTR-001 exact no-write preview. Each has one actor, one trigger and one observation or mutation boundary.",
+        "All 98 pre-existing behavior clauses and IDs are preserved. Programmatic comparison confirms 96 complete scenario blocks unchanged; JOUR-003 and JOUR-004 only refresh Fidelity and remove obsolete drift notes after their verified delivery.",
+        "Reviewed exact word diff, actor group coverage, source and decision references, lifecycle, trust and accountability mappings, refusal/preview/success/rollback boundaries, metadata ordering and physical line lengths.",
+        "LATER/P2 warning accepted: the three deferred scenarios are atomic parts of one optional additive metadata request. Existing document review remains inherited; no broad product revision is claimed."
       ]
     },
     "implementation": {
@@ -54,44 +54,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "779b78320eab986441d5337659705d2fda49ecf644659123a237a35e7cb3b07a",
-      "sourceCommit": "35d1036de0d0871c7a41fc479d6a73980c0baa1d",
-      "generatedAt": "2026-12-03T03:15:20Z",
+      "requirementsSha256": "874311ba8dd41fe9b295ca1a80af7a4c2be79f7f6304beca811aea3ea2c8a941",
+      "sourceCommit": "ac55d81c0615e4406050a1dd8943e2644a4d737d",
+      "generatedAt": "2026-12-03T06:18:36Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "A complete committed-source implementation audit has not run for the revised contract. Existing Fidelity values remain historical metadata; JOUR-003 and JOUR-004 record focused drift at source 35d1036.",
-        "The regression for issue 276 reproduced absent retained-move history before production changes. Runtime test and delivery results are separate evidence and do not make this full-contract implementation layer PASS.",
-        "Coverage percentages are computed from scenario labels and do not assert fresh implementation acceptance.",
-        "Historical receipt context, including the prior implementation FAIL reference, is preserved at https://github.com/mherod/resect/blob/35d1036de0d0871c7a41fc479d6a73980c0baa1d/.requirements-status.json."
+        "A complete implementation audit has not run for all 101 scenarios. Resume with an explicit full clause audit; existing unrelated Fidelity metadata remains historical evidence.",
+        "Focused JOUR-003/JOUR-004 acceptance is verified at ac55d81 by src/commands/move-journal.test.ts, src/commands/journal-integration.test.ts and src/core/mutation-pipeline.test.ts; all 1796 tests and exact-commit CI run 47042646757 passed.",
+        "Focused static evidence at ac55d81: src/commands/extract-component-apply.ts and src/commands/extract-common.ts disable journaling; CLI/MCP adapters omit the option and complete planned writes. JOUR-005, JOUR-006 and EXTR-001 are DRIFTED pending implementation.",
+        "Coverage percentages derive from labels and do not represent a fresh full implementation audit. Prior receipt is preserved at https://github.com/mherod/resect/blob/ac55d81c0615e4406050a1dd8943e2644a4d737d/.requirements-status.json."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 98,
+    "totalScenarios": 101,
     "byDelivery": {
-      "V1": 95,
+      "V1": 98,
       "V2": 0,
       "LATER": 3,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 98,
+      "DECIDED": 101,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 51,
+      "P1": 54,
       "P2": 43,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 51,
+        "P1": 54,
         "P2": 40,
         "P3": 0
       },
@@ -115,16 +115,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 83,
-      "DRIFTED": 13,
+      "VERIFIED": 85,
+      "DRIFTED": 14,
       "MISSING": 2,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 95,
-        "verified": 82,
-        "percentage": 86.3
+        "eligible": 98,
+        "verified": 84,
+        "percentage": 85.7
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -165,7 +165,7 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 157,
+      "linesBeforeFirstScenario": 161,
       "percentageBeforeFirstScenario": 14.4,
       "warning": false,
       "disposition": null

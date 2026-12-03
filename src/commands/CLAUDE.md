@@ -92,6 +92,14 @@ produce no entry),
 partially-failed batch still rolls back what applied), and `blockDirtyDryRun:
 true` (MCP surfaces that refuse a dirty dry run).
 
+DO pass the complete prepared extraction write scope as `journalFiles` before
+applying. Journal preflight must establish that every path is recoverable from
+the same clean Git baseline; `force` does not bypass it. Keep extraction
+failure rollback in memory and journal only successful outcomes. Use the same
+`PlannedFileWrite[]` for preview and apply, including generated output files in
+actual `modifiedFiles` reporting. Preserve component preview's locate,
+classification and generated-module fields when returning those writes.
+
 DON'T import `ensureCleanWorktree`, `ensureRollbackSafeWorktree`,
 `prepareOperationJournal`, `completeOperationJournal`, `runWithTypecheckGuard`,
 or `verifyTypeChecking` into `src/commands/**` or `src/mcp-tools/**`.

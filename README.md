@@ -123,7 +123,8 @@ five-field `edits` schema when `dryRun: true`.
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `rename`, `alias`, or `tidy --fix` to
+Add `--journal` to an applied `move`, `rename`, `alias`, `inline`,
+`extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
 remain applied after failed or incomplete verification. Such moves still report
@@ -134,6 +135,7 @@ new entry.
 
 ```bash
 resect move src/old.ts src/new.ts --journal
+resect extract-component src/App.tsx Card src/Card.tsx --journal
 resect undo --dry-run                         # preview the latest undo
 resect undo                                   # restore the latest entry
 resect undo <operation-id>                    # restore a named entry
@@ -152,6 +154,15 @@ current.
 The MCP `undo` tool defaults to `dryRun: true`, like the other mutating tools.
 Library consumers can call `executeUndo()` or `undoCommand()`; journal and undo
 results use the same entry IDs across all three surfaces.
+
+Journaled extraction records every rewritten source and generated file. Undo
+restores existing files exactly and removes files created by that extraction.
+Every planned write must be recoverable from the same clean Git baseline:
+outside-repository targets, nested repositories, symlink write targets and
+ignored untracked files are refused before writing. Tracked files remain eligible
+even if an ignore pattern matches them. `--force` does not relax this journal
+requirement. Extraction without journaling still works outside Git and retains
+its in-memory failure rollback.
 
 ## Cross-Package Refactoring
 
@@ -494,11 +505,16 @@ Consolidate duplicate functions found by `similar` into shared modules.
 resect extract-common src --dry-run                         # Preview changes
 resect extract-common src --group=1                         # Target specific group
 resect extract-common src --output=src/shared/utils.ts      # Write to new file
+resect extract-common src --output=src/shared/utils.ts --journal
 resect extract-common src --threshold=1.0                   # Only exact duplicates
 resect extract-common src --skip-same-file --skip-directives
 ```
 
 Without `--output`, keeps one canonical copy in place and replaces all others with imports. With `--output`, writes the function to the specified destination file and rewrites all source locations to import from it.
+
+Use `--dry-run --json` to review the complete planned `writes`, including each
+file's `create`/`modify` kind and final contents. Apply with `--journal` to record
+successful extraction for `resect undo`; the result includes `journalEntryId`.
 
 ### `extract-component <file> <selector> <new-file>`
 
@@ -516,6 +532,10 @@ The selector targets the subtree to lift — either a JSX element name (`Card`) 
 - Runs `tsc --noEmit` before and after, and rolls back on regression.
 
 Free variables derived from hooks (`use*`) cannot be lifted as props — when one is detected the extraction is blocked and nothing is written. Mutating; CLI writes by default (`--dry-run` previews), the MCP tool defaults to `dryRun: true`.
+
+The preview includes complete `writes` for both the generated module and the
+rewritten source. Add `--journal` when applying to make a successful extraction
+undoable. Previews, blocked plans and rolled-back extractions create no entry.
 
 ### `unused <directory>`
 
@@ -789,11 +809,11 @@ Each mutating tool:
 
 - Defaults to `dryRun: true`; pass `dryRun: false` to apply.
 - `move`, `rename`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
-- `move`, `rename`, `alias`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
+- `move`, `rename`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
 - When `dryRun: false` and `verify: true` (the default), runs `tsc --noEmit` before AND after and returns the diagnostic delta as `typecheck: { success, errorsBefore, errorsAfter, newErrors, fixedErrors, verificationIncomplete }` — the caller sees exactly which type errors the refactor introduced or fixed and whether both checks completed.
 - Refuses to mutate a dirty worktree unless `force: true` (returned as a structured error, never as a process exit).
 
-`extract-common` defaults to `dryRun: true` like the other mutating tools and returns the extraction plan (canonical copy, removed duplicates, modified files, and the typecheck delta when applied). It skips any group whose consolidation would create a circular import.
+`extract-common` defaults to `dryRun: true` like the other mutating tools and returns the extraction plan (canonical copy, removed duplicates, complete planned `writes`, modified files, and the typecheck delta when applied). Both extraction tools accept opt-in `journal: true` and report the recorded `journalEntryId` after successful application. `extract-common` skips any group whose consolidation would create a circular import.
 
 ### Setup
 

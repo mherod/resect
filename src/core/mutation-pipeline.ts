@@ -71,6 +71,8 @@ export interface MutationPipelineOptions<TResult> {
 	verify: MutationVerifyPolicy;
 	/** Enables the operation journal, capturing its baseline before writes. */
 	journalEnabled: boolean;
+	/** Validate every planned write against the Git baseline before applying. */
+	journalFiles?: readonly string[];
 	/** Also record successful applies retained after failed verification. Defaults to false. */
 	journalOnVerificationFailure?: boolean;
 	/**
@@ -221,7 +223,8 @@ export async function runMutation<TResult>(
 
 	const journalContext = await deps.prepareOperationJournal(
 		options.project.rootDir,
-		options.journalEnabled && !options.dryRun
+		options.journalEnabled && !options.dryRun,
+		options.journalFiles
 	);
 
 	const shouldVerify = options.verify !== "none" && !options.dryRun;

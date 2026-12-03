@@ -408,6 +408,7 @@ export const COMMANDS: CommandDef[] = [
 			"threshold",
 			"dry-run",
 			"force",
+			"journal",
 			"json",
 			"strict",
 			"group",
@@ -442,6 +443,7 @@ export const COMMANDS: CommandDef[] = [
 				threshold,
 				dryRun: values["dry-run"],
 				force: values.force,
+				journal: values.journal,
 				json: values.json,
 				strict: values.strict,
 				group,
@@ -464,7 +466,7 @@ export const COMMANDS: CommandDef[] = [
 	{
 		name: "extract-component",
 		helpText: cliHelp("extract-component"),
-		options: ["json", "dry-run", "force", "verbose", "project"],
+		options: ["json", "dry-run", "force", "journal", "verbose", "project"],
 		run: async ([file, selector, newFile], values) => {
 			if (!(file && selector && newFile)) {
 				logger.error(
@@ -480,6 +482,7 @@ export const COMMANDS: CommandDef[] = [
 				json: values.json,
 				dryRun: values["dry-run"],
 				force: values.force,
+				journal: values.journal,
 				verbose: values.verbose,
 				project: values.project,
 			});
