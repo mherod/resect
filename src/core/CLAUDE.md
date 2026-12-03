@@ -291,17 +291,29 @@ files. Do not collect importer ASTs into an array or recreate a whole-project
 program. Move/barrel rewrites need syntax only; rename binds the declaration
 file's local symbol identities while graph resolution finds other files.
 Keep before/after compiler verification separate and test complete edit parity.
-Single-move, rename and export-conversion planning for large default-runtime projects also owns a
+Single-move, rename, declaration-move and export-conversion planning for large default-runtime projects also owns a
 disposable VM. Reserve the shared worker budget, keep filesystem mutations in
 the caller, and measure mixed analysis/mutation MCP sessions: individually
 small command peaks do not establish bounded server retention.
 
 `module-mutation-inventory.ts` owns complete source membership, plain module
-identities and hash/configuration/resolution preflight for propagation and export
-conversion. DO extend that owner rather than adding another module scanner.
+identities and hash/configuration/resolution preflight for propagation, declaration
+movement and export conversion. DO extend that owner rather than adding another module scanner.
 `export-conversion.ts` plans exact syntax changes without renaming private or
 consumer bindings. Keep every compiler scope confined to one file and dispose
 original and virtual snapshots before returning plain changes.
+
+`module-statement-partition.ts` owns exact import/re-export splitting, including
+aliases, comments, type flags and attributes; reuse it from updater and declaration
+movement. Keep whole-file move's all-type split promotion explicit through
+`typeOnlyModuleStatement()`; ordinary partitioning retains inline type tokens.
+`resolution-overlay.ts` owns virtual source/directory resolution for
+batch moves and created modules. `reachability.ts` owns graph traversal shared
+by export liveness and changed-edge cycle proof. Keep runtime initialization
+classification syntax-only; imported external runtime code remains unproven.
+Use `filesystem-proof.ts` for content/identity observations and physical ancestry,
+and `project-source-membership.ts` for TypeScript's checked virtual-file matcher.
+Validate absence, membership and identities before the first write.
 
 `export-liveness.ts` owns destructive export-verdict policy for both `analyze`
 and `unused`: imported bindings, package/public/bin evidence, convention

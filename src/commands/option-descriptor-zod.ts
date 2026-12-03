@@ -52,8 +52,21 @@ function scalarSchema(descriptor: InputDescriptor): z.ZodType {
 			return z.boolean();
 		case "string":
 			return z.string();
-		case "number":
-			return z.number();
+		case "number": {
+			let schema = z.number();
+			if (descriptor.mcp?.applyNumericConstraints) {
+				if (descriptor.integer) {
+					schema = schema.int();
+				}
+				if (descriptor.min !== undefined) {
+					schema = schema.min(descriptor.min);
+				}
+				if (descriptor.max !== undefined) {
+					schema = schema.max(descriptor.max);
+				}
+			}
+			return schema;
+		}
 		case "enum":
 			return z.enum(descriptor.domain);
 		default:
@@ -63,7 +76,7 @@ function scalarSchema(descriptor: InputDescriptor): z.ZodType {
 
 /**
  * MCP-only generator: production consumers must be registration modules.
- * CLI bounds/defaults are intentionally not applied to existing MCP contracts.
+ * Numeric bounds require an explicit MCP opt-in; defaults remain handler policy.
  */
 export function toZodShape<
 	const Descriptors extends readonly InputDescriptor[],

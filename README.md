@@ -90,7 +90,7 @@ resect move apps/web/src/utils/helper.ts packages/shared/src/helper.ts
 
 ### Dry-run diffs and structured edits
 
-`move`, `rename`, `convert-export`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `move-declaration`, `rename`, `convert-export`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this same schema. No dry-run path
 writes files.
@@ -118,12 +118,12 @@ relocation first; an edit whose `file` is the destination then applies to the
 content moved from the source. Applying the reported relocation and edits
 verbatim produces the same file contents as the real command.
 
-The MCP `move`, `rename`, `convert-export`, `alias`, and `tidy` tools return the identical
+The MCP `move`, `move-declaration`, `rename`, `convert-export`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `rename`, `convert-export`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `move-declaration`, `rename`, `convert-export`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -370,6 +370,28 @@ The whole operation is refused for destination export conflicts, anonymous/defau
 Preview returns the exact edits without writing files or history. Apply rechecks every scanned source, project configuration and module resolution before writing. Before/after type checking is enabled by default; failed writes or verification restore the affected files in clean projects, including outside Git. Forced-dirty failures preserve user work and report that rollback was disabled. Successful journaled conversions can be restored with `resect undo`.
 
 The library exports `convertExportCommand`, `executeConvertExport(options, project, context?)`, `ConvertExportOptions` and `ConvertExportResult`. The result includes `convertedExport`, exact `edits`, `updatedReferences` and structured `errors`. CLI and library calls apply by default; the MCP `convert-export` tool accepts the same selection and options and defaults to preview.
+
+### `move-declaration <file> <target> --position <offset>`
+
+Move one named function, type alias or interface into a new or existing TypeScript module in the same project and package. Select the declaration by a zero-based UTF-16 offset inside its name; private and directly named-exported declarations are supported.
+
+```bash
+# The offset must point inside the declaration's name in the current file.
+resect move-declaration src/cart.ts src/format-price.ts --position 42 --dry-run --json
+resect move-declaration src/cart.ts src/format-price.ts --position 42 --journal
+```
+
+The declaration keeps its exact body, documentation, generics and self references. Required imports are rebased, reused or merged while preserving aliases, type-only modifiers, comments and attributes. Unrelated declarations stay in the source, which imports the moved declaration back when needed. Direct static consumers and explicit re-exports follow the destination while retaining their local and public names. The source gains no compatibility re-export.
+
+Function moves require inert initialization throughout the source and destination runtime dependency closures. Static module statements, functions, types and constants with inert literal/array/object/function initializers are supported; top-level execution, mutable declarations, classes, enums, namespaces, assets and external runtime dependencies are refused. Work inside the function body can still run when called. Type aliases and interfaces require explicit type-only dependencies and consumers; unrelated source initialization stays in place.
+
+Local captures, binding conflicts, overloads, merged or ambient declarations, default roots, separately exported root aliases, classes/members, JavaScript/Vue roots, file-context dependencies and newly introduced cycles are refused. Affected namespace/star/dynamic/require/import-type/JSDoc/augmentation consumers and incomplete module coverage also refuse the whole operation. Imported namespace dependencies inside a supported function remain allowed. `--workspace` is unsupported, and `--force` only relaxes the dirty-worktree guard.
+
+The destination must already belong, or qualify as a new file, under the selected tsconfig and nearest package boundary. Configuration and package manifests are never edited. Symlinks, generated/metadata paths, incompatible module formats and ambiguous file identities are refused. Preview creates no files, directories or history. Apply checks the complete source/configuration/resolution and filesystem proof before writing; new-file edits apply to an empty string.
+
+Verification runs before and after by default. Failed writes or verification restore all changed files and remove a created destination when recovery is enabled, including outside Git. Forced-dirty failures report disabled recovery and retain user work. An explicit tsconfig `files` entry naming a nonexistent destination makes the baseline compiler check incomplete; that still prevents verified success even if the created file fixes the diagnostic. `--no-verify` explicitly skips compiler checks, while preserving semantic checks and failed-write recovery. Successful journaled moves support `undo`, including removal of created destinations and later-edit conflict checks.
+
+The library exports `moveDeclarationCommand`, `executeMoveDeclaration(options, project, context?)`, `MoveDeclarationOptions`, `MoveDeclarationResult` and `MoveDeclarationExecutionContext`. Results include `movedDeclaration`, `createdDestination`, exact `edits`, `updatedReferences` and structured `errors`. CLI and library apply by default; MCP `move-declaration` accepts `file`, `target`, `position` and the same options, defaulting to preview.
 
 ### `analyze <file>`
 
@@ -845,6 +867,7 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 | Tool | Description |
 |------|-------------|
 | `move` | Move a file and rewrite every import (relative, alias, cross-package barrel) |
+| `move-declaration` | Move one selected function, type alias or interface within a project/package |
 | `rename` | Rename an export, propagate through unaliased consumers, or select a local binding by `position` |
 | `convert-export` | Convert named/default exports while preserving local bindings and explicit barrel APIs |
 | `undo` | Preview or restore the latest or a named journaled operation |
@@ -858,8 +881,8 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 Each mutating tool:
 
 - Defaults to `dryRun: true`; pass `dryRun: false` to apply.
-- `move`, `rename`, `convert-export`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
-- `move`, `rename`, `convert-export`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
+- `move`, `move-declaration`, `rename`, `convert-export`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
+- `move`, `move-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
 - When `dryRun: false` and `verify: true` (the default), runs `tsc --noEmit` before AND after and returns the diagnostic delta as `typecheck: { success, errorsBefore, errorsAfter, newErrors, fixedErrors, verificationIncomplete }` — the caller sees exactly which type errors the refactor introduced or fixed and whether both checks completed.
 - Refuses to mutate a dirty worktree unless `force: true` (returned as a structured error, never as a process exit).
 
@@ -977,7 +1000,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--fix` | | Apply suggested fixes (deps, mock-cleanup, test-relocation, naming, tidy) |
 | `--transform` | | Apply AST rewrites from a config during a move; takes a value: `--transform=.resect/transforms.js` |
 | `--batch` | | Apply move pairs from a JSON manifest using one shared project context |
-| `--position` | | Select a local rename target by zero-based UTF-16 source offset |
+| `--position` | | Select a local rename target or top-level declaration to move by zero-based UTF-16 source offset |
 | `--propagate` | | Rename unaliased consumers and named re-export chains in one project |
 | `--extensions` | | File-extension policy for rewritten specifiers: `preserve` or `explicit` |
 | `--type` | `-t` | Filter find results by type: `file`, `export`, or `all` |

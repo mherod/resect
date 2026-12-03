@@ -28,6 +28,8 @@ import { inlineCommand } from "./inline.ts";
 import { mockCleanupCommand } from "./mock-cleanup.ts";
 import { moveCommand } from "./move.ts";
 import { moveBatchCommand } from "./move-batch.ts";
+import { moveDeclarationCommand } from "./move-declaration.ts";
+import { MOVE_DECLARATION_OPTIONS } from "./move-declaration-descriptors.ts";
 import {
 	MOVE_OPTION_DESCRIPTORS,
 	parseMoveCliOptions,
@@ -233,6 +235,25 @@ export const COMMANDS: CommandDef[] = [
 				file,
 				oldName,
 				newName,
+				verify: !noVerify,
+			});
+		},
+	},
+	{
+		name: "move-declaration",
+		helpText: cliHelp("move-declaration"),
+		options: MOVE_DECLARATION_OPTIONS.map((option) => option.name),
+		run: async ([file, target], values) => {
+			requireArg("move-declaration", "<file>", file);
+			requireArg("move-declaration", "<target>", target);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				MOVE_DECLARATION_OPTIONS,
+				values
+			);
+			await moveDeclarationCommand({
+				...options,
+				file,
+				target,
 				verify: !noVerify,
 			});
 		},

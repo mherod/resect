@@ -53,6 +53,10 @@ import {
 	WORKSPACE_POSITIONAL_DESCRIPTORS,
 } from "./directory-descriptors.ts";
 import {
+	MOVE_DECLARATION_OPTIONS,
+	MOVE_DECLARATION_POSITIONALS,
+} from "./move-declaration-descriptors.ts";
+import {
 	MOVE_OPTION_DESCRIPTORS,
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "./move-descriptors.ts";
@@ -564,6 +568,50 @@ Examples:
 `,
 		mcpDescription:
 			"Convert one local export between named and default forms. Exactly one of oldName/newName must be default; the other is an explicit identifier export name. Supports named functions/classes and initialized single const declarations, including local export-list aliases. Preserves private declaration identity, live binding behavior, consumer local names, type-only/mixed imports and explicit barrel public names. Refuses unsupported roots, destination conflicts, ambiguous namespace/star/dynamic consumers, unresolved bindings and incomplete/stale project coverage even with force. Select one project; workspace is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Returns exact edits, convertedExport, updated references, structured refusals, recovery status and diagnostic delta.",
+	},
+	{
+		name: "move-declaration",
+		usage: "<file> <target> --position <offset>",
+		summary: "Move one top-level function or type between modules",
+		options: MOVE_DECLARATION_OPTIONS,
+		positionals: MOVE_DECLARATION_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} move-declaration <file> <target> --position <offset> [options]
+
+Move one top-level function, type alias or interface to a new or existing module.
+Select its name with a zero-based UTF-16 offset. The destination must belong to
+the same TypeScript project and package. CLI and library calls apply by default.
+
+Arguments:
+  file       Source module in one configured project
+  target     New or existing destination module
+
+Options:
+${toCliHelpOptions(MOVE_DECLARATION_OPTIONS)}
+
+Preserves:
+  Declaration text, attached documentation, generics and recursive references.
+  Required imports, consumer aliases, explicit barrel APIs and unrelated code.
+  Remaining source references through an import from the destination.
+  Preview reports exact edits and creates no files, directories or history.
+
+Safety limits:
+  Supports private or directly named-exported functions with bodies and types.
+  Types require explicit type-only dependencies and affected consumers.
+  Function moves require inert initialization throughout both runtime closures.
+  Refuses local captures, new cycles, conflicts, unsupported consumers, incomplete
+  coverage, unsafe destinations and stale inputs, including with --force.
+  Default/export-list roots, overloads, merged declarations, classes, members,
+  JavaScript, ambient declarations and workspace expansion are unsupported.
+  Applied changes are verified by default. --journal records all changed files;
+  undo restores prior contents and removes a newly created destination.
+
+Examples:
+  ${CLI_NAME} move-declaration src/math.ts src/numbers.ts --position 16 --dry-run --json
+  ${CLI_NAME} move-declaration src/types.ts src/model.ts --position 17 --journal
+`,
+		mcpDescription:
+			"Move one top-level TypeScript function with a body, type alias or interface to a new or existing module in the same project and package. Position is a required zero-based UTF-16 offset inside the declaration name. Supports private or directly named-exported roots; preserves declaration text, documentation, generics, recursion, required imports, consumer aliases and explicit barrel APIs, adding a source import when needed. Types require explicit type-only edges. Function source/destination runtime closures must have inert initialization. Refuses local captures, new cycles, conflicts, unsafe paths, unsupported roots/consumers and incomplete or stale coverage even with force. Workspace expansion is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Preview creates no files/directories/history. Returns movedDeclaration, createdDestination, exact edits, references, structured refusals, recovery status and diagnostic delta. Undo restores prior contents and removes a newly created destination.",
 	},
 	{
 		name: "undo",

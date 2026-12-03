@@ -192,6 +192,15 @@ export {
 	serializeMoveBatchResult,
 	validateMoveBatch,
 } from "./commands/move-batch.ts";
+export type {
+	MoveDeclarationExecutionContext,
+	MoveDeclarationOptions,
+	MoveDeclarationResult,
+} from "./commands/move-declaration.ts";
+export {
+	executeMoveDeclaration,
+	moveDeclarationCommand,
+} from "./commands/move-declaration.ts";
 // ── Commands: naming ───────────────────────────────────────────────
 export type { NamingFixResult } from "./commands/naming.ts";
 export {

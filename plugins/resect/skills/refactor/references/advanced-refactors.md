@@ -80,6 +80,52 @@ identity cannot be proven. `force` cannot override these semantic refusals.
 Use the shared preview, verification and recovery workflow; `journal: true`
 records every changed path after a successful apply with a clean tracked baseline.
 
+## One selected declaration
+
+`move-declaration` takes `file`, `target` and a zero-based UTF-16 `position`
+inside one top-level declaration's name. It supports a private or directly
+named-exported function with a body, type alias or interface in a TypeScript
+ESM module. The target can be new or existing, within the selected project and
+nearest package boundary. It must match the unchanged tsconfig.
+
+```json mcp-call
+{
+  "name": "move-declaration",
+  "arguments": {
+    "file": "/repo/src/cart.ts",
+    "target": "/repo/src/format-price.ts",
+    "position": 42,
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+Compute the offset from the current source; 42 is only a placeholder. Review
+`movedDeclaration`, `createdDestination`, exact `edits`, references and errors.
+Required imports move with their aliases and type-only semantics. Existing
+source uses import the declaration back; direct imports and explicit re-exports
+follow the destination without changing downstream public aliases. Unrelated
+declarations remain in place, and no compatibility re-export is added.
+
+Functions require inert source/destination runtime dependency closures. Active
+initialization and external runtime dependencies refuse the move independently
+of typechecking. Type declarations require explicit type-only dependencies and
+consumers. Local captures, default/merged/overloaded/ambient roots, file-context
+dependencies, conflicts, new cycles and incomplete consumer coverage refuse
+before writes. Affected namespace/star/dynamic/require/import-type/JSDoc edges
+are unsupported; `force` cannot broaden these forms. Workspace expansion and
+cross-package movement are unsupported.
+
+Previews create no files, directories or history. Apply rechecks source,
+configuration, resolution, path ancestry and destination absence. With enabled
+recovery, failed writes or verification restore prior contents and new-file
+absence. An explicit `files` entry for a missing destination makes baseline
+verification incomplete, even if creating it removes the diagnostic. Follow the
+shared verification policy; do not silently disable checks to proceed.
+Successful journaled moves can be undone, removing a newly created destination.
+
 ## AST transforms during a move
 
 `transform` names a trusted config that exports `{ transforms: [{ from, to }] }`
@@ -162,6 +208,6 @@ guards, and verification deliberately; MCP field names/defaults are not a librar
 contract. For example, library `moveModule` takes parsed transform rules rather
 than the MCP transform-config path.
 Data-returning entrypoints include `findInProject`, `discoverProjectReport`,
-`runExtractCommon`, `previewExtractComponent`, `executeConvertExport`, and
+`runExtractCommon`, `previewExtractComponent`, `executeConvertExport`, `executeMoveDeclaration`, and
 `executeWorkspaceAlias`.
 `applyNamingFix` and `applyTidyFixes` expose the corresponding repair paths.

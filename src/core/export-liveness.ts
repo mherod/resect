@@ -13,6 +13,7 @@ import {
 	packageEntrypointTraceReasons,
 	resolveBinReachabilityRoots,
 } from "./package-entrypoints.ts";
+import { reachableNodes } from "./reachability.ts";
 import { normalizePath } from "./resolver.ts";
 import { scanExports } from "./scanner.ts";
 
@@ -581,21 +582,19 @@ export function computeModuleReachability(
 		}
 	}
 
-	const liveModules = new Set<string>(normalizedRoots);
-	const queue = [...normalizedRoots];
-	for (const current of queue) {
+	const liveModules = reachableNodes(normalizedRoots, (current) => {
+		const targets: string[] = [];
 		for (const ref of graph.imports.get(current) ?? []) {
 			if (!ref.resolvedPath) {
 				continue;
 			}
 			const target = normalizePath(ref.resolvedPath);
-			if (!graph.imports.has(target) || liveModules.has(target)) {
-				continue;
+			if (graph.imports.has(target)) {
+				targets.push(target);
 			}
-			liveModules.add(target);
-			queue.push(target);
 		}
-	}
+		return targets;
+	});
 
 	return { liveModules, roots: normalizedRoots };
 }

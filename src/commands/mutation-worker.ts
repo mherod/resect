@@ -5,6 +5,7 @@ import { clearGraphCache, getGraphSyntaxFile } from "../core/graph.ts";
 import { MUTATION_SYNTAX_BATCH_SIZE } from "../core/project-scale.ts";
 import { getRuntime } from "../runtime/index.ts";
 import { planConvertExport } from "./convert-export-plan.ts";
+import { planMoveDeclaration } from "./move-declaration-plan.ts";
 import { planMoveModule } from "./move-module-plan.ts";
 import type {
 	MutationPlanningReply,
@@ -100,6 +101,8 @@ async function createPlan(
 
 async function createJobPlan(job: MutationWorkerJob) {
 	switch (job.kind) {
+		case "move-declaration":
+			return planMoveDeclaration(...job.args);
 		case "move":
 			return planMoveModule(...job.args);
 		case "rename":

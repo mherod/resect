@@ -18,6 +18,10 @@ import {
 	CONVERT_EXPORT_POSITIONALS,
 } from "../commands/convert-export-descriptors.ts";
 import {
+	MOVE_DECLARATION_OPTIONS,
+	MOVE_DECLARATION_POSITIONALS,
+} from "../commands/move-declaration-descriptors.ts";
+import {
 	MOVE_MCP_OPTION_DESCRIPTORS,
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "../commands/move-descriptors.ts";
@@ -33,6 +37,7 @@ import {
 	extractCommonTool,
 	inlineTool,
 	moveBatchTool,
+	moveDeclarationTool,
 	moveTool,
 	renameTool,
 } from "./mutating.ts";
@@ -331,6 +336,44 @@ export function registerMutationTools(server: McpServer): void {
 					verify: verify ?? defaults.verify ?? true,
 					verbose: verbose ?? false,
 					workspace,
+				});
+			})
+	);
+
+	server.registerTool(
+		"move-declaration",
+		{
+			description: mcpDescription("move-declaration"),
+			inputSchema: {
+				...toZodShape(MOVE_DECLARATION_POSITIONALS),
+				...toZodShape(MOVE_DECLARATION_OPTIONS),
+			},
+		},
+		async ({
+			file,
+			target,
+			position,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("move-declaration");
+				return moveDeclarationTool({
+					file,
+					target,
+					position,
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
 				});
 			})
 	);

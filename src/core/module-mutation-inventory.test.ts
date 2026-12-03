@@ -3,6 +3,76 @@ import { makeProject } from "../commands/__test-helpers.ts";
 import { buildModuleMutationInventory } from "./module-mutation-inventory.ts";
 import { loadProjectDirect } from "./project.ts";
 
+test("[BDD:MDEC-009] explicitly listed absent destinations retain the original configuration snapshot", async () => {
+	const fixture = await makeProject({
+		name: "movement-listed-destination",
+		outsideRepo: true,
+		tsconfig: {
+			compilerOptions: { module: "ESNext", moduleResolution: "Bundler" },
+			files: ["source.ts", "target.ts"],
+		},
+		files: { "source.ts": "export function selected() {}" },
+	});
+	const project = loadProjectDirect(fixture.path("tsconfig.json"));
+	const normal = await buildModuleMutationInventory(project);
+	expect(normal.errors).toHaveLength(1);
+	const inventory = await buildModuleMutationInventory(
+		project,
+		"declaration movement",
+		new Set([fixture.path("target.ts")])
+	);
+	expect(inventory.errors).toEqual([]);
+	expect(inventory.sources.size).toBe(1);
+	expect(inventory.configSnapshot).toBe(normal.configSnapshot);
+	await Bun.write(fixture.path("target.ts"), "export const appeared = 1;");
+	const stale = await buildModuleMutationInventory(
+		loadProjectDirect(fixture.path("tsconfig.json")),
+		"declaration movement",
+		new Set([fixture.path("target.ts")])
+	);
+	expect(stale.errors[0]?.code).toBe("StaleSource");
+});
+
+for (const verbatimModuleSyntax of [false, true]) {
+	test(`[BDD:MDEC-002,MDEC-008] inventory preserves emitted type-only edges with verbatim=${verbatimModuleSyntax}`, async () => {
+		const fixture = await makeProject({
+			name: "movement-runtime-edges",
+			outsideRepo: true,
+			tsconfig: {
+				compilerOptions: {
+					module: "ESNext",
+					moduleResolution: "Bundler",
+					verbatimModuleSyntax,
+				},
+				include: ["**/*.ts"],
+			},
+			files: {
+				"source.ts":
+					'import type { A } from "./dep"; import { type A as B } from "./dep"; export type { A } from "./dep"; export { type A as C } from "./dep"; export const value = run();',
+				"dep.ts": "export interface A {}",
+			},
+		});
+		const inventory = await buildModuleMutationInventory(
+			loadProjectDirect(fixture.path("tsconfig.json"))
+		);
+		expect(inventory.errors).toEqual([]);
+		const source = inventory.sources.get(fixture.path("source.ts"));
+		expect(source?.usages.map((usage) => usage.typeOnly)).toEqual([
+			true,
+			!verbatimModuleSyntax,
+			true,
+			!verbatimModuleSyntax,
+		]);
+		expect(source?.resolutions.map((usage) => usage.typeOnly)).toEqual([
+			true,
+			!verbatimModuleSyntax,
+			true,
+			!verbatimModuleSyntax,
+		]);
+		expect(source?.initializationError).toMatch(/initialization/i);
+	});
+}
+
 test("[BDD:REN-008] complete inventory retains direct edges, alias spelling, local exports and type queries", async () => {
 	const fixture = await makeProject({
 		name: "propagation-inventory",

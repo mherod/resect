@@ -2,6 +2,7 @@ import { logger } from "../cli-logger.ts";
 import { isAnalysisWorkerContext } from "../core/analysis-context.ts";
 import { resolveAnalysisEntrypoint } from "../core/analysis-entrypoint.ts";
 import { runAnalysisJobs } from "../core/analysis-workers.ts";
+import { observeFileSystem } from "../core/filesystem-proof.ts";
 import { buildDependencyGraph, type DependencyGraph } from "../core/graph.ts";
 import { isLargeProject } from "../core/project-scale.ts";
 import {
@@ -17,6 +18,10 @@ import type {
 	ConvertExportPlan,
 	planConvertExport,
 } from "./convert-export-plan.ts";
+import type {
+	MoveDeclarationPlan,
+	planMoveDeclaration,
+} from "./move-declaration-plan.ts";
 import type { MoveModulePlan, planMoveModule } from "./move-module-plan.ts";
 import { buildMoveGraph } from "./move-workspace.ts";
 import { createMutationPlanningGraph } from "./mutation-graph.ts";
@@ -31,6 +36,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "move-declaration";
+			args: Parameters<typeof planMoveDeclaration>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "convert-export";
 			args: Parameters<typeof planConvertExport>;
@@ -68,7 +79,7 @@ export interface PlanningLog {
 }
 
 export interface MutationPlanningReply {
-	plan: MoveModulePlan | RenamePlan | ConvertExportPlan;
+	plan: MoveModulePlan | RenamePlan | ConvertExportPlan | MoveDeclarationPlan;
 	logs: PlanningLog[];
 }
 
@@ -111,11 +122,20 @@ export function createPlannedWriteReader(edits: StructuredEdit[]) {
 		file: string;
 		content?: string;
 		expectedHash?: string;
+		expectedAbsent?: boolean;
 	}): Promise<string> => {
+		if (
+			write.expectedAbsent &&
+			(await observeFileSystem(write.file)).kind !== "absent"
+		) {
+			throw new StalePlannedWriteError(write.file);
+		}
 		if (write.content !== undefined && write.expectedHash === undefined) {
 			return write.content;
 		}
-		const original = await getRuntime().fs.readFile(write.file);
+		const original = write.expectedAbsent
+			? ""
+			: await getRuntime().fs.readFile(write.file);
 		if (
 			write.expectedHash !== undefined &&
 			hashPlannedContent(original) !== write.expectedHash
@@ -139,6 +159,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "move-declaration" }>
+): Promise<MoveDeclarationPlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "convert-export" }>
 ): Promise<ConvertExportPlan>;
 export function runMutationPlanning(
@@ -152,7 +175,9 @@ export function runMutationPlanning(
 ): Promise<RenamePlan>;
 export async function runMutationPlanning(
 	job: MutationPlanningJob
-): Promise<MoveModulePlan | RenamePlan | ConvertExportPlan> {
+): Promise<
+	MoveModulePlan | RenamePlan | ConvertExportPlan | MoveDeclarationPlan
+> {
 	const [reply] = await runAnalysisJobs<
 		MutationWorkerJob,
 		MutationPlanningReply
@@ -181,6 +206,7 @@ export async function loadMutationPlanningGraphs(
 	if (
 		job.kind === "rename-binding" ||
 		job.kind === "rename-propagation" ||
+		job.kind === "move-declaration" ||
 		job.kind === "convert-export"
 	) {
 		return [];

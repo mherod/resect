@@ -81,7 +81,6 @@ interface ParserSemantics {
 const RESIDUAL_FLAG_SEMANTICS = {
 	help: { type: "boolean", multiple: false },
 	version: { type: "boolean", multiple: false },
-	position: { type: "string", multiple: false },
 	propagate: { type: "boolean", multiple: false },
 	"alias-prefer": { type: "string", multiple: false },
 	"rename-specifier": { type: "string", multiple: true },

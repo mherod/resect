@@ -855,6 +855,52 @@ const MCP_PARITY_ROWS = [
 	...Object.entries(MCP_PARITY_GAPS.manual),
 ];
 
+test("[BDD:MDEC-006,MDEC-012] registered declaration movement requires a valid position and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("move-declaration"));
+	const source = "export function selected<T>(value: T): T { return value; }";
+	const fixture = await makeProject({
+		name: "registered-declaration-movement",
+		files: { "source.ts": source },
+		tsconfig: "bundler",
+		outsideRepo: true,
+	});
+	const required = {
+		file: fixture.path("source.ts"),
+		target: fixture.path("target.ts"),
+		position: source.indexOf("selected"),
+	};
+	for (const position of [
+		undefined,
+		-1,
+		1.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		"16",
+	]) {
+		expect(schema.safeParse({ ...required, position }).success).toBe(false);
+	}
+	expect(schema.safeParse({ ...required, position: 0 }).success).toBe(true);
+	const handler = REGISTERED_HANDLERS.get("move-declaration");
+	if (!handler) {
+		throw new Error("Missing move-declaration handler");
+	}
+	const report = parseMcpTextPayload<{
+		success: boolean;
+		dryRun: boolean;
+		createdDestination: boolean;
+		edits: unknown[];
+	}>(await handler(schema.parse({ ...required, journal: true })));
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(report.createdDestination).toBe(true);
+	expect(report.edits).toHaveLength(2);
+	expect(await Bun.file(required.file).text()).toBe(source);
+	expect(await Bun.file(required.target).exists()).toBe(false);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
+
 test("[BDD:EXPC-009] registered export conversion validates its inputs and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("convert-export"));
 	const required = { file: "source.ts", oldName: "Foo", newName: "default" };

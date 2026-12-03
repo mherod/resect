@@ -239,7 +239,7 @@ describe("updateFileReferences — barrel reference detection", () => {
 		expect(newContent.split("\n").filter(Boolean).length).toBe(1);
 	});
 
-	test("splits barrel imports when only some bindings come from moved file", async () => {
+	test("splits barrel imports while preserving binding comments and import attributes", async () => {
 		const dir = nextDir();
 		await writeFixture(
 			dir,
@@ -271,7 +271,7 @@ describe("updateFileReferences — barrel reference detection", () => {
 		const consumerPath = await writeFixture(
 			dir,
 			"packages/pkg-a/src/consumer.ts",
-			'import { a, c } from "./barrel";\n'
+			'import { /* moved */ a, /* remains */ c } from "./barrel" with { type: "javascript" };\n'
 		);
 
 		const project = await makeProject(dir);
@@ -323,6 +323,9 @@ describe("updateFileReferences — barrel reference detection", () => {
 		// Should be split into two statements.
 		expect(newContent).toContain('from "@scope/pkg-b"');
 		expect(newContent).toContain('from "./barrel"');
+		expect(newContent).toContain("/* moved */ a");
+		expect(newContent).toContain("/* remains */ c");
+		expect(newContent.match(/with \{ type: "javascript" \}/gu)).toHaveLength(2);
 	});
 
 	test("keeps split-contained specifier edits in the original coordinate space", async () => {

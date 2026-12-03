@@ -133,6 +133,24 @@ test("zod generator supports repeated numbers and enums", () => {
 	).toBeFalse();
 });
 
+test("MCP numeric validation is opt-in and uses the declared integer bounds", () => {
+	const schema = z.object(
+		toZodShape([
+			{
+				...INPUTS[2],
+				mcp: { description: "Bounded count", applyNumericConstraints: true },
+			},
+		])
+	);
+	expect(schema.parse({})).toEqual({});
+	for (const threshold of [0, 1]) {
+		expect(schema.parse({ threshold })).toEqual({ threshold });
+	}
+	for (const threshold of [-1, 0.5, 2, Number.NaN, Number.POSITIVE_INFINITY]) {
+		expect(schema.safeParse({ threshold }).success).toBe(false);
+	}
+});
+
 test("zod generator handles empty input and refuses duplicate exposed keys", () => {
 	expect(toZodShape([])).toEqual({});
 	expect(toZodShape([{ name: "json", key: "json", type: "boolean" }])).toEqual(

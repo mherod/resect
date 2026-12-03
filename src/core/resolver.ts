@@ -75,6 +75,23 @@ export function createResolutionContext(
 	};
 }
 
+/** Preserve the compiler's concrete identity when an external dependency is relocated. */
+export function resolvedModuleIdentity(
+	specifier: string,
+	fromFile: string,
+	project: ProjectConfig,
+	context: ResolutionContext
+): string | undefined {
+	const resolved = ts.resolveModuleName(
+		specifier,
+		fromFile,
+		project.compilerOptions,
+		context.host,
+		context.cache
+	).resolvedModule;
+	return resolved ? normalizePath(resolved.resolvedFileName) : undefined;
+}
+
 /** Existence probe that honors an optional resolution host (falls back to `ts.sys`). */
 function hostFileExists(
 	absolutePath: string,

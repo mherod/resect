@@ -1,4 +1,5 @@
 import { isAnalysisWorkerContext } from "../core/analysis-context.ts";
+import { observeFileSystem } from "../core/filesystem-proof.ts";
 import type { RenameRefusal } from "../core/lexical-rename.ts";
 import type {
 	ModuleMutationInput,
@@ -33,9 +34,29 @@ export interface ModuleMutationPlan<Result extends ModuleMutationResult> {
 		file: string;
 		content?: string;
 		expectedHash?: string;
+		expectedAbsent?: boolean;
 		source: boolean;
 		errorIndex: number;
 	}[];
+}
+
+/** Refusals preserve operation metadata while discarding every planned effect. */
+export function refuseModuleMutation<Details extends object>(
+	details: Details,
+	errors: ModuleMutationRefusal[]
+): ModuleMutationPlan<
+	Details & ModuleMutationResult & { errors: ModuleMutationRefusal[] }
+> {
+	return {
+		result: {
+			...details,
+			success: false,
+			edits: [],
+			updatedReferences: [],
+			errors,
+		},
+		writes: [],
+	};
 }
 
 /** Compose plain compact writes from one disposed per-file planner at a time.
@@ -51,18 +72,21 @@ export async function composeModuleMutationPlan<
 	planFile: (
 		file: string,
 		content: string
-	) => { changes: TextChange[]; error?: RenameRefusal }
+	) => {
+		changes: TextChange[];
+		error?: RenameRefusal;
+		references?: UpdatedReference[];
+	},
+	options: {
+		createdFiles?: ReadonlySet<string>;
+		scope?: Pick<
+			ModuleMutationScope,
+			"filesystem" | "createdSources" | "plannedResolutions"
+		>;
+	} = {}
 ): Promise<ModuleMutationPlan<Result>> {
-	const fail = (error: ModuleMutationRefusal): ModuleMutationPlan<Result> => ({
-		result: {
-			...result,
-			success: false,
-			edits: [],
-			updatedReferences: [],
-			errors: [error],
-		},
-		writes: [],
-	});
+	const fail = (error: ModuleMutationRefusal): ModuleMutationPlan<Result> =>
+		refuseModuleMutation(result, [error]);
 	const plan: ModuleMutationPlan<Result> = {
 		result,
 		writes: [],
@@ -71,6 +95,7 @@ export async function composeModuleMutationPlan<
 			expectedHash: source.hash,
 		})),
 		scope: {
+			...options.scope,
 			tsconfigPath: project.tsconfigPath,
 			configSnapshot: inventory.configSnapshot,
 			resolutions: inventory.resolutions,
@@ -91,8 +116,25 @@ export async function composeModuleMutationPlan<
 			Bun.gc(true);
 		}
 		let content: string;
+		const created = options.createdFiles?.has(target) === true;
 		try {
-			content = await getRuntime().fs.readFile(target);
+			if (created) {
+				if (
+					!options.scope?.filesystem?.observations.some(
+						(entry) => entry.file === target && entry.kind === "absent"
+					) ||
+					(await observeFileSystem(target)).kind !== "absent"
+				) {
+					return fail({
+						file: target,
+						code: "StaleSource",
+						message: "A new source requires its proven, unchanged absence.",
+					});
+				}
+				content = "";
+			} else {
+				content = await getRuntime().fs.readFile(target);
+			}
 		} catch (error) {
 			return fail({
 				file: target,
@@ -101,7 +143,7 @@ export async function composeModuleMutationPlan<
 			});
 		}
 		const hash = inventory.sources.get(target)?.hash;
-		if (hashPlannedContent(content) !== hash) {
+		if (!created && hashPlannedContent(content) !== hash) {
 			return fail({
 				file: target,
 				code: "StaleSource",
@@ -120,17 +162,19 @@ export async function composeModuleMutationPlan<
 		if (edit) {
 			plan.result.edits.push(edit);
 			plan.result.updatedReferences.push(
-				...binding.changes.map((change) => ({
-					file: target,
-					line: content.slice(0, change.start).split("\n").length,
-					oldSpecifier: names.oldName,
-					newSpecifier: names.newName,
-				}))
+				...(binding.references ??
+					binding.changes.map((change) => ({
+						file: target,
+						line: content.slice(0, change.start).split("\n").length,
+						oldSpecifier: names.oldName,
+						newSpecifier: names.newName,
+					})))
 			);
 			plan.writes.push({
 				file: target,
 				expectedHash: hash,
-				source: true,
+				...(created ? { expectedAbsent: true } : {}),
+				source: !created,
 				errorIndex: 0,
 			});
 		}

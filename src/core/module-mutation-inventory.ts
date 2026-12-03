@@ -4,14 +4,23 @@ import type { ProjectConfig } from "../types.ts";
 import { isAnalysisWorkerContext } from "./analysis-context.ts";
 import { hasModifier } from "./ast-utils.ts";
 import { TS_JS_EXTENSIONS } from "./constants.ts";
+import {
+	type FileSystemProof,
+	observeFileSystem,
+	validateFileSystemProof,
+} from "./filesystem-proof.ts";
 import type { RenameRefusal } from "./lexical-rename.ts";
+import { moduleInitializationError } from "./module-initialization.ts";
+import { declarationReach } from "./package-boundary-references.ts";
 import { loadProjectDirect } from "./project.ts";
 import { MUTATION_SYNTAX_BATCH_SIZE } from "./project-scale.ts";
+import { createOverlayResolutionHost } from "./resolution-overlay.ts";
 import {
 	createResolutionContext,
 	matchesConfiguredPathAlias,
 	normalizePath,
 	type ResolutionContext,
+	resolvedModuleIdentity,
 	resolveModuleSpecifier,
 } from "./resolver.ts";
 import { getModuleUsage, type ModuleUsage } from "./scanner.ts";
@@ -29,6 +38,7 @@ export interface ModuleNameBinding {
 	start: number;
 	end: number;
 	localStart: number;
+	typeOnly?: boolean;
 }
 
 export interface ModuleMutationUsage {
@@ -40,6 +50,7 @@ export interface ModuleMutationUsage {
 	line: number;
 	bindings: ModuleNameBinding[];
 	nested: boolean;
+	typeOnly?: boolean;
 }
 
 export interface ModuleMutationExport {
@@ -59,6 +70,7 @@ export interface ModuleMutationSource {
 	usages: ModuleMutationUsage[];
 	resolutions: ModuleMutationResolution[];
 	ambient: boolean;
+	initializationError?: string;
 }
 
 export interface ModuleMutationResolution {
@@ -66,6 +78,9 @@ export interface ModuleMutationResolution {
 	specifier: string;
 	kind: "resolved" | "external" | "asset";
 	target?: string;
+	type?: ModuleUsage["type"];
+	typeOnly?: boolean;
+	identity?: string;
 }
 
 export interface ModuleMutationInventory {
@@ -81,11 +96,30 @@ export interface ModuleMutationScope {
 	configSnapshot: string;
 	resolutions: ModuleMutationInventory["resolutions"];
 	operation?: string;
+	filesystem?: FileSystemProof;
+	createdSources?: string[];
+	plannedResolutions?: ModuleMutationResolution[];
 }
 
 export interface ModuleMutationInput {
 	file: string;
 	expectedHash: string;
+}
+
+/** Explicit static consumers need one known public identity for each named binding. */
+export function unresolvedStaticBinding(
+	source: ModuleMutationSource,
+	names: Iterable<string>
+): string | undefined {
+	for (const name of names) {
+		if (
+			name !== "*" &&
+			source.exports.filter((entry) => entry.name === name).length !== 1
+		) {
+			return name;
+		}
+	}
+	return undefined;
 }
 
 /** A complete plan cannot follow required local edges beyond its declared inputs. */
@@ -125,6 +159,12 @@ export async function validateModuleMutationInputs(
 	inputs: ModuleMutationInput[],
 	scope: ModuleMutationScope
 ): Promise<ModuleMutationRefusal | undefined> {
+	if (scope.filesystem) {
+		const changed = await validateFileSystemProof(scope.filesystem);
+		if (changed) {
+			return changed;
+		}
+	}
 	const stale = (file: string, message: string): ModuleMutationRefusal => ({
 		file,
 		code: "StaleSource",
@@ -163,23 +203,49 @@ export async function validateModuleMutationInputs(
 			`Project configuration changed after planning: ${error instanceof Error ? error.message : String(error)}`
 		);
 	}
-	const context = createResolutionContext(current);
-	for (const probe of scope.resolutions) {
-		const resolved = resolveModuleSpecifier(
-			probe.specifier,
-			probe.file,
-			current,
-			context
+	const contexts = [
+		{ probes: scope.resolutions, context: createResolutionContext(current) },
+	];
+	if (scope.plannedResolutions) {
+		const overlay = new Map(
+			(scope.createdSources ?? []).map((file) => [file, ""])
 		);
-		const target =
-			resolved.kind === "resolved" || resolved.kind === "asset"
-				? normalizePath(resolved.path)
-				: undefined;
-		if (resolved.kind !== probe.kind || target !== probe.target) {
-			return stale(
+		contexts.push({
+			probes: scope.plannedResolutions,
+			context: createResolutionContext(
+				current,
+				createOverlayResolutionHost(overlay)
+			),
+		});
+	}
+	for (const { probes, context } of contexts) {
+		for (const probe of probes) {
+			const resolved = resolveModuleSpecifier(
+				probe.specifier,
 				probe.file,
-				`Module "${probe.specifier}" resolves differently after ${scope.operation ?? "propagation"} planning.`
+				current,
+				context
 			);
+			const target =
+				resolved.kind === "resolved" || resolved.kind === "asset"
+					? normalizePath(resolved.path)
+					: undefined;
+			if (
+				resolved.kind !== probe.kind ||
+				target !== probe.target ||
+				(probe.identity !== undefined &&
+					resolvedModuleIdentity(
+						probe.specifier,
+						probe.file,
+						current,
+						context
+					) !== probe.identity)
+			) {
+				return stale(
+					probe.file,
+					`Module "${probe.specifier}" resolves differently after ${scope.operation ?? "propagation"} planning.`
+				);
+			}
 		}
 	}
 	return undefined;
@@ -331,6 +397,11 @@ function usageBindings(
 			start: original.getStart(source),
 			end: original.getEnd(),
 			localStart: element.name.getStart(source),
+			typeOnly:
+				element.isTypeOnly ||
+				(ts.isImportDeclaration(node)
+					? node.importClause?.isTypeOnly === true
+					: ts.isExportDeclaration(node) && node.isTypeOnly),
 		};
 	});
 }
@@ -339,7 +410,7 @@ function scanUsages(
 	source: ts.SourceFile,
 	project: ProjectConfig,
 	context: ResolutionContext,
-	result: ModuleMutationSource
+	result: Pick<ModuleMutationSource, "file" | "usages" | "resolutions">
 ): ModuleMutationRefusal | undefined {
 	const visited = new Set<ts.Node>();
 	const scanJSDoc = /\.(?:[cm]?js|jsx)$/u.test(source.fileName);
@@ -358,6 +429,12 @@ function scanUsages(
 				message: `Line ${line}: ${message}`,
 			});
 			if (usage.specifier) {
+				const typeOnly =
+					usage.type === "import-type" ||
+					declarationReach(
+						node,
+						project.compilerOptions.verbatimModuleSyntax === true
+					) === "type-only";
 				const specifier = detachText(usage.specifier.text);
 				const resolved = resolveModuleSpecifier(
 					specifier,
@@ -378,6 +455,12 @@ function scanUsages(
 					file: result.file,
 					specifier,
 					kind: resolved.kind,
+					identity:
+						resolved.kind === "external"
+							? resolvedModuleIdentity(specifier, result.file, project, context)
+							: undefined,
+					type: usage.type,
+					typeOnly,
 					target:
 						resolved.kind === "resolved" || resolved.kind === "asset"
 							? normalizePath(resolved.path)
@@ -389,6 +472,7 @@ function scanUsages(
 						target: normalizePath(resolved.path),
 						start: node.getStart(source),
 						type: usage.type,
+						typeOnly,
 						specifier,
 						line,
 						bindings: usageBindings(node, source),
@@ -423,6 +507,25 @@ function scanUsages(
 	return visit(source);
 }
 
+/** Scan proposed contents through the same complete edge classifier as the original inventory. */
+export function scanModuleMutationEdges(
+	source: ts.SourceFile,
+	project: ProjectConfig,
+	context: ResolutionContext
+): {
+	usages: ModuleMutationUsage[];
+	resolutions: ModuleMutationResolution[];
+	error?: ModuleMutationRefusal;
+} {
+	const result = {
+		file: normalizePath(source.fileName),
+		usages: [] as ModuleMutationUsage[],
+		resolutions: [] as ModuleMutationResolution[],
+	};
+	const error = scanUsages(source, project, context, result);
+	return { usages: result.usages, resolutions: result.resolutions, error };
+}
+
 async function scanModuleMutationSource(
 	file: string,
 	project: ProjectConfig,
@@ -440,6 +543,8 @@ async function scanModuleMutationSource(
 			ambient: false,
 		};
 		if (file.endsWith(".json") && project.compilerOptions.resolveJsonModule) {
+			result.initializationError =
+				"JSON module initialization cannot be proven inert for declaration movement.";
 			return result;
 		}
 		if (!TS_JS_EXTENSIONS.test(file)) {
@@ -478,6 +583,9 @@ async function scanModuleMutationSource(
 				};
 			}
 			result.ambient = source.isDeclarationFile;
+			result.initializationError = source.isDeclarationFile
+				? "A declaration-only module cannot prove runtime initialization."
+				: moduleInitializationError(source);
 			scanSurface(source, result);
 			return scanUsages(source, project, context, result) ?? result;
 		} finally {
@@ -496,7 +604,8 @@ async function scanModuleMutationSource(
  * Only plain records survive a scan; each file's compiler is disposed first. */
 export async function buildModuleMutationInventory(
 	project: ProjectConfig,
-	operation = "propagation"
+	operation = "propagation",
+	expectedAbsentSources: ReadonlySet<string> = new Set()
 ): Promise<ModuleMutationInventory> {
 	const sources = new Map<string, ModuleMutationSource>();
 	const consumers = new Map<string, ModuleMutationUsage[]>();
@@ -504,6 +613,15 @@ export async function buildModuleMutationInventory(
 	const context = createResolutionContext(project);
 	const configSnapshot = moduleMutationConfigSnapshot(project);
 	try {
+		for (const file of expectedAbsentSources) {
+			if ((await observeFileSystem(file)).kind !== "absent") {
+				errors.push({
+					file,
+					code: "StaleSource",
+					message: "A proposed source appeared before inventory planning.",
+				});
+			}
+		}
 		if (
 			moduleMutationConfigSnapshot(loadProjectDirect(project.tsconfigPath)) !==
 			configSnapshot
@@ -525,6 +643,9 @@ export async function buildModuleMutationInventory(
 	for (const file of [...new Set(project.files.map(normalizePath))].sort()) {
 		if (errors.length > 0) {
 			break;
+		}
+		if (expectedAbsentSources.has(file)) {
+			continue;
 		}
 		if (
 			isAnalysisWorkerContext() &&

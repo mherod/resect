@@ -12,6 +12,12 @@ import type { ProjectConfig } from "../types.ts";
 import { classifyBarrelCallUsage } from "./barrel-call-usage.ts";
 import { removeExtension, TS_JS_VUE_EXTENSIONS } from "./constants.ts";
 import {
+	joinModuleStatements,
+	partitionModuleStatement,
+	type StaticModuleStatement,
+	typeOnlyModuleStatement,
+} from "./module-statement-partition.ts";
+import {
 	calculateNewSpecifier,
 	findCrossPackageMoveImport,
 	findPackageForPath,
@@ -358,81 +364,50 @@ function createSplit(
 	newSpecifier: string,
 	kind: "import" | "export"
 ): ImportSplitChange | null {
-	// Return-based search so the nullable result flows through a function return
-	// type. (Mutating a captured `let` from the visitor confuses control-flow
-	// analysis into treating the post-walk value as always-assigned.)
-	const findPosition = (): { start: number; end: number } | null => {
-		let found: { start: number; end: number } | null = null;
-
-		function visit(node: ts.Node) {
-			if (found) {
-				return;
-			}
-
-			let specifierText: string | null = null;
-			if (kind === "import") {
-				if (
-					ts.isImportDeclaration(node) &&
-					ts.isStringLiteral(node.moduleSpecifier)
-				) {
-					specifierText = node.moduleSpecifier.text;
-				}
-			} else if (
-				ts.isExportDeclaration(node) &&
-				node.moduleSpecifier &&
-				ts.isStringLiteral(node.moduleSpecifier)
-			) {
-				specifierText = node.moduleSpecifier.text;
-			}
-
-			if (specifierText === ref.specifier) {
-				const start = node.getStart(sourceFile);
-				const { line } = sourceFile.getLineAndCharacterOfPosition(start);
-				if (line + 1 === ref.line) {
-					found = { start, end: node.getEnd() };
-				}
-			}
-
-			ts.forEachChild(node, visit);
+	const find = (node: ts.Node): StaticModuleStatement | undefined => {
+		if (
+			(kind === "import"
+				? ts.isImportDeclaration(node)
+				: ts.isExportDeclaration(node)) &&
+			(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+			node.moduleSpecifier &&
+			ts.isStringLiteralLike(node.moduleSpecifier) &&
+			node.moduleSpecifier.text === ref.specifier &&
+			sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line +
+				1 ===
+				ref.line
+		) {
+			return node;
 		}
-
-		visit(sourceFile);
-		return found;
+		return ts.forEachChild(node, find);
 	};
-
-	const nodePosition = findPosition();
-
-	if (!nodePosition) {
+	const statement = find(sourceFile);
+	if (!statement) {
 		return null;
 	}
-
-	const bindingStr = (bindings: ImportBinding[], typeOnly: boolean) =>
-		bindings
-			.map((binding) => {
-				const name = binding.alias
-					? `${binding.name} as ${binding.alias}`
-					: binding.name;
-				return binding.isType && !typeOnly ? `type ${name}` : name;
-			})
-			.join(", ");
-
-	const movedTypeOnly = movedBindings.every((b) => b.isType);
-	const remainingTypeOnly = remainingBindings.every((b) => b.isType);
-	const kw = kind;
-
-	const movedStmt = movedTypeOnly
-		? `${kw} type { ${bindingStr(movedBindings, movedTypeOnly)} } from "${newSpecifier}";`
-		: `${kw} { ${bindingStr(movedBindings, movedTypeOnly)} } from "${newSpecifier}";`;
-
-	const remainingStmt = remainingTypeOnly
-		? `${kw} type { ${bindingStr(remainingBindings, remainingTypeOnly)} } from "${ref.specifier}";`
-		: `${kw} { ${bindingStr(remainingBindings, remainingTypeOnly)} } from "${ref.specifier}";`;
-
-	const { start, end } = nodePosition;
-	const lineStart = sourceFile.getLineAndCharacterOfPosition(start);
-	const indent = sourceFile.text.slice(start - lineStart.character, start);
-
-	return { start, end, newText: `${movedStmt}\n${indent}${remainingStmt}` };
+	const movedNames = new Set(movedBindings.map((binding) => binding.name));
+	const split = partitionModuleStatement(
+		sourceFile,
+		statement,
+		(binding) => movedNames.has(binding.imported),
+		newSpecifier
+	);
+	if (!(split.selected && split.remaining)) {
+		return null;
+	}
+	const start = statement.getStart(sourceFile);
+	return {
+		start,
+		end: statement.getEnd(),
+		newText: joinModuleStatements(sourceFile, statement, [
+			movedBindings.every((binding) => binding.isType)
+				? typeOnlyModuleStatement(split.selected)
+				: split.selected,
+			remainingBindings.every((binding) => binding.isType)
+				? typeOnlyModuleStatement(split.remaining)
+				: split.remaining,
+		]),
+	};
 }
 
 /**

@@ -25,6 +25,31 @@ import {
 } from "./resolver.ts";
 import type { WorkspaceInfo, WorkspacePackage } from "./workspace.ts";
 
+test("relative resolution retains the established source-extension policy", () => {
+	expect(
+		calculateRelativeSpecifier(
+			"/project/use.ts",
+			"/project/new/value.ts",
+			"./old.js"
+		)
+	).toBe("./new/value.ts");
+	expect(
+		calculateRelativeSpecifier(
+			"/project/use.mts",
+			"/project/new/value.mts",
+			"./old.mjs"
+		)
+	).toBe("./new/value.mts");
+	expect(
+		calculateRelativeSpecifier(
+			"/project/use.ts",
+			"/project/new/value.ts",
+			"./old.js",
+			"explicit"
+		)
+	).toBe("./new/value.ts");
+});
+
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 function makeProject(

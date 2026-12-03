@@ -22,6 +22,8 @@ export type DescriptorText = string | ((defaultValue: unknown) => string);
 export interface McpPresentation {
 	description: DescriptorText;
 	required?: true;
+	/** New schemas may opt into declared numeric bounds without changing legacy inputs. */
+	applyNumericConstraints?: true;
 	/** MCP cardinality is independent of parseArgs repeatability. */
 	cardinality?: "scalar" | "array" | "scalar-or-array";
 }

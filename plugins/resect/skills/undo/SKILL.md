@@ -1,6 +1,6 @@
 ---
 name: undo
-description: Preview and undo an operation recorded in Resect's Git-backed journal. Use when the user asks to reverse a journaled move, rename, export conversion, import rewrite, barrel inline, extraction, or tidy batch, or to plan reversible refactoring.
+description: Preview and undo an operation recorded in Resect's Git-backed journal. Use when the user asks to reverse a journaled file or declaration move, rename, export conversion, import rewrite, barrel inline, extraction, or tidy batch, or to plan reversible refactoring.
 metadata:
   resect-commands: undo
 ---
@@ -12,12 +12,12 @@ path for the original operation's project. Host prefixes vary. With the installe
 CLI, inspect `resect undo --help` and start with `--dry-run`; CLI undo otherwise
 applies. If neither MCP nor CLI is available, report the missing prerequisite.
 
-Journaling is opt-in on `move`, `rename`, `convert-export`, `alias`, `inline`,
+Journaling is opt-in on `move`, `move-declaration`, `rename`, `convert-export`, `alias`, `inline`,
 `extract-component`, `extract-common`, and `tidy`. Pass
 `journal: true` for the original authorized application, not as an argument to
 `undo`. It requires a Git repository with a committed, clean baseline even if
 `force` was supplied. Do not commit, stash, or discard unrelated user changes
-to satisfy that requirement. Extraction, export conversion, and `rename` with
+to satisfy that requirement. Extraction, declaration movement, export conversion, and `rename` with
 `--position` or `--propagate` also check every planned write against that baseline
 before applying: outside-repository, ignored untracked, symlink and
 nested-repository targets cannot be journaled. Other cleanup tools do not expose

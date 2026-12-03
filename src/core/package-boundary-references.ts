@@ -12,7 +12,7 @@ export interface BoundaryReference {
 	mode?: BoundaryResolutionMode;
 }
 
-function declarationReach(
+export function declarationReach(
 	node: ts.Node,
 	verbatimModuleSyntax: boolean
 ): PackageBoundaryReach {

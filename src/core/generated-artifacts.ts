@@ -5,7 +5,7 @@ import type { DependencyGraph } from "./graph.ts";
 import { isWithinPath } from "./path-utils.ts";
 import { normalizePath } from "./resolver.ts";
 
-const NEXT_CONFIG_FILENAMES = [
+export const NEXT_CONFIG_FILENAMES = [
 	"next.config.ts",
 	"next.config.mts",
 	"next.config.cts",

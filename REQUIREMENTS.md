@@ -21,7 +21,7 @@ findings, quiet CLI termination when a downstream stdout consumer closes normall
 liveness for long file scans without changing machine-readable or non-interactive output. It also
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
-position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, and
+position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 deferred literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
@@ -77,6 +77,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-043 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/285 | Position-selected lexical rename with binding and property-key safety |
 | SRC-044 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/286 | Opted-in export propagation with preserved aliases and complete safe coverage |
 | SRC-045 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/287 | Named/default export conversion with preserved live and local bindings |
+| SRC-046 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/288 | Single-declaration movement with binding, initialization and recovery safety |
 
 ## Delivery and Decision Register
 
@@ -99,6 +100,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
 | DR-016 | Propagate within one selected project; preserve explicit aliases and refuse incomplete coverage. | DECIDED | V1 | SRC-044 | The owner expands propagation scope or alias policy. |
 | DR-017 | [Details](docs/requirements-details.md#dr-017) | DECIDED | V1 | SRC-045 | The owner expands conversion syntax, scope or naming policy. |
+| DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
 
 ## User Roles
 
@@ -147,6 +149,8 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Propagation refusal and recovery | REN-011, REN-012, REN-016, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery retain their policies. |
 | Export conversion | EXPC-001, EXPC-002, EXPC-003, EXPC-004, EXPC-005, EXPC-008, EXPC-009 | Direction selection, exact preview and apply retain live and local identity. |
 | Conversion refusal and recovery | EXPC-006, EXPC-007, EXPC-010, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery keep their policies. |
+| Declaration movement | MDEC-001, MDEC-002, MDEC-003, MDEC-004, MDEC-005, MDEC-011, MDEC-012 | Selection, exact preview and application preserve declaration and consumer identity. |
+| Movement refusal and recovery | [Details](docs/requirements-details.md#movement-lifecycle) | Scoped refusal, freshness, history, guarded undo and enabled restoration retain existing policies. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
@@ -161,7 +165,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Localisation, time, and timezone | N/A | — | No locale-sensitive display or time-driven transition; journal timestamps are machine-readable operation metadata; DR-002, DR-006; XC-NA-002. |
 | Privacy, consent, and trust boundaries | APPLIES | [Details](docs/requirements-details.md#concern-3) | [Details](docs/requirements-details.md#concern-3) |
 | Security, session expiry or revocation, and abuse | APPLIES | TRNS-003 | Transform configs execute with host process privileges, so the consumer is warned before execution; SRC-009, DR-003. |
-| Audit and accountability | APPLIES | JOUR-001, JOUR-003, JOUR-004, JOUR-005 | Opt-in history records retained changes and reports recording failures; SRC-011, SRC-040; DR-006, DR-012. |
+| Audit and accountability | APPLIES | JOUR-001, JOUR-003, JOUR-004, JOUR-005, MDEC-014 | Opt-in history records retained changes and reports recording failures; SRC-011, SRC-040; DR-006, DR-012. |
 | Notifications and communication preferences | N/A | — | No notification channel or preference model; DR-002; XC-NA-005. |
 | Search and discovery | APPLIES | [Details](docs/requirements-details.md#search-and-discovery) | [Details](docs/requirements-details.md#search-and-discovery) |
 | Empty and first-run states | APPLIES | [Details](docs/requirements-details.md#empty-and-first-run-states) | [Details](docs/requirements-details.md#empty-and-first-run-states) |
@@ -1267,7 +1271,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### EXPC-001 — Refactor Consumer — Convert a named value export to default
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** a selected project contains one supported named function, class or immutable value export with complete consumer coverage
 **When** a Refactor Consumer converts that export to default
@@ -1275,22 +1279,18 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** the private declaration, its local references and other explicit exports retain their identities
 **And** the conversion also succeeds when the selected export has no consumers
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: named-to-default conversion.
-
 ### EXPC-002 — Refactor Consumer — Convert a default value export to a supplied name
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** a selected project contains a supported named default declaration or a local value exported through a default alias
 **When** a Refactor Consumer converts that default export to a valid explicit name
 **Then** the selected module exposes the same local value under the requested name and removes its default export
 **And** the private declaration, its local references and other explicit exports retain their identities
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: default-to-named conversion.
-
 ### EXPC-003 — Refactor Consumer — Preserve consumer bindings during export conversion
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** supported static imports consume the selected export through aliased, mixed or type-only bindings
 **When** a Refactor Consumer converts the selected export between named and default forms
@@ -1298,91 +1298,258 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** type-only and mixed type/value semantics, import attributes and module-specifier spelling remain unchanged
 **And** unrelated bindings, property keys, comments and strings remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts@d6c041c. No evidence found: binding-preserving export-form conversion.
-
 ### EXPC-004 — Refactor Consumer — Preserve a barrel's public surface during conversion
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** supported explicit re-export chains or imported bindings passed through local export lists expose the selected value
 **When** a Refactor Consumer converts that value's source export form
 **Then** each affected explicit re-export selects the converted value while retaining the barrel's existing public name
 **And** downstream consumers and unrelated exports retain their bindings without introducing wildcard exports
 
-> **Fidelity note — MISSING:** Search performed: src/core/rename-propagation-plan.ts@d6c041c. No evidence found: export-form conversion with preserved barrel surfaces.
-
 ### EXPC-005 — Refactor Consumer — Preserve live export behavior
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** a supported export refers to a local declaration with observable initialization or later binding changes
 **When** a Refactor Consumer converts that export between named and default forms
 **Then** consumers continue to observe the same live binding
 **And** declaration timing and side effects remain unchanged without introducing a snapshot-valued default expression
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/commands/rename.ts@d6c041c. No evidence found: live-binding conversion.
-
 ### EXPC-006 — Refactor Consumer — Refuse unsupported or incomplete export conversion
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** an export conversion target or scope is unsupported, or required consumer coverage is unresolved, ambiguous, malformed, skipped or outside the selected project
 **When** a Refactor Consumer requests conversion, including with force
 **Then** the entire operation refuses with the concrete file and target, scope or coverage reason
 **And** project files and applied operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/mcp-tools/register-mutation.ts@d6c041c. No evidence found: conversion coverage refusal.
-
 ### EXPC-007 — Refactor Consumer — Refuse invalid or conflicting export conversion
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** conversion selectors are invalid, the destination export already exists, or conversion would capture an unresolved binding or require overlapping edits
 **When** a Refactor Consumer requests conversion, including with force
 **Then** the entire operation returns a structured refusal before writing
 **And** project files and applied operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: export conversion conflict preflight.
-
 ### EXPC-008 — Refactor Consumer — Preview the complete export conversion
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** a supported named/default conversion has a complete safe plan
 **When** a Refactor Consumer previews the conversion through the CLI, MCP or library
 **Then** the result identifies the selected export and every affected file with the exact planned edits
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@d6c041c. No evidence found: exact conversion previews.
-
 ### EXPC-009 — API Consumer — Default an MCP export conversion to preview
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** an API Consumer supplies a supported named/default export conversion to MCP without an explicit execution mode
 **When** the consumer invokes the conversion tool
 **Then** the result reports the exact conversion preview
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/mcp-tools/register-mutation.ts@d6c041c. No evidence found: a registered default-preview conversion tool.
-
 ### EXPC-010 — Refactor Consumer — Refuse stale export conversion inputs
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-045
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-045
 
 **Given** a required source, project membership, compiler setting or module resolution has changed since conversion planning
 **When** a Refactor Consumer applies that conversion plan
 **Then** the entire operation refuses before its first write and identifies the stale input
 **And** existing file contents and applied operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/core/rename-propagation-inventory.ts@d6c041c. No evidence found: stale conversion-plan refusal.
+## Feature: Single Declaration Movement
+
+### MDEC-001 — Refactor Consumer — Move one selected function without unrelated declarations
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a selected project contains a supported private or exported function and a compatible new or existing destination in the same package
+**When** a Refactor Consumer moves that function using its file, name position and destination
+**Then** the destination contains the selected function and remaining source references import it back when needed
+**And** the function body, type parameters, recursion and attached documentation are preserved
+**And** unrelated source declarations remain in place and an unreferenced private function is also movable
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-002 — Refactor Consumer — Move a type without adding runtime dependencies
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a supported type alias or interface has explicitly type-only imported dependencies and consumers
+**When** a Refactor Consumer moves that declaration to a compatible new or existing module
+**Then** the declaration, type parameters, documentation and resolved type references retain their identities
+**And** the operation introduces no runtime dependency or change to unrelated source initialization
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-003 — Refactor Consumer — Transfer only the declaration's imported dependencies
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a selected declaration depends on static imports and the destination has compatible or identical imported bindings
+**When** a Refactor Consumer moves the declaration
+**Then** only its required imported bindings are available at the destination with relative specifiers rebased to the same modules
+**And** imported and local aliases and explicit type-only semantics are preserved
+**And** identical bindings are reused, compatible named imports are merged and unrelated imports remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-004 — Refactor Consumer — Redirect consumers without changing their public names
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** supported static imports and explicit re-exports consume the selected source declaration
+**When** a Refactor Consumer moves that declaration
+**Then** direct consumers select the destination while preserving their local and public aliases
+**And** downstream explicit barrel APIs and remaining source references retain the same binding
+**And** unrelated bindings, comments, attributes and type-only semantics remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-005 — Refactor Consumer — Preserve initialization when moving a function
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a supported function's source, destination and complete runtime dependency closures have initialization proven inert
+**When** a Refactor Consumer moves the function
+**Then** observable module initialization behavior remains unchanged
+**And** work inside the function body retains its binding context and still occurs only when called
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-006 — Refactor Consumer — Refuse an invalid or unsupported declaration selection
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** the supplied name position is invalid or the selected declaration has an unsupported form under DR-018
+**When** a Refactor Consumer requests declaration movement, including with force
+**Then** the whole operation returns a structured refusal identifying the selection or unsupported form
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-007 — Refactor Consumer — Refuse unsafe declaration bindings or graph changes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** the selected declaration captures another local binding, has ambiguous identity, conflicts at the destination or would introduce a cycle through changed dependencies
+**When** a Refactor Consumer requests declaration movement, including with force
+**Then** the whole operation refuses with the concrete binding, conflict or cycle reason
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-008 — Refactor Consumer — Refuse an unproven initialization change
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a function's affected runtime initialization is active or unknown, or a moved type has an ambiguous runtime-bearing dependency or consumer
+**When** a Refactor Consumer requests declaration movement, including with force
+**Then** the whole operation refuses because initialization preservation cannot be proven
+**And** project files and applied operation history remain unchanged even if the project would typecheck
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-009 — Refactor Consumer — Refuse incomplete declaration consumer coverage
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a required source or affected consumer is unresolved, ambiguous, malformed, skipped, unsupported or outside the selected project
+**When** a Refactor Consumer requests declaration movement, including with force
+**Then** the entire plan refuses with the concrete file and coverage reason
+**And** no partial edits or applied operation history are written
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-010 — Refactor Consumer — Refuse a destination outside the accepted boundary
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a destination violates the selected configuration, nearest package, path identity, module format, symlink, metadata or generated-source boundary
+**When** a Refactor Consumer requests declaration movement, including with force
+**Then** the entire operation refuses before creating directories or writing files
+**And** project configuration, package manifests, source files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-011 — Refactor Consumer — Preview every declaration movement edit
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a supported declaration movement has a complete safe plan
+**When** a Refactor Consumer previews it through the CLI, MCP or library
+**Then** the result identifies the selection and every exact source, destination and consumer edit including new-file creation
+**And** project files, directories and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-012 — API Consumer — Default MCP declaration movement to preview
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** an API Consumer supplies supported declaration movement inputs to MCP without an explicit execution mode
+**When** the consumer invokes the declaration movement tool
+**Then** the result reports the exact planned edits as a preview
+**And** project files, directories and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-013 — Refactor Consumer — Refuse stale declaration movement inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a required source, membership, configuration, resolution, package boundary or destination existence or ancestry changed after planning
+**When** a Refactor Consumer applies the declaration movement plan
+**Then** the entire operation refuses before its first write and identifies the stale input
+**And** later file changes and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-014 — Refactor Consumer — Record a recoverable declaration movement
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a safe declaration movement has recoverable prior contents or absence for every changed path
+**When** a Refactor Consumer successfully applies it with operation journaling enabled
+**Then** one applied history entry records every modified and created path
+**And** the retained prior state is sufficient to reverse the complete operation
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-015 — Refactor Consumer — Undo a recorded declaration movement
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a recorded declaration movement's affected paths have not changed since that operation
+**When** a Refactor Consumer undoes the recorded movement
+**Then** all modified source, destination and consumer contents return to their recorded prior state
+**And** a destination created by the operation is removed
+**And** unrelated files remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-016 — Refactor Consumer — Restore an enabled checkpoint after declaration movement fails
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+
+**Given** a declaration movement has checkpoint recovery enabled and application or closing verification fails or throws
+**When** a Refactor Consumer applies the movement
+**Then** pending writes settle before every modified file and created-file absence is restored
+**And** the result preserves the original failure and reports the actual restoration outcome
+**And** unrelated edits remain and a completely restored failure creates no applied history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
 
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-007 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-007 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-008 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-008 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are
@@ -1391,4 +1558,6 @@ evidence summaries live only in the derived status artifact. Exact invocations r
 The completed migration audit remains archived. The committed lexical audit is recorded in
 [the focused rename report](docs/requirements-audits/2026-12-03-lexical-rename.md).
 The committed propagation audit is recorded in
-[the focused propagation report](docs/requirements-audits/2026-12-03-export-propagation.md); the full revised contract awaits implementation review.
+[the focused propagation report](docs/requirements-audits/2026-12-03-export-propagation.md).
+The committed export-conversion audit is recorded in
+[the focused conversion report](docs/requirements-audits/2026-12-03-export-conversion.md); the full revised contract awaits implementation review.

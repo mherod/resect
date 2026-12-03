@@ -63,6 +63,7 @@ bun src/cli.ts unused <directory>
 bun src/cli.ts alias <target> --prefer=<alias|relative|shortest>
 bun src/cli.ts move <source> <target> [--dry-run]
 bun src/cli.ts move --batch <moves.json> [--dry-run]
+bun src/cli.ts move-declaration <file> <target> --position <offset> [--dry-run]
 bun src/cli.ts rename <file> <old> <new> [--dry-run]
 bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
@@ -239,6 +240,26 @@ names; explicit re-exports preserve their public names. Emit live export aliases
 never default assignment snapshots. Refuse unsupported or unresolved affected
 bindings even with force. Reuse the disposable mutation worker for large plans,
 and exercise actual applications in the repeated MCP memory gate.
+
+`move-declaration` selects a top-level name by UTF-16 offset and composes source,
+destination and direct-consumer roles into one exact write per file. Keep its
+bounded identity, import partition, runtime-closure and changed-edge cycle
+proofs in the shared core owners. DO reject the complete plan on any failed
+proof, including under force. Never infer initialization safety from tsc success.
+New destinations require tsconfig membership, same-package/path proof and
+expected absence; recheck every changed consumer's physical ancestry too.
+Compact worker writes retain `expectedAbsent`; recovery snapshots all modified
+and created paths before applying and settles writes before restoration.
+
+Covered module mutations share options, presentation, MCP adaptation and
+execution through `module-mutation-*`. Keep legacy defaults and schemas intact;
+new numeric MCP bounds opt in explicitly. An absent destination named in
+tsconfig `files` still makes baseline verification incomplete: do not erase that
+diagnostic or weaken verification just because the planned file will exist.
+Use `createModuleMutationExecutor()` for scope refusal, worker selection and
+pipeline options; operation adapters supply selection, planners and journal args.
+Keep refusal clearing and JSON/MCP policy in the shared plan/presentation/tool
+factories so operation-specific metadata cannot change those contracts.
 
 `src/commands/rename.ts` extends scanner coverage:
 

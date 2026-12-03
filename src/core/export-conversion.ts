@@ -8,6 +8,7 @@ import {
 	type ModuleMutationSource,
 	type ModuleMutationUsage,
 	outsideModuleInputs,
+	unresolvedStaticBinding,
 } from "./module-mutation-inventory.ts";
 import { createFileScopeLanguageService } from "./source-file.ts";
 import {
@@ -406,16 +407,12 @@ function consumerEdits(
 		if (ts.isImportDeclaration(statement) && statement.importClause?.name) {
 			importedNames.push("default");
 		}
-		for (const imported of importedNames) {
-			if (
-				selection.source.exports.filter((entry) => entry.name === imported)
-					.length !== 1
-			) {
-				return refusal(
-					"IncompleteCoverage",
-					`Line ${usage.line}: static binding "${imported}" is unresolved or ambiguous before conversion; it must not acquire a different export.`
-				);
-			}
+		const unresolved = unresolvedStaticBinding(selection.source, importedNames);
+		if (unresolved !== undefined) {
+			return refusal(
+				"IncompleteCoverage",
+				`Line ${usage.line}: static binding "${unresolved}" is unresolved or ambiguous before conversion; it must not acquire a different export.`
+			);
 		}
 		if (ts.isImportDeclaration(statement)) {
 			changes.push(...namedImportEdits(source, statement, oldName, newName));

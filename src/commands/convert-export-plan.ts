@@ -13,6 +13,7 @@ import type { ConvertExportResult } from "./convert-export.ts";
 import {
 	composeModuleMutationPlan,
 	type ModuleMutationPlan,
+	refuseModuleMutation,
 } from "./module-mutation-plan.ts";
 
 export type ConvertExportPlan = ModuleMutationPlan<ConvertExportResult>;
@@ -23,16 +24,10 @@ export function refusedExportConversion(
 	newName: string,
 	errors: ModuleMutationRefusal[]
 ): ConvertExportPlan {
-	return {
-		result: {
-			success: false,
-			convertedExport: { file, oldName, newName },
-			edits: [],
-			updatedReferences: [],
-			errors,
-		},
-		writes: [],
-	};
+	return refuseModuleMutation(
+		{ success: false, convertedExport: { file, oldName, newName } },
+		errors
+	);
 }
 
 export async function planConvertExport(

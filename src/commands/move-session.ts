@@ -1,7 +1,9 @@
-import path from "node:path";
-import ts from "typescript";
 import type { DependencyGraph } from "../core/graph.ts";
 import { MoveGraphUpdater } from "../core/move-graph.ts";
+import {
+	addVirtualParentDirectories,
+	createOverlayResolutionHost,
+} from "../core/resolution-overlay.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
 import {
@@ -115,29 +117,10 @@ export class MoveSession {
 			.map(([file]) => file);
 	}
 
-	readonly resolutionHost: ts.ModuleResolutionHost = {
-		...ts.sys,
-		fileExists: (file) => {
-			const normalized = normalizePath(file);
-			return this.overlay.has(normalized)
-				? this.overlay.get(normalized) !== null
-				: ts.sys.fileExists(file);
-		},
-		readFile: (file) => {
-			const normalized = normalizePath(file);
-			return this.overlay.has(normalized)
-				? (this.overlay.get(normalized) ?? undefined)
-				: ts.sys.readFile(file);
-		},
-		directoryExists: (directory) =>
-			this.virtualDirectories.has(normalizePath(directory)) ||
-			ts.sys.directoryExists(directory),
-		realpath: (file) =>
-			this.overlay.has(normalizePath(file)) ||
-			this.virtualDirectories.has(normalizePath(file))
-				? file
-				: (ts.sys.realpath?.(file) ?? file),
-	};
+	readonly resolutionHost = createOverlayResolutionHost(
+		this.overlay,
+		this.virtualDirectories
+	);
 
 	private readonly readFile = async (file: string): Promise<string> => {
 		const normalized = normalizePath(file);
@@ -180,7 +163,11 @@ export class MoveSession {
 				previous.set(file, this.overlay.get(file));
 				this.overlay.set(file, content);
 				if (content !== null) {
-					this.addVirtualDirectories(file, addedDirectories);
+					addVirtualParentDirectories(
+						file,
+						this.virtualDirectories,
+						addedDirectories
+					);
 				}
 			}
 		}
@@ -206,19 +193,6 @@ export class MoveSession {
 		}
 		this.activePaths.delete(source);
 		this.activePaths.set(target, identity);
-	}
-
-	private addVirtualDirectories(file: string, added: Set<string>): void {
-		let directory = normalizePath(path.dirname(file));
-		while (!this.virtualDirectories.has(directory)) {
-			this.virtualDirectories.add(directory);
-			added.add(directory);
-			const parent = normalizePath(path.dirname(directory));
-			if (parent === directory) {
-				break;
-			}
-			directory = parent;
-		}
 	}
 
 	private async previewChanges(

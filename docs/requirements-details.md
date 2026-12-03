@@ -144,6 +144,7 @@ original error and restoration outcome, settling pending writes first; ROLL-002,
 Propagated rename refuses incomplete coverage, semantic conflicts and stale inputs before writes;
 REN-011, REN-012, REN-016. Force does not override those boundaries.
 Export conversion has the same direct-attempt refusal boundary; EXPC-006, EXPC-007, EXPC-010.
+Declaration movement also rechecks destination absence, ancestry and package scope; MDEC-013.
 
 **Passive perspective**
 
@@ -196,6 +197,96 @@ Export conversion has the same exact-preview and MCP-default behavior; EXPC-008,
 Journal, configuration, transform, batch, target-casing, source-analysis, and barrel-analysis entry
 points are explicit.
 
+## DR-018
+
+**Decision**
+
+Move one position-selected named function with a body, type alias or interface within
+one selected TypeScript ESM project and the same nearest package. The position is a
+zero-based UTF-16 offset at the declaration name. Support private and directly named
+exports, new destinations admitted by the selected configuration, and compatible
+existing destinations. Preserve attached documentation, generic parameters and recursion.
+An unreferenced private declaration remains a valid selection.
+
+Refuse default roots, separately aliased root export lists, overloads, declaration
+merging, ambient declarations, JavaScript/Vue roots, classes, members and arbitrary
+ranges. Consumer and barrel aliases are supported. Do not create a compatibility
+re-export at the source, expose unrelated declarations or move dependency clusters.
+
+Dependencies must be static imported bindings, unchanged globals or references local
+to the selected declaration. Refuse other source-local captures, writes to the moved
+function binding outside its body, direct eval, dynamic module loads and dependencies
+on the original module location or module context. Examples include import.meta,
+__dirname, __filename, module, exports and require. New destination bindings must not
+capture its existing references to globals.
+
+Transfer only required imports; preserve imported/local aliases and explicit type-only
+semantics. Rebase relative specifiers by resolved module identity. Reuse identical
+destination bindings and merge compatible named imports without duplicate bindings.
+Preserve unrelated bindings, comments and module attributes; refuse incompatible
+aliases, attributes or unresolved imports instead of renaming unrelated code.
+
+For a function move, require source, destination and their complete runtime dependency
+closures to have inert initialization. Supported top-level forms are static imports
+and exports, function/type/interface declarations and const declarations initialized
+with recursively inert literals, arrays or objects without computed keys, spreads or
+getters, or function/arrow expressions. Refuse top-level execution, mutable declarations,
+classes, enums, namespaces, decorators, await, assets and external runtime dependencies.
+External type-only imports remain supported. Normal work within a function body is
+allowed when called, provided its binding and file-context requirements are satisfied.
+A passing typecheck alone does not prove preserved initialization.
+
+For a moved type alias or interface, transferred dependencies and affected consumers
+must retain explicit type-only edges. Refuse ambiguous type/value or runtime-bearing
+consumers in this slice. Unrelated source initialization remains in place, and moving
+a type must not introduce a runtime dependency.
+
+Import the moved declaration back under its private name where remaining source uses
+require it. Export only the selected declaration at the destination. Redirect resolved
+direct static imports and explicit re-exports while preserving local/public aliases,
+type-only semantics, unrelated members, comments and attributes. Keep downstream
+explicit barrel APIs unchanged. Refuse affected namespace, star, dynamic, require,
+import-type, JSDoc or module-augmentation edges when their identity is not proven.
+
+A destination must preserve the selected project's configuration and nearest package
+boundary, including nested packages outside workspace lists. Never edit configuration
+or manifests to admit a move. Reject same-path or case-identity ambiguity, directory
+targets, incompatible formats, unsupported extensions, symlinks and metadata/generated
+paths. Missing parent directories may be created only inside the proven boundary.
+Refuse destination declaration/import/export conflicts and new transitive or
+alias-resolved dependency cycles involving changed edges. Unrelated existing cycles
+do not need to change.
+
+Before writing, recheck every required source, membership, configuration, resolution,
+package boundary and destination existence/ancestry observation. Any refusal discards
+the entire plan; force changes only dirty-worktree policy. Preview creates no files,
+directories or history. CLI and library apply by default; MCP previews by default.
+
+Use the established shared mutation, verification, opt-in history and recovery
+policies. Successful journaling requires recoverable prior state for every modified
+and created path. Guarded undo restores modified contents and removes created files.
+Refusal, preview and complete restoration create no applied history. Pending writes
+settle before enabled recovery. Preserve deliberate leave-applied and forced-dirty
+behavior rather than enabling restoration contrary to the existing policy; report
+retained failure and restoration outcomes truthfully.
+
+**Source**
+
+SRC-046 — https://github.com/mherod/resect/issues/288
+
+## Movement lifecycle
+
+**Scenario IDs**
+
+MDEC-006, MDEC-007, MDEC-008, MDEC-009, MDEC-010, MDEC-013, MDEC-014, MDEC-015, MDEC-016,
+JOUR-001, UNDO-004, ROLL-001, ROLL-002, ROLL-003, ROLL-004
+
+**Decision or rationale**
+
+Selection and exact previews precede the single movement transaction. Invalid scope,
+unsafe semantics, incomplete coverage and stale inputs refuse before writes. Opt-in
+history, guarded undo and enabled failure recovery preserve modified and created paths.
+
 ## Passive observation
 
 **Scenario IDs or N/A**
@@ -231,7 +322,7 @@ Privacy, consent, and trust boundaries
 **Scenario IDs**
 
 UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006, REN-011, REN-012,
-EXPC-006, EXPC-007
+EXPC-006, EXPC-007, MDEC-006, MDEC-007, MDEC-008, MDEC-009, MDEC-010
 
 **Reason or decision**
 
@@ -240,6 +331,7 @@ and executable-config trust must be visible; DR-003, DR-006, DR-007.
 Opted-in export propagation stays within one selected project and refuses incomplete or unsafe
 coverage without a force override; DR-016.
 Export conversion preserves that selected-project and refusal boundary; DR-017.
+Declaration movement also preserves nearest-package, path and initialization boundaries; DR-018.
 
 ## Search and discovery
 
@@ -247,7 +339,7 @@ Export conversion preserves that selected-project and refusal boundary; DR-017.
 
 CFG-001, CFG-005, NAM-004, AUDIT-001, ANLY-001, ANLY-003, ANLY-004, ANLY-005, ANLY-006, ANLY-007,
 ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, FIND-001, EXPT-001, EXPT-002, EXPT-003,
-EXPC-001, EXPC-002
+EXPC-001, EXPC-002, MDEC-001, MDEC-002, MDEC-006, MDEC-010
 
 **Reason or decision**
 
@@ -258,13 +350,14 @@ stylesheet-asset, and module-reachability boundaries are discovered and applied.
 
 **Scenario IDs**
 
-UNDO-005, CFG-006, BATCH-005, BATCH-007, REN-015, EXPC-001
+UNDO-005, CFG-006, BATCH-005, BATCH-007, REN-015, EXPC-001, MDEC-001
 
 **Reason or decision**
 
 Missing undo history and config are handled explicitly, and empty batches are rejected.
 An unchanged propagated export name succeeds without edits or applied history.
 A supported export conversion still changes its root when no consumers exist; DR-017.
+A supported private declaration can move without consumers to a newly created destination; DR-018.
 
 ## concern-10
 
@@ -274,7 +367,8 @@ Errors, degraded states, retry, and recovery
 
 UNDO-004, UNDO-005, MOVE-002, TIDY-001, TIDY-002, ROLL-001, BATCH-004, CLI-001, CLI-002,
 INLN-003, ROLL-002, ROLL-003, ROLL-004, REN-011, REN-012, REN-016,
-EXPC-006, EXPC-007, EXPC-010
+EXPC-006, EXPC-007, EXPC-010, MDEC-006, MDEC-007, MDEC-008, MDEC-009, MDEC-010,
+MDEC-013, MDEC-016
 
 **Reason or decision**
 
@@ -284,6 +378,7 @@ Inline conflicts are refused before mutation. Recovery-enabled apply and closing
 exceptions preserve the original failure and actual restoration outcome after pending writes settle.
 Propagated rename refuses unknown coverage, semantic conflicts and changed inputs before writing.
 Export conversion has the same whole-operation refusal boundary; DR-017.
+Declaration movement also refuses unproven initialization and restores created-file absence when recovery is enabled; DR-018.
 
 ## concern-11
 
@@ -302,7 +397,7 @@ Performance, freshness, and stale-data behavior
 
 CFG-001, BATCH-002, BATCH-003, NAM-004, AUDIT-001, AUDIT-002, AUDIT-003, ANLY-001, ANLY-003,
 ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003, REN-016,
-EXPC-010
+EXPC-010, MDEC-013
 
 **Reason or decision**
 
@@ -314,3 +409,4 @@ scans.
 Every source input required by a propagation plan must still match before its first write.
 Export conversion also rejects changed project membership, compiler settings and module resolution;
 EXPC-010.
+Declaration movement also rechecks destination absence, ancestry and package scope; MDEC-013.
