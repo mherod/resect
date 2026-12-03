@@ -677,8 +677,7 @@ export function usedInternal() {
 			"tsconfig.json": JSON.stringify({
 				compilerOptions: {
 					strict: true,
-					baseUrl: ".",
-					paths: { "@/*": ["src/*"] },
+					paths: { "@/*": ["./src/*"] },
 				},
 			}),
 			"src/a.ts": "export const a = 1;\n",
@@ -725,8 +724,7 @@ export function usedInternal() {
 			"tsconfig.json": JSON.stringify({
 				compilerOptions: {
 					strict: true,
-					baseUrl: ".",
-					paths: { "@/*": ["src/*"] },
+					paths: { "@/*": ["./src/*"] },
 				},
 			}),
 			"src/a.ts": "export const a = 1;\n",
@@ -766,8 +764,7 @@ export function usedInternal() {
 			"tsconfig.json": JSON.stringify({
 				compilerOptions: {
 					strict: true,
-					baseUrl: ".",
-					paths: { "@/*": ["src/*"] },
+					paths: { "@/*": ["./src/*"] },
 				},
 			}),
 			"src/a.ts": "export const a = 1;\n",

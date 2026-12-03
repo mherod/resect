@@ -59,15 +59,14 @@ async function publicationFixture(
 			compilerOptions: {
 				module: "ESNext",
 				moduleResolution: "Bundler",
-				baseUrl: ".",
 				noEmit: true,
 				types: [],
 				paths: usePackageExports
 					? undefined
 					: {
-							"@scope/lib": ["packages/lib/src/index.ts"],
-							"@scope/lib/src/*": ["packages/lib/src/*"],
-							"@scope/lib/*": ["packages/lib/src/*"],
+							"@scope/lib": ["./packages/lib/src/index.ts"],
+							"@scope/lib/src/*": ["./packages/lib/src/*"],
+							"@scope/lib/*": ["./packages/lib/src/*"],
 						},
 			},
 			include: ["apps/**/*.ts", "packages/**/*.ts"],

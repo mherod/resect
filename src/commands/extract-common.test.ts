@@ -737,10 +737,9 @@ export const contactsRegistry = { reAuth: async () => {} };
 					moduleResolution: "Bundler",
 					strict: true,
 					types: [],
-					baseUrl: ".",
 					paths: {
-						"pkg-a/*": ["packages/pkg-a/*"],
-						"pkg-b/*": ["packages/pkg-b/*"],
+						"pkg-a/*": ["./packages/pkg-a/*"],
+						"pkg-b/*": ["./packages/pkg-b/*"],
 					},
 				},
 				include: ["packages/**/*.ts"],

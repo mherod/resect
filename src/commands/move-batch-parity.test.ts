@@ -43,7 +43,6 @@ test("cross-package preview preserves cached importers and exactly predicts a mi
 		"apps/web/tsconfig.json": JSON.stringify({
 			compilerOptions: {
 				...compilerOptions,
-				baseUrl: ".",
 				paths: {
 					"@/*": ["./*"],
 					"@scope/lib": ["../../packages/lib/src/index.ts"],
@@ -185,8 +184,7 @@ test.each([
 			compilerOptions: {
 				module: "ESNext",
 				moduleResolution: "Bundler",
-				baseUrl: ".",
-				paths: { "@lib": ["lib/index.ts"] },
+				paths: { "@lib": ["./lib/index.ts"] },
 				noResolve: mode === "no-resolve",
 			},
 			include: ["src/**/*.ts"],
@@ -256,8 +254,7 @@ test("a retained Program preserves covered virtual siblings under noResolve", as
 			compilerOptions: {
 				module: "ESNext",
 				moduleResolution: "Bundler",
-				baseUrl: ".",
-				paths: { "@lib": ["lib/index.ts"] },
+				paths: { "@lib": ["./lib/index.ts"] },
 				noResolve: true,
 			},
 			include: ["src/**/*.ts", "lib/**/*.ts"],

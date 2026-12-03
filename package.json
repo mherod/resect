@@ -105,7 +105,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "typescript": "^5.7.2",
+    "typescript": "^6.0.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -114,7 +114,7 @@
     "eslint": "^10.1.0",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
-    "typescript-eslint": "^8.57.2",
+    "typescript-eslint": "^8.58.2",
     "ultracite": "7.1.1"
   },
   "lint-staged": {

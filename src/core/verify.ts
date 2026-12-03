@@ -6,7 +6,11 @@ import { getRuntime } from "../runtime/index.ts";
 import type { ProcessTermination } from "../runtime/types.ts";
 import type { ProjectConfig } from "../types.ts";
 import { mapConcurrent } from "./concurrency.ts";
-import { TSC_ERROR_PATTERN, TSC_GLOBAL_ERROR_PATTERN } from "./constants.ts";
+import {
+	TSC_CONFIG_ERROR_PATTERN,
+	TSC_ERROR_PATTERN,
+	TSC_GLOBAL_ERROR_PATTERN,
+} from "./constants.ts";
 import { diffDiagnostics } from "./diagnostics.ts";
 import { createProgram } from "./project.ts";
 import { createResolutionContext, normalizePath } from "./resolver.ts";
@@ -268,7 +272,7 @@ export interface TypeCheckOutcome {
 	errors: string[];
 	/**
 	 * True when tsc exited non-zero but produced no per-file diagnostics, or
-	 * when it emitted a fatal global diagnostic (e.g. TS2688) that prevents
+	 * when it emitted a global or configuration diagnostic that prevents
 	 * per-file checking. Callers MUST NOT trust an empty errors delta when
 	 * `incomplete` is true — the verification did not run to completion.
 	 */
@@ -307,6 +311,8 @@ function findLocalTypeScriptBinary(project: ProjectConfig): string {
  *   - per-file diagnostics: `path/file.ts(line,col): error TS####: message`
  *   - global diagnostics:   `error TS####: message` (no source location;
  *     emitted before per-file checks run when tsc cannot load its inputs).
+ *   - configuration diagnostics: errors located in a JSON/JSONC config can
+ *     stop checking before source diagnostics, including TS6 deprecations.
  * When tsc exits non-zero with neither form, returns a synthetic
  * `VERIFY_INCOMPLETE: ...` error so callers cannot mistake it for success.
  */
@@ -325,15 +331,12 @@ export function parseTsCompilerOutput(
 		.filter((line) => line.length > 0);
 
 	const errors: string[] = [];
-	let sawGlobal = false;
 	for (const line of lines) {
-		if (line.includes(TSC_ERROR_PATTERN)) {
+		if (
+			line.includes(TSC_ERROR_PATTERN) ||
+			TSC_GLOBAL_ERROR_PATTERN.test(line)
+		) {
 			errors.push(line);
-			continue;
-		}
-		if (TSC_GLOBAL_ERROR_PATTERN.test(line)) {
-			errors.push(line);
-			sawGlobal = true;
 		}
 	}
 
@@ -347,7 +350,7 @@ export function parseTsCompilerOutput(
 		};
 	}
 
-	return { errors, incomplete: sawGlobal };
+	return { errors, incomplete: isIncompleteTypeCheck(errors) };
 }
 
 /** Human-readable cause for an abnormal ProcessTermination (#245). */
@@ -452,12 +455,13 @@ export async function canTypeCheck(project: ProjectConfig): Promise<boolean> {
 	return errors.length === 0 && !incomplete;
 }
 
-/** True when this errors list includes any incomplete-verification marker or global tsc error. */
+/** True for incomplete-verification markers, global errors, or configuration errors. */
 export function isIncompleteTypeCheck(errors: readonly string[]): boolean {
 	return errors.some(
 		(err) =>
 			err.startsWith(VERIFY_INCOMPLETE_PREFIX) ||
-			TSC_GLOBAL_ERROR_PATTERN.test(err)
+			TSC_GLOBAL_ERROR_PATTERN.test(err) ||
+			TSC_CONFIG_ERROR_PATTERN.test(err)
 	);
 }
 

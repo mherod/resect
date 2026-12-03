@@ -19,6 +19,9 @@ export const TSC_ERROR_PATTERN = ": error TS";
  */
 export const TSC_GLOBAL_ERROR_PATTERN = /^error TS\d+:/;
 
+/** Config-file diagnostics can stop tsc before source checking, despite having a location. */
+export const TSC_CONFIG_ERROR_PATTERN = /\.jsonc?\(\d+,\d+\): error TS\d+:/i;
+
 /** Pattern to detect export statements in a file */
 export const EXPORT_STATEMENT_PATTERN =
 	/\bexport\s+(?:\*|{|(?:default|const|let|var|function|class|type|interface|enum)\b)/;

@@ -65,7 +65,7 @@ export async function makeMutationCliProject(
 		tsconfig: {
 			compilerOptions: {
 				module: isCommonJs ? "CommonJS" : "ESNext",
-				moduleResolution: isCommonJs ? "Node" : "Bundler",
+				moduleResolution: "Bundler",
 				noEmit: true,
 				strict: true,
 				target: "ESNext",

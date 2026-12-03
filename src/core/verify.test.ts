@@ -3,6 +3,7 @@ import { bunRuntime, setRuntime } from "../runtime/index.ts";
 import type { ProcessResult } from "../runtime/types.ts";
 import type { ProjectConfig } from "../types.ts";
 import {
+	compareTypeCheckOutcomes,
 	isIncompleteTypeCheck,
 	parseTsCompilerOutput,
 	runTypeCheckDetailed,
@@ -78,6 +79,56 @@ describe("parseTsCompilerOutput", () => {
 		const result = parseTsCompilerOutput(output, 1);
 		expect(result.errors).toEqual([output]);
 		expect(result.incomplete).toBe(false);
+	});
+
+	test.each([
+		"tsconfig.json(3,5): error TS5101: Option 'baseUrl' is deprecated.",
+		"../shared/compiler.json(2,4): error TS5107: Option 'moduleResolution=node10' is deprecated.",
+		"C:\\project\\config\\build.jsonc(1,2): error TS5023: Unknown compiler option 'unknown'.",
+	])("marks a configuration diagnostic incomplete: %s", (output) => {
+		const result = parseTsCompilerOutput(output, 2);
+		expect(result.errors).toEqual([output]);
+		expect(result.incomplete).toBe(true);
+		expect(isIncompleteTypeCheck(result.errors)).toBe(true);
+	});
+
+	test("keeps source diagnostics complete even when their codes concern compiler options", () => {
+		const output =
+			"src/consumer.ts(1,23): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.";
+		const result = parseTsCompilerOutput(output, 2);
+		expect(result.errors).toEqual([output]);
+		expect(result.incomplete).toBe(false);
+		expect(isIncompleteTypeCheck(result.errors)).toBe(false);
+	});
+
+	test("keeps mixed configuration and source diagnostics incomplete", () => {
+		const errors = [
+			"tsconfig.json(3,5): error TS5101: Option 'baseUrl' is deprecated.",
+			"src/consumer.ts(1,1): error TS2322: Type 'number' is not assignable to type 'string'.",
+		];
+		const result = parseTsCompilerOutput(errors.join("\n"), 2);
+		expect(result.errors).toEqual(errors);
+		expect(result.incomplete).toBe(true);
+	});
+
+	test("unchanged configuration errors cannot produce a passing verification delta", () => {
+		const outcome = parseTsCompilerOutput(
+			"tsconfig.json(3,5): error TS5101: Option 'baseUrl' is deprecated.",
+			2
+		);
+		const project: ProjectConfig = {
+			rootDir: "/workspace",
+			tsconfigPath: "/workspace/tsconfig.json",
+			compilerOptions: {},
+			pathAliases: new Map(),
+			include: [],
+			exclude: [],
+			files: [],
+		};
+		const result = compareTypeCheckOutcomes(project, outcome, outcome);
+		expect(result.newErrors).toEqual([]);
+		expect(result.verificationIncomplete).toBe(true);
+		expect(result.success).toBe(false);
 	});
 
 	test("parses a global TS2688 diagnostic and marks the run incomplete (regression #67)", () => {

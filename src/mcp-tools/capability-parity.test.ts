@@ -92,8 +92,7 @@ async function workspace() {
 	const config = JSON.stringify({
 		compilerOptions: {
 			...compilerOptions,
-			baseUrl: ".",
-			paths: { "@local/*": ["src/*"] },
+			paths: { "@local/*": ["./src/*"] },
 		},
 		include: ["src/**/*.ts"],
 	});

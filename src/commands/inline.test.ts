@@ -76,7 +76,6 @@ async function writeInlineProject(
 
 	const tsconfig = {
 		compilerOptions: {
-			baseUrl: ".",
 			module: "ESNext",
 			moduleResolution: "Bundler",
 			noEmit: true,
@@ -497,7 +496,7 @@ describe("inlineBarrel — motivating route-resolver scenario (alias specifier)"
 				"app/consumer.ts":
 					'import { resolveRoute, type RouteRule } from "../pkg/index.ts";\n',
 			},
-			{ paths: { "@pkg/main": ["pkg/main.ts"], "@pkg/*": ["pkg/*"] } }
+			{ paths: { "@pkg/main": ["./pkg/main.ts"], "@pkg/*": ["./pkg/*"] } }
 		);
 		const project = loadProject(projectPath);
 		const barrelPath = resolve("pkg/index.ts");

@@ -34,11 +34,10 @@ describe("alias --workspace verification", () => {
 			path.join(packageDir, "tsconfig.json"),
 			JSON.stringify({
 				compilerOptions: {
-					baseUrl: ".",
 					module: "ESNext",
 					moduleResolution: "Bundler",
 					noEmit: true,
-					paths: { "@app/*": ["src/*"] },
+					paths: { "@app/*": ["./src/*"] },
 					strict: true,
 					target: "ESNext",
 					types: [],

@@ -54,13 +54,12 @@ async function writeAliasProject(
 		JSON.stringify(
 			{
 				compilerOptions: {
-					baseUrl: ".",
 					module: "ESNext",
 					moduleResolution: "Bundler",
 					noEmit: true,
 					paths: {
-						"@lib/*": ["src/lib/*"],
-						"@utils/*": ["src/utils/*"],
+						"@lib/*": ["./src/lib/*"],
+						"@utils/*": ["./src/utils/*"],
 					},
 					strict: true,
 					target: "ESNext",

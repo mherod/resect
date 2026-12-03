@@ -49,11 +49,10 @@ async function makeAliasedMoveProject(
 				compilerOptions: {
 					allowImportingTsExtensions:
 						options.allowImportingTsExtensions ?? false,
-					baseUrl: ".",
 					module: "ESNext",
 					moduleResolution: "Bundler",
 					noEmit: true,
-					paths: { "@/*": ["src/*"] },
+					paths: { "@/*": ["./src/*"] },
 					strict: true,
 					target: "ESNext",
 					types: [],
