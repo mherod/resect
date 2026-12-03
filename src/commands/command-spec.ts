@@ -463,7 +463,7 @@ Examples:
 		cliHelp: `
 Usage: ${CLI_NAME} rename <file> <oldName> <newName> [options]
 
-Rename an exported symbol and update all imports, or select a local binding by position.
+Rename an export, propagate its name to consumers, or select a local binding by position.
 
 Arguments:
   file       Path to the source file
@@ -473,6 +473,7 @@ Arguments:
 Options:
   -p, --project   Path to project directory or tsconfig.json
   --position <offset>  Select a local binding by zero-based UTF-16 offset
+  --propagate     Rename unaliased consumers and named re-export chains
   -n, --dry-run   Preview changes without modifying files
   --json          Emit structured edits as JSON (use with --dry-run)
   --force         Allow operation when git worktree has uncommitted changes
@@ -497,15 +498,26 @@ Position mode:
   The file must belong to the selected project; --workspace is not supported.
   --force never overrides lexical safety. Unchanged names produce no edits/history.
 
+Propagation mode:
+  Renames unaliased imports, their references and named/local re-export chains.
+  Preserves explicit aliases (including Old as Old), property keys and type modifiers.
+  Select a named declaration or local export list in one configured project.
+  Refuses default/re-export roots, captures, collisions and incomplete module coverage.
+  Affected namespace/star/dynamic/import-type usage, semantic JavaScript JSDoc,
+  module augmentations and unresolved/out-of-project local dependencies refuse
+  the whole operation, including with --force.
+  Cannot be combined with --position or --workspace. Omit to retain consumer names.
+
 Examples:
   ${CLI_NAME} rename src/components/Button.tsx Button PrimaryButton
   ${CLI_NAME} rename src/utils/api.ts fetchUser getUser --dry-run
   ${CLI_NAME} rename src/types.ts UserDTO User --verbose
   ${CLI_NAME} rename src/types.ts UserDTO User --no-verify
   ${CLI_NAME} rename src/total.ts count amount --position 22 --dry-run --json
+  ${CLI_NAME} rename src/api.ts fetchUser getUser --propagate --dry-run --json
 `,
 		mcpDescription:
-			"Rename an export and its import references, or provide position (zero-based UTF-16 offset inside an identifier) to rename one local binding and its resolved references. Position mode requires oldName to match, preserves shorthand/destructuring property keys, and refuses capture, duplicate or unsupported targets even with force. It supports local variables, parameters, functions, classes and types in the selected project; position cannot be combined with workspace. Omitting position preserves exported-name behavior, including import aliases and optional workspace propagation. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns structured edits, references, refusal codes, recovery status and any diagnostic delta.",
+			"Rename an export and its import references. Set propagate=true to rename unaliased consumer bindings, resolved references and named/local re-export chains in one selected project. Explicit aliases, including same-spelling aliases, retain their local/public names; an explicitly aliased root renames only its public name. Propagation refuses incomplete coverage, unsupported namespace/star/dynamic/import-type usage, unresolved or out-of-project local dependencies, captures and collisions even with force. It cannot be combined with position or workspace. Alternatively provide position (zero-based UTF-16 offset) for one local, non-exported binding; it preserves property keys and refuses unsupported targets. Omitting both options retains exported-name behavior, preserving consumer bindings and optional workspace scope. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns exact edits, references, refusal codes, recovery status and diagnostic delta.",
 	},
 	{
 		name: "undo",

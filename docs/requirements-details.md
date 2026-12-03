@@ -100,6 +100,8 @@ BATCH-005, UNDO-004, NAM-005, ANLY-003, ANLY-005, ANLY-006, CLI-002. Scan progre
 JSON and non-interactive stderr; CLI-004, CLI-005.
 Unforced inline conflicts precede all writes; INLN-003. Enabled exception recovery reports the
 original error and restoration outcome, settling pending writes first; ROLL-002, ROLL-003, ROLL-004.
+Propagated rename refuses incomplete coverage, semantic conflicts and stale inputs before writes;
+REN-011, REN-012, REN-016. Force does not override those boundaries.
 
 **Passive perspective**
 
@@ -112,6 +114,7 @@ ANLY-001, ANLY-002, ANLY-003, ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-008, 
 ANLY-011, ANLY-012, BARL-001, BARL-002, CLI-001, CLI-003, CLI-006, CLI-007.
 Declared subpath moves and inline output preserve package and execution semantics; MOVE-006,
 MOVE-007, INLN-001, INLN-002.
+Propagated rename previews expose every affected file, symbol and exact edit; REN-013.
 
 ## API Consumer
 
@@ -126,6 +129,8 @@ Invalid or empty batch input and unsafe undo attempts are rejected before mutati
 UNDO-004.
 Inline conflicts and exceptional mutation recovery share the refactor boundary; INLN-003,
 ROLL-002, ROLL-003, ROLL-004. Explicit MCP source selection survives execution; NAM-009, FIND-001.
+Propagated rename shares coverage, semantic and stale-input refusal across direct API calls;
+REN-011, REN-012, REN-016.
 
 **Passive perspective**
 
@@ -137,6 +142,7 @@ ANLY-002, ANLY-003, ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-008, ANLY-009, 
 ANLY-012, BARL-001, BARL-002.
 Move and inline outcomes preserve binding identity; MOVE-006, MOVE-007, INLN-001. Deferred
 literal re-export metadata remains observable without changing membership; EXPT-001 through EXPT-003.
+Propagated rename previews are exact across surfaces, and MCP defaults to preview; REN-013, REN-014.
 
 ## Entry
 
@@ -152,7 +158,7 @@ points are explicit.
 JOUR-001, UNDO-003, CFG-005, TRNS-003, BATCH-001, BATCH-006, NAM-001, NAM-003, NAM-004, AUDIT-001,
 AUDIT-002, AUDIT-003, AUDIT-004, ANLY-001, ANLY-002, ANLY-003, ANLY-004, ANLY-005, ANLY-006,
 ANLY-007, ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, BARL-002, CLI-003, CLI-004,
-CLI-005, CLI-006, CLI-007
+CLI-005, CLI-006, CLI-007, REN-013, REN-014
 
 **Decision or rationale**
 
@@ -177,10 +183,16 @@ reversals, while no-op and framework-reserved filenames remain unchanged.
 
 Privacy, consent, and trust boundaries
 
+**Scenario IDs**
+
+UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006, REN-011, REN-012
+
 **Reason or decision**
 
 Host filesystem failures, dirty-worktree boundaries, path-scoped index mutations, unsafe reversals,
 and executable-config trust must be visible; DR-003, DR-006, DR-007.
+Opted-in export propagation stays within one selected project and refuses incomplete or unsafe
+coverage without a force override; DR-016.
 
 ## Search and discovery
 
@@ -194,6 +206,17 @@ ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, FIND-001, EXPT-001, 
 Project configuration and configured source, output, framework-convention, package-entrypoint,
 stylesheet-asset, and module-reachability boundaries are discovered and applied.
 
+## Empty and first-run states
+
+**Scenario IDs**
+
+UNDO-005, CFG-006, BATCH-005, BATCH-007, REN-015
+
+**Reason or decision**
+
+Missing undo history and config are handled explicitly, and empty batches are rejected.
+An unchanged propagated export name succeeds without edits or applied history.
+
 ## concern-10
 
 Errors, degraded states, retry, and recovery
@@ -201,7 +224,7 @@ Errors, degraded states, retry, and recovery
 **Scenario IDs**
 
 UNDO-004, UNDO-005, MOVE-002, TIDY-001, TIDY-002, ROLL-001, BATCH-004, CLI-001, CLI-002,
-INLN-003, ROLL-002, ROLL-003, ROLL-004
+INLN-003, ROLL-002, ROLL-003, ROLL-004, REN-011, REN-012, REN-016
 
 **Reason or decision**
 
@@ -209,6 +232,7 @@ Mutating and reversal failures report truthfully, while the CLI distinguishes an
 stdout pipe from unexpected stream failures.
 Inline conflicts are refused before mutation. Recovery-enabled apply and closing-verifier
 exceptions preserve the original failure and actual restoration outcome after pending writes settle.
+Propagated rename refuses unknown coverage, semantic conflicts and changed inputs before writing.
 
 ## concern-11
 
@@ -226,7 +250,7 @@ Performance, freshness, and stale-data behavior
 **Scenario IDs**
 
 CFG-001, BATCH-002, BATCH-003, NAM-004, AUDIT-001, AUDIT-002, AUDIT-003, ANLY-001, ANLY-003,
-ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003
+ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003, REN-016
 
 **Reason or decision**
 
@@ -235,3 +259,4 @@ distinguishes authored structure from externally consumed entrypoints, generated
 bundler-owned assets, reachability terminates on unreachable cycles, incomplete package-entrypoint
 traces remain non-destructive, and interactive progress is throttled to avoid materially slowing
 scans.
+Every source input required by a propagation plan must still match before its first write.

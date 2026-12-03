@@ -6,6 +6,7 @@ export type OptionName =
 	| "dry-run"
 	| "project"
 	| "position"
+	| "propagate"
 	| "type"
 	| "prefer"
 	| "alias-prefer"

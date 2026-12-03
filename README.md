@@ -327,6 +327,17 @@ resect rename src/components/Button.tsx Button PrimaryButton --dry-run
 - Updates barrel file re-exports
 - Preserves import aliases (`import { Old as X }` → `import { New as X }`)
 
+Add `--propagate` to rename unaliased consumer bindings and their resolved references, following direct named re-exports and imported bindings exposed through local export lists. The default keeps consumer names by introducing aliases. Explicit aliases—including `Old as Old`—retain their local or public names in propagation mode. Renaming an explicitly aliased root export changes only its public name, leaving the private declaration intact.
+
+```bash
+resect rename src/api.ts fetchUser getUser --propagate --dry-run --json
+resect rename src/api.ts fetchUser getUser --propagate --journal
+```
+
+Propagation preserves type-only modifiers, unrelated shadows, property keys, comments and strings. It supports one named declaration or local export list in the selected project's TS/JS files; `--position` and `--workspace` cannot be combined with it. Default conversions, direct re-export roots, merged/overloaded or ambient/namespace declarations and dynamic-scope hazards are refused. Affected namespace imports, star/namespace re-exports, import-type queries (including semantic JavaScript JSDoc), module augmentations and dynamic/require/mock uses also refuse the complete operation. Pure side-effect imports and `require.resolve` paths stay unchanged. Computed module loads, malformed or unreadable selected files, unresolved local/alias imports and local dependencies outside the selected project prevent complete coverage and return a concrete file/reason without writes. `--force` cannot override these checks.
+
+Preview contains the exact complete edit plan. Captures and duplicate local/public names are checked before writes; every scanned source, project membership and module resolution is rechecked before applying, including imports previously classified as external. Library callers must reload a stale project configuration before retrying. An unchanged supported name produces no edits or history. The existing journal records every affected file for undo, and the shared verification/recovery policy applies to the whole operation, including forced-dirty rollback-disabled reporting.
+
 Use `--position <offset>` for a local variable, destructured binding, parameter (including catch parameters), non-exported function/class, type alias/interface, or type parameter. The offset is zero-based UTF-16, inside the identifier in either its declaration or a reference. `oldName` must match that binding. For example, the `count` parameter starts at offset 22 in `export function total(count: number) { return count + 1; }`:
 
 ```bash
@@ -338,7 +349,7 @@ Position mode preserves unrelated shadows, comments, strings, labels and propert
 
 The file must belong to the selected project and be TS/TSX or configured JS/JSX (including their module extensions). Position mode refuses `--workspace`, imported/exported bindings, members, parameter properties, ambient/namespace/enum declarations, merged/overloaded declarations, and top-level global-script bindings. It conservatively refuses files containing direct `eval` calls (including locally bound evaluators), `with`, catch/`var` binding aliases, or script block functions with ambiguous runtime bindings. Other nested script bindings are supported. Invalid identifiers, captures, duplicate bindings and stale plans return structured refusal codes before writes; `--force` cannot override them.
 
-The library exposes `executeRename(options, project, context?)`, returning the shared mutation outcome; pass a loaded `ProjectConfig` and `position` in `RenameOptions`. MCP accepts the same numeric `position` and defaults to preview. Existing `renameSymbol` callers retain exported-name behavior.
+The library exposes `executeRename(options, project, context?)`, returning the shared mutation outcome; pass a loaded `ProjectConfig` and either `position` or `propagate: true` in `RenameOptions`. MCP accepts the same options and defaults to preview. Existing `renameSymbol` callers retain exported-name behavior.
 
 ### `analyze <file>`
 
@@ -814,7 +825,7 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 | Tool | Description |
 |------|-------------|
 | `move` | Move a file and rewrite every import (relative, alias, cross-package barrel) |
-| `rename` | Rename an export and its imports, or a local binding selected by `position` |
+| `rename` | Rename an export, propagate through unaliased consumers, or select a local binding by `position` |
 | `undo` | Preview or restore the latest or a named journaled operation |
 | `alias` | Normalize import specifiers to `alias`, `relative`, or `shortest` style |
 | `inline` | Inline a pure re-export barrel, retargeting all importers to the canonical source |
@@ -946,6 +957,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--transform` | | Apply AST rewrites from a config during a move; takes a value: `--transform=.resect/transforms.js` |
 | `--batch` | | Apply move pairs from a JSON manifest using one shared project context |
 | `--position` | | Select a local rename target by zero-based UTF-16 source offset |
+| `--propagate` | | Rename unaliased consumers and named re-export chains in one project |
 | `--extensions` | | File-extension policy for rewritten specifiers: `preserve` or `explicit` |
 | `--type` | `-t` | Filter find results by type: `file`, `export`, or `all` |
 | `--prefer` | | Import-specifier strategy: `alias`, `relative`, or `shortest`. Required by `alias`; optional on `move`, where omitting it preserves each importer's existing style |

@@ -761,6 +761,7 @@ const MCP_PARITY_GAPS = {
 			"oldName",
 			"newName",
 			"position",
+			"propagate",
 			"project",
 			"workspace",
 			"dryRun",
@@ -897,6 +898,54 @@ test("registered rename accepts an optional integer position and defaults to pre
 	expect(report.renamedSymbol.position).toBe(input.position);
 	expect(report.edits.length).toBeGreaterThan(0);
 	expect(await Bun.file(input.file).text()).toBe(source);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
+
+test("[BDD:REN-014] registered propagation is boolean and defaults to no-write preview", async () => {
+	const schema = z.object(registeredSchema("rename"));
+	const required = { file: "source.ts", oldName: "foo", newName: "bar" };
+	expect(schema.parse(required)).not.toHaveProperty("propagate");
+	for (const propagate of ["true", 1, null]) {
+		expect(schema.safeParse({ ...required, propagate }).success).toBe(false);
+	}
+	const files = {
+		"source.ts": "export const foo = 1;",
+		"consumer.ts": 'import { foo } from "./source"; export const value = foo;',
+	};
+	const fixture = await makeProject({
+		name: "registered-propagation",
+		outsideRepo: true,
+		tsconfig: "bundler",
+		files,
+	});
+	const handler = REGISTERED_HANDLERS.get("rename");
+	if (!handler) {
+		throw new Error("Missing rename handler");
+	}
+	const report = parseMcpTextPayload<{
+		success: boolean;
+		dryRun: boolean;
+		renamedSymbol: { propagate: boolean };
+		edits: unknown[];
+	}>(
+		await handler(
+			schema.parse({
+				...required,
+				file: fixture.path("source.ts"),
+				propagate: true,
+				journal: true,
+			})
+		)
+	);
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(report.renamedSymbol.propagate).toBe(true);
+	expect(report.edits).toHaveLength(2);
+	for (const [file, content] of Object.entries(files)) {
+		expect(await Bun.file(fixture.path(file)).text()).toBe(content);
+	}
 	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
 		false
 	);

@@ -510,6 +510,29 @@ export function matchPathAlias(
 	return null;
 }
 
+/** Coverage checks must distinguish a missing configured alias from a package,
+ * including TypeScript's single wildcard in the middle of a pattern. */
+export function matchesConfiguredPathAlias(
+	specifier: string,
+	project: ProjectConfig
+): boolean {
+	for (const pattern of project.pathAliases.keys()) {
+		const wildcard = pattern.indexOf("*");
+		if (wildcard === -1) {
+			if (specifier === pattern) {
+				return true;
+			}
+		} else if (
+			specifier.length >= pattern.length - 1 &&
+			specifier.startsWith(pattern.slice(0, wildcard)) &&
+			specifier.endsWith(pattern.slice(wildcard + 1))
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /**
  * Update an aliased import specifier after a file move
  */

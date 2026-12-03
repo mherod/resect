@@ -1,6 +1,7 @@
 import path from "node:path";
 import { logger, printCommandResult } from "../cli-logger.ts";
 import ts from "../core/ast-utils.ts";
+import { mapConcurrent } from "../core/concurrency.ts";
 import { checkAllConflicts } from "../core/conflict-detection.ts";
 import {
 	compareDeclarations,
@@ -18,6 +19,11 @@ import {
 	type MutationPipelineDependencies,
 	runMutation,
 } from "../core/mutation-pipeline.ts";
+import {
+	type PropagationInput,
+	type PropagationScope,
+	validatePropagationInputs,
+} from "../core/rename-propagation-inventory.ts";
 import { normalizePath } from "../core/resolver.ts";
 import {
 	createFileContentsRollbackStrategy,
@@ -53,6 +59,10 @@ import {
 	shouldUsePlanningWorker,
 } from "./mutation-planning.ts";
 import { planRenameBinding, refusedBindingPlan } from "./rename-binding.ts";
+import {
+	planRenamePropagation,
+	refusedPropagationPlan,
+} from "./rename-propagation.ts";
 
 export interface RenameOptions extends MutatingCommandOptions {
 	file: string;
@@ -60,6 +70,8 @@ export interface RenameOptions extends MutatingCommandOptions {
 	newName: string;
 	/** Zero-based UTF-16 offset inside a local binding or reference. Omit for export mode. */
 	position?: number;
+	/** Rename unaliased consumers and named re-export chains in one project. */
+	propagate?: boolean;
 	json?: boolean;
 	verify?: boolean;
 }
@@ -71,6 +83,7 @@ export interface RenameResult {
 		oldName: string;
 		newName: string;
 		position?: number;
+		propagate?: boolean;
 	};
 	edits: StructuredEdit[];
 	updatedReferences: UpdatedReference[];
@@ -120,6 +133,42 @@ async function prepareBindingRename(
 		: planRenameBinding(...args);
 }
 
+async function prepareRenamePlan(
+	options: RenameOptions,
+	file: string,
+	project: ProjectConfig
+): Promise<RenamePlan | undefined> {
+	if (options.propagate) {
+		if (options.position !== undefined || options.workspace) {
+			return refusedPropagationPlan(file, options.oldName, options.newName, [
+				{
+					file,
+					code: "InvalidScope",
+					message:
+						"Propagation selects named exports in one project and cannot be combined with position or workspace scope.",
+				},
+			]);
+		}
+		const args: Parameters<typeof planRenamePropagation> = [
+			file,
+			options.oldName,
+			options.newName,
+			project,
+		];
+		return shouldUsePlanningWorker([project])
+			? runMutationPlanning({
+					kind: "rename-propagation",
+					args,
+					previewOnly: options.dryRun ?? false,
+					compactWrites: true,
+				})
+			: planRenamePropagation(...args);
+	}
+	return options.position === undefined
+		? undefined
+		: prepareBindingRename(options, file, options.position, project);
+}
+
 /** Shared CLI/MCP/library execution. Transport worktree policies remain explicit;
  * the mutation pipeline owns guards, verification, recovery and history. */
 export async function executeRename(
@@ -130,10 +179,7 @@ export async function executeRename(
 	const file = path.resolve(options.file);
 	const dryRun = options.dryRun ?? false;
 	const force = options.force ?? false;
-	const plan =
-		options.position === undefined
-			? undefined
-			: await prepareBindingRename(options, file, options.position, project);
+	const plan = await prepareRenamePlan(options, file, project);
 	const hasChanges =
 		plan === undefined || (plan.result.success && plan.result.edits.length > 0);
 	let appliedRename: RenameResult | undefined;
@@ -176,6 +222,7 @@ export async function executeRename(
 					file: path.relative(project.rootDir, file),
 					newName: options.newName,
 					oldName: options.oldName,
+					...(options.propagate ? { propagate: true } : {}),
 					...(options.position === undefined
 						? {}
 						: { position: options.position }),
@@ -209,6 +256,7 @@ export async function renameCommand(options: RenameOptions): Promise<void> {
 		project: projectArg,
 		workspace = false,
 		position,
+		propagate = false,
 	} = options;
 
 	const absolutePath = path.resolve(file);
@@ -217,7 +265,8 @@ export async function renameCommand(options: RenameOptions): Promise<void> {
 		project: projectArg,
 		searchPath: path.dirname(absolutePath),
 		targetFile: absolutePath,
-		workspace: workspace && position === undefined ? "projects" : "none",
+		workspace:
+			workspace && position === undefined && !propagate ? "projects" : "none",
 	});
 	if (!context) {
 		logger.error("Could not find tsconfig.json");
@@ -383,6 +432,8 @@ export async function renameSymbol(
 
 export interface RenamePlan {
 	result: RenameResult;
+	inputs?: PropagationInput[];
+	scope?: PropagationScope;
 	writes: {
 		file: string;
 		content?: string;
@@ -396,6 +447,29 @@ export interface RenamePlan {
 export async function applyRenamePlan(plan: RenamePlan): Promise<void> {
 	const rt = getRuntime();
 	const readWrite = createPlannedWriteReader(plan.result.edits);
+	if (plan.inputs && plan.scope) {
+		const stale = await validatePropagationInputs(plan.inputs, plan.scope);
+		if (stale) {
+			plan.result.success = false;
+			plan.result.errors.push(stale);
+			return;
+		}
+		await mapConcurrent(
+			plan.writes,
+			async (write) => {
+				try {
+					await rt.fs.writeFile(write.file, await readWrite(write));
+				} catch (error) {
+					throw new Error(
+						`Failed writing ${write.file}: ${error instanceof Error ? error.message : String(error)}`,
+						{ cause: error }
+					);
+				}
+			},
+			{ concurrency: 4 }
+		);
+		return;
+	}
 	let writeErrors = 0;
 	for (const write of plan.writes) {
 		if (write.source) {

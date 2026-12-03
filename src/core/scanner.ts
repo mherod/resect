@@ -278,6 +278,87 @@ function getCallReferenceType(
 	return null;
 }
 
+export interface ModuleUsage {
+	type: ReferenceType | "import-type" | "module-augmentation";
+	/** Absent for a computed module load, which cannot prove static coverage. */
+	specifier?: ts.StringLiteralLike;
+}
+
+/** Inspect module syntax without dropping unresolved or computed references.
+ * Consumers that require complete coverage must handle those states explicitly. */
+export function getModuleUsage(node: ts.Node): ModuleUsage | undefined {
+	if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
+		return { type: "module-augmentation", specifier: node.name };
+	}
+	if (ts.isJSDocImportTag(node)) {
+		return {
+			type: "import-type",
+			specifier: ts.isStringLiteralLike(node.moduleSpecifier)
+				? node.moduleSpecifier
+				: undefined,
+		};
+	}
+	if (ts.isImportDeclaration(node)) {
+		const clause = node.importClause;
+		const bindings = clause?.namedBindings;
+		let type: ReferenceType = "import-side-effect";
+		if (bindings) {
+			type = ts.isNamespaceImport(bindings)
+				? "import-namespace"
+				: "import-named";
+		} else if (clause) {
+			type = "import";
+		}
+		return {
+			type,
+			specifier: getDeclarationModuleSpecifier(node) ?? undefined,
+		};
+	}
+	if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+		let type: ReferenceType = "export-all";
+		if (node.exportClause) {
+			type = ts.isNamespaceExport(node.exportClause)
+				? "export-all-as"
+				: "export-from";
+		}
+		return {
+			type,
+			specifier: getDeclarationModuleSpecifier(node) ?? undefined,
+		};
+	}
+	if (
+		ts.isImportEqualsDeclaration(node) &&
+		ts.isExternalModuleReference(node.moduleReference)
+	) {
+		return {
+			type: "import-namespace",
+			specifier: getDeclarationModuleSpecifier(node) ?? undefined,
+		};
+	}
+	if (ts.isImportTypeNode(node)) {
+		const argument = ts.isLiteralTypeNode(node.argument)
+			? node.argument.literal
+			: undefined;
+		return {
+			type: "import-type",
+			specifier:
+				argument && ts.isStringLiteralLike(argument) ? argument : undefined,
+		};
+	}
+	if (ts.isCallExpression(node)) {
+		const type = getCallReferenceType(node);
+		if (type) {
+			const argument = node.arguments[0];
+			return {
+				type,
+				specifier:
+					argument && ts.isStringLiteralLike(argument) ? argument : undefined,
+			};
+		}
+	}
+	return undefined;
+}
+
 function extractMockCallReference(
 	node: ts.CallExpression,
 	sourceFile: ts.SourceFile,

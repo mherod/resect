@@ -1,3 +1,16 @@
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
+
+/** Keep retained metadata independent of a whole source string's backing store. */
+export function detachText(text: string): string {
+	return Buffer.from(text, "utf16le").toString("utf16le");
+}
+
+/** Fingerprint the complete UTF-16 snapshot, including lone surrogates. */
+export function hashPlannedContent(content: string): string {
+	return createHash("sha256").update(content, "utf16le").digest("hex");
+}
+
 /**
  * Represents a text change to be applied to a source file
  */

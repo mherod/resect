@@ -219,6 +219,16 @@ For case-only file renames on macOS/APFS, call `safeCaseRename()` for the two-st
 
 ## Rename AST extensions
 
+Propagation is opt-in through `executeRename({ propagate: true, ... })` and cannot
+combine with position or workspace scope. Keep its complete module inventory,
+original export identities and alias boundaries in the propagation core owners;
+the bounded binding validator owns local references, keys and capture checks.
+DO refuse the complete plan on unsupported affected edges, including semantic
+JavaScript JSDoc imports and module augmentations. Recheck supplied project
+membership, every scanned source and all resolution classifications before writes.
+An external import becoming local is stale too. Keep the legacy raw rename API
+and omitted/false propagation behavior unchanged.
+
 `src/commands/rename.ts` extends scanner coverage:
 
 - `nodeIntroducesShadow()` covers functions, arrows, methods, constructors, getters, and setters.

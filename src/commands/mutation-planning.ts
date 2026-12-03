@@ -1,5 +1,3 @@
-import { Buffer } from "node:buffer";
-import { createHash } from "node:crypto";
 import { logger } from "../cli-logger.ts";
 import { isAnalysisWorkerContext } from "../core/analysis-context.ts";
 import { resolveAnalysisEntrypoint } from "../core/analysis-entrypoint.ts";
@@ -9,6 +7,8 @@ import { isLargeProject } from "../core/project-scale.ts";
 import {
 	applyStructuredEdits,
 	createStructuredEdit,
+	detachText,
+	hashPlannedContent,
 	type StructuredEdit,
 } from "../core/text-changes.ts";
 import { bunRuntime, getRuntime } from "../runtime/index.ts";
@@ -18,6 +18,7 @@ import { buildMoveGraph } from "./move-workspace.ts";
 import { createMutationPlanningGraph } from "./mutation-graph.ts";
 import type { planRenameSymbol, RenamePlan } from "./rename.ts";
 import type { planRenameBinding } from "./rename-binding.ts";
+import type { planRenamePropagation } from "./rename-propagation.ts";
 
 const mutationWorkerUrl = resolveAnalysisEntrypoint(
 	"./mutation-worker.ts",
@@ -26,6 +27,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "rename-propagation";
+			args: Parameters<typeof planRenamePropagation>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "move";
 			args: Parameters<typeof planMoveModule>;
@@ -66,14 +73,10 @@ export function createCompactStructuredEdit(
 	const edit = createStructuredEdit(file, before, after);
 	if (edit) {
 		// UTF-16 round trips preserve lone surrogates as well as Unicode pairs.
-		edit.oldText = Buffer.from(edit.oldText, "utf16le").toString("utf16le");
-		edit.newText = Buffer.from(edit.newText, "utf16le").toString("utf16le");
+		edit.oldText = detachText(edit.oldText);
+		edit.newText = detachText(edit.newText);
 	}
 	return edit;
-}
-
-export function hashPlannedContent(content: string): string {
-	return createHash("sha256").update(content, "utf16le").digest("hex");
 }
 
 export class StalePlannedWriteError extends Error {
@@ -129,7 +132,10 @@ export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "move" }>
 ): Promise<MoveModulePlan>;
 export function runMutationPlanning(
-	job: Extract<MutationPlanningJob, { kind: "rename" | "rename-binding" }>
+	job: Extract<
+		MutationPlanningJob,
+		{ kind: "rename" | "rename-binding" | "rename-propagation" }
+	>
 ): Promise<RenamePlan>;
 export async function runMutationPlanning(
 	job: MutationPlanningJob
@@ -159,7 +165,7 @@ export async function runMutationPlanning(
 export async function loadMutationPlanningGraphs(
 	job: MutationPlanningJob
 ): Promise<DependencyGraph[]> {
-	if (job.kind === "rename-binding") {
+	if (job.kind === "rename-binding" || job.kind === "rename-propagation") {
 		return [];
 	}
 	const project = job.kind === "move" ? job.args[2] : job.args[3];

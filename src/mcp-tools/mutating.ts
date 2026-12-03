@@ -294,6 +294,7 @@ export async function renameTool(args: {
 	oldName: string;
 	newName: string;
 	position?: number;
+	propagate?: boolean;
 	project?: string;
 	workspace?: boolean;
 	dryRun: boolean;
@@ -308,7 +309,9 @@ export async function renameTool(args: {
 		searchPath: path.dirname(absolutePath),
 		targetFile: absolutePath,
 		workspace:
-			args.workspace && args.position === undefined ? "projects" : "none",
+			args.workspace && args.position === undefined && !args.propagate
+				? "projects"
+				: "none",
 	});
 	if (!context) {
 		return tsconfigNotFound(absolutePath);

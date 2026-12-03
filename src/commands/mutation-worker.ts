@@ -2,6 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { logger } from "../cli-logger.ts";
 import { withAnalysisWorkerContext } from "../core/analysis-context.ts";
 import { clearGraphCache, getGraphSyntaxFile } from "../core/graph.ts";
+import { MUTATION_SYNTAX_BATCH_SIZE } from "../core/project-scale.ts";
 import { getRuntime } from "../runtime/index.ts";
 import { planMoveModule } from "./move-module-plan.ts";
 import type {
@@ -12,8 +13,7 @@ import type {
 import { loadMutationPlanningGraphs } from "./mutation-planning.ts";
 import { planRenameSymbol } from "./rename.ts";
 import { planRenameBinding } from "./rename-binding.ts";
-
-const MUTATION_SYNTAX_BATCH_SIZE = 16;
+import { planRenamePropagation } from "./rename-propagation.ts";
 
 function createSyntaxReader(): typeof getGraphSyntaxFile {
 	let parsedFiles = 0;
@@ -66,6 +66,10 @@ async function createPlan(
 	const plan = await createJobPlan(job);
 	if (job.previewOnly) {
 		plan.writes.length = 0;
+		if ("inputs" in plan) {
+			plan.inputs = undefined;
+			plan.scope = undefined;
+		}
 		if ("movedContent" in plan) {
 			plan.movedContent = undefined;
 			plan.writeTargets = undefined;
@@ -101,6 +105,8 @@ async function createJobPlan(job: MutationWorkerJob) {
 			return planRenameSymbol(...job.args);
 		case "rename-binding":
 			return planRenameBinding(...job.args);
+		case "rename-propagation":
+			return planRenamePropagation(...job.args);
 		default: {
 			const exhaustive: never = job;
 			return exhaustive;

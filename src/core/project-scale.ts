@@ -8,6 +8,9 @@
  */
 export const LARGE_PROJECT_SOURCE_FILES = 2048;
 
+/** Reclaim disposable mutation syntax at the same cadence in every planner. */
+export const MUTATION_SYNTAX_BATCH_SIZE = 16;
+
 let largeProjectSourceFiles = LARGE_PROJECT_SOURCE_FILES;
 
 /** Internal test seam; `undefined` restores the default threshold. */

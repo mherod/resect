@@ -210,7 +210,13 @@ export function registerMutationTools(server: McpServer): void {
 					.nonnegative()
 					.optional()
 					.describe(
-						"Zero-based UTF-16 offset inside a local binding or reference identifier. Omit for exported-name mode; cannot be combined with workspace"
+						"Zero-based UTF-16 offset inside a local binding or reference identifier. Omit for exported-name mode; cannot be combined with workspace or propagate"
+					),
+				propagate: z
+					.boolean()
+					.optional()
+					.describe(
+						"Rename unaliased consumers and named re-export chains in the selected project, preserving deliberate aliases (default false). Cannot be combined with position or workspace. Incomplete coverage refuses the whole operation"
 					),
 				project: z
 					.string()
@@ -257,6 +263,7 @@ export function registerMutationTools(server: McpServer): void {
 			oldName,
 			newName,
 			position,
+			propagate,
 			project,
 			workspace,
 			dryRun,
@@ -272,6 +279,7 @@ export function registerMutationTools(server: McpServer): void {
 					oldName,
 					newName,
 					position,
+					propagate: propagate ?? false,
 					project,
 					workspace: workspace ?? false,
 					dryRun: dryRun ?? true,

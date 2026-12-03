@@ -14,6 +14,7 @@ export type RenameRefusalCode =
 	| "AmbiguousTarget"
 	| "NameConflict"
 	| "OverlappingEdits"
+	| "IncompleteCoverage"
 	| "StaleSource";
 
 export interface RenameRefusal {
@@ -35,6 +36,12 @@ interface IdentifierIdentity {
 	text: string;
 	declarations: string[];
 	selected: boolean;
+}
+
+interface RenameTarget {
+	identifier: ts.Identifier;
+	symbol: ts.Symbol;
+	declaration: ts.Declaration;
 }
 
 type DeclarationMeaning = "type" | "value" | "both";
@@ -70,8 +77,8 @@ function isLexicalIdentifier(node: ts.Identifier): boolean {
 		(ts.isBindingElement(parent) && parent.propertyName === node) ||
 		(ts.isImportSpecifier(parent) && parent.propertyName === node) ||
 		(ts.isExportSpecifier(parent) &&
-			parent.name === node &&
-			parent.propertyName !== undefined) ||
+			(parent.parent.parent.moduleSpecifier !== undefined ||
+				(parent.name === node && parent.propertyName !== undefined))) ||
 		((ts.isLabeledStatement(parent) ||
 			ts.isBreakStatement(parent) ||
 			ts.isContinueStatement(parent)) &&
@@ -99,9 +106,13 @@ function identifierSymbol(
 	checker: ts.TypeChecker
 ): ts.Symbol | undefined {
 	const parent = parentOf(node);
-	return parent && ts.isShorthandPropertyAssignment(parent)
-		? checker.getShorthandAssignmentValueSymbol(parent)
-		: checker.getSymbolAtLocation(node);
+	if (parent && ts.isShorthandPropertyAssignment(parent)) {
+		return checker.getShorthandAssignmentValueSymbol(parent);
+	}
+	if (parent && ts.isExportSpecifier(parent)) {
+		return checker.getExportSpecifierLocalTargetSymbol(parent);
+	}
+	return checker.getSymbolAtLocation(node);
 }
 
 function declarationMeaning(declaration: ts.Declaration): DeclarationMeaning {
@@ -164,12 +175,15 @@ function supportedDeclaration(declaration: ts.Declaration): boolean {
 	);
 }
 
-function hasForbiddenContainer(declaration: ts.Declaration): boolean {
+function hasForbiddenContainer(
+	declaration: ts.Declaration,
+	moduleBinding = false
+): boolean {
 	let node: ts.Node | undefined = declaration;
 	while (node) {
 		if (
 			ts.isModuleDeclaration(node) ||
-			ts.isEnumDeclaration(node) ||
+			(!moduleBinding && ts.isEnumDeclaration(node)) ||
 			hasModifier(node, ts.SyntaxKind.DeclareKeyword)
 		) {
 			return true;
@@ -364,7 +378,7 @@ function declarationKeys(
 function snapshotIdentifiers(
 	source: ts.SourceFile,
 	checker: ts.TypeChecker,
-	target: ts.Symbol
+	target: ts.Symbol | undefined
 ): IdentifierIdentity[] {
 	const identities: IdentifierIdentity[] = [];
 	const visit = (node: ts.Node) => {
@@ -374,7 +388,7 @@ function snapshotIdentifiers(
 				start: node.getStart(source),
 				text: node.text,
 				declarations: declarationKeys(symbol, source, (position) => position),
-				selected: symbol === target,
+				selected: target !== undefined && symbol === target,
 			});
 		}
 		ts.forEachChild(node, visit);
@@ -482,7 +496,8 @@ function renameChanges(
 	source: ts.SourceFile,
 	target: ts.Symbol,
 	checker: ts.TypeChecker,
-	newName: string
+	newName: string,
+	moduleBinding: boolean
 ): RenameChange[] | undefined {
 	const changes: RenameChange[] = [];
 	const identifiers = lexicalIdentifierIndex(source);
@@ -503,11 +518,19 @@ function renameChanges(
 		) {
 			return undefined;
 		}
+		const parent = parentOf(node);
+		const unaliasedModuleBinding =
+			moduleBinding &&
+			parent &&
+			(ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) &&
+			!parent.propertyName;
+		const prefix = unaliasedModuleBinding ? "" : (location.prefixText ?? "");
+		const suffix = unaliasedModuleBinding ? "" : (location.suffixText ?? "");
 		changes.push({
 			start,
 			end: start + length,
-			newText: `${location.prefixText ?? ""}${newName}${location.suffixText ?? ""}`,
-			identifierOffset: location.prefixText?.length ?? 0,
+			newText: `${prefix}${newName}${suffix}`,
+			identifierOffset: prefix.length,
 		});
 	}
 	return changes.sort((left, right) => left.start - right.start);
@@ -551,10 +574,52 @@ export function planLexicalRename(
 	newName: string,
 	compilerOptions: ts.CompilerOptions
 ): LexicalRenamePlan {
+	return planBindingRename(
+		filePath,
+		content,
+		position,
+		oldName,
+		newName,
+		compilerOptions
+	);
+}
+
+/** Validate one module's binding and public-name edits without loading its
+ * dependencies. The propagation inventory owns cross-file coverage. */
+export function planModuleBindingRename(
+	filePath: string,
+	content: string,
+	oldName: string,
+	newName: string,
+	compilerOptions: ts.CompilerOptions,
+	request: { position?: number; changes: TextChange[] }
+): LexicalRenamePlan {
+	return planBindingRename(
+		filePath,
+		content,
+		request.position,
+		oldName,
+		newName,
+		compilerOptions,
+		request.changes
+	);
+}
+
+function planBindingRename(
+	filePath: string,
+	content: string,
+	position: number | undefined,
+	oldName: string,
+	newName: string,
+	compilerOptions: ts.CompilerOptions,
+	moduleChanges?: TextChange[]
+): LexicalRenamePlan {
 	if (
-		!Number.isSafeInteger(position) ||
-		position < 0 ||
-		position >= content.length
+		(position !== undefined || moduleChanges === undefined) &&
+		(position === undefined ||
+			!Number.isSafeInteger(position) ||
+			position < 0 ||
+			position >= content.length)
 	) {
 		return refusal(
 			"InvalidPosition",
@@ -570,19 +635,190 @@ export function planLexicalRename(
 		compilerOptions
 	);
 	try {
-		return planInScope(scope, filePath, content, position, oldName, newName);
+		return planInScope(
+			scope,
+			filePath,
+			content,
+			position,
+			oldName,
+			newName,
+			moduleChanges
+		);
 	} finally {
 		scope.service.dispose();
 	}
+}
+
+function selectRenameTarget(
+	source: ts.SourceFile,
+	checker: ts.TypeChecker,
+	position: number,
+	oldName: string,
+	moduleBinding: boolean
+): RenameTarget | RenameRefusal {
+	const selected = identifierAt(source, position);
+	if (!selected) {
+		return {
+			code: "InvalidPosition",
+			message: "Position does not select an identifier token.",
+		};
+	}
+	if (!isLexicalIdentifier(selected)) {
+		return {
+			code: "UnsupportedTarget",
+			message:
+				"The selected token is a property name or label, not a lexical binding.",
+		};
+	}
+	if (selected.text !== oldName) {
+		return {
+			code: "NameMismatch",
+			message: `Position selects "${selected.text}", not "${oldName}".`,
+		};
+	}
+	const symbol = identifierSymbol(selected, checker);
+	const declarations = symbol?.declarations ?? [];
+	if (!symbol || declarations.length === 0) {
+		return {
+			code: "UnresolvedTarget",
+			message: "The selected identifier has no resolvable local declaration.",
+		};
+	}
+	if (declarations.length !== 1) {
+		return {
+			code: "AmbiguousTarget",
+			message:
+				"Merged and overloaded declarations are not supported by binding rename.",
+		};
+	}
+	const declaration = declarations[0];
+	if (
+		!declaration ||
+		source.isDeclarationFile ||
+		!(
+			supportedDeclaration(declaration) ||
+			(moduleBinding &&
+				(ts.isImportSpecifier(declaration) ||
+					ts.isEnumDeclaration(declaration)))
+		) ||
+		hasForbiddenContainer(declaration, moduleBinding) ||
+		isGlobalScriptBinding(declaration, source) ||
+		(!moduleBinding && isExported(symbol, source, checker)) ||
+		hasUnsafeScope(source)
+	) {
+		return {
+			code: "UnsupportedTarget",
+			message: moduleBinding
+				? "Propagation requires an unambiguous module binding without ambient, namespace or dynamic-scope hazards."
+				: "Position rename requires a local, non-exported lexical binding without ambient, global-script or dynamic-scope hazards.",
+		};
+	}
+	return { identifier: selected, symbol, declaration };
+}
+
+function bindingChanges(
+	scope: ReturnType<typeof createFileScopeLanguageService>,
+	source: ts.SourceFile,
+	checker: ts.TypeChecker,
+	target: RenameTarget,
+	newName: string,
+	moduleBinding: boolean
+): RenameChange[] | RenameRefusal {
+	const info = scope.service.getRenameInfo(
+		source.fileName,
+		target.identifier.getStart(source),
+		{}
+	);
+	if (!info.canRename) {
+		return { code: "UnsupportedTarget", message: info.localizedErrorMessage };
+	}
+	const locations = scope.service.findRenameLocations(
+		source.fileName,
+		target.identifier.getStart(source),
+		false,
+		false,
+		{ providePrefixAndSuffixTextForRename: true }
+	);
+	const changes =
+		locations &&
+		renameChanges(
+			locations,
+			source,
+			target.symbol,
+			checker,
+			newName,
+			moduleBinding
+		);
+	if (!changes?.length) {
+		return {
+			code: "UnsupportedTarget",
+			message:
+				"Compiler rename locations do not describe one local lexical binding.",
+		};
+	}
+	return changes;
+}
+
+function moduleNameChanges(
+	source: ts.SourceFile,
+	checker: ts.TypeChecker,
+	changes: TextChange[],
+	oldName: string,
+	newName: string
+): RenameChange[] | RenameRefusal {
+	for (const change of changes) {
+		const node = identifierAt(source, change.start);
+		const parent = node && parentOf(node);
+		if (
+			node?.getStart(source) !== change.start ||
+			node.getEnd() !== change.end ||
+			node.text !== oldName ||
+			change.newText !== newName ||
+			!parent ||
+			!(
+				(ts.isImportSpecifier(parent) && parent.propertyName === node) ||
+				(ts.isExportSpecifier(parent) &&
+					(parent.parent.parent.moduleSpecifier !== undefined ||
+						(parent.name === node && parent.propertyName !== undefined)))
+			)
+		) {
+			return {
+				code: "UnsupportedTarget",
+				message:
+					"A module edit does not select an exact imported or exported name.",
+			};
+		}
+		if (ts.isExportSpecifier(parent) && !parent.parent.parent.moduleSpecifier) {
+			const declarations =
+				checker.getExportSpecifierLocalTargetSymbol(parent)?.declarations;
+			if (
+				declarations?.length !== 1 ||
+				!declarations[0] ||
+				!(
+					supportedDeclaration(declarations[0]) ||
+					ts.isEnumDeclaration(declarations[0])
+				) ||
+				hasForbiddenContainer(declarations[0], true)
+			) {
+				return {
+					code: "AmbiguousTarget",
+					message:
+						"The public alias must refer to one supported local declaration.",
+				};
+			}
+		}
+	}
+	return changes.map((change) => ({ ...change, identifierOffset: 0 }));
 }
 
 function planInScope(
 	scope: ReturnType<typeof createFileScopeLanguageService>,
 	filePath: string,
 	content: string,
-	position: number,
+	position: number | undefined,
 	oldName: string,
-	newName: string
+	newName: string,
+	moduleChanges?: TextChange[]
 ): LexicalRenamePlan {
 	const program = scope.service.getProgram();
 	const source = program?.getSourceFile(filePath);
@@ -592,84 +828,58 @@ function planInScope(
 	) {
 		return refusal(
 			"InvalidSource",
-			"The selected file must parse successfully before lexical renaming."
+			"The selected file must parse successfully before binding renaming."
 		);
 	}
-	const selected = identifierAt(source, position);
-	if (!selected) {
-		return refusal(
-			"InvalidPosition",
-			"Position does not select an identifier token."
-		);
-	}
-	if (!isLexicalIdentifier(selected)) {
+	if (source.isDeclarationFile || hasUnsafeScope(source)) {
 		return refusal(
 			"UnsupportedTarget",
-			"The selected token is a property name or label, not a lexical binding."
-		);
-	}
-	if (selected.text !== oldName) {
-		return refusal(
-			"NameMismatch",
-			`Position selects "${selected.text}", not "${oldName}".`
+			"Ambient files and dynamic-scope hazards are not supported by binding rename."
 		);
 	}
 	const checker = program.getTypeChecker();
-	const symbol = identifierSymbol(selected, checker);
-	const declarations = symbol?.declarations ?? [];
-	if (!symbol || declarations.length === 0) {
-		return refusal(
-			"UnresolvedTarget",
-			"The selected identifier has no resolvable local declaration."
-		);
+	const target =
+		position === undefined
+			? undefined
+			: selectRenameTarget(
+					source,
+					checker,
+					position,
+					oldName,
+					moduleChanges !== undefined
+				);
+	if (target && "code" in target) {
+		return { changes: [], error: target };
 	}
-	if (declarations.length !== 1) {
-		return refusal(
-			"AmbiguousTarget",
-			"Merged and overloaded declarations are not supported by position rename."
-		);
+	const local = target
+		? bindingChanges(
+				scope,
+				source,
+				checker,
+				target,
+				newName,
+				moduleChanges !== undefined
+			)
+		: [];
+	if (!Array.isArray(local)) {
+		return { changes: [], error: local };
 	}
-	const declaration = declarations[0];
-	if (
-		!declaration ||
-		source.isDeclarationFile ||
-		!supportedDeclaration(declaration) ||
-		hasForbiddenContainer(declaration) ||
-		isGlobalScriptBinding(declaration, source) ||
-		isExported(symbol, source, checker) ||
-		hasUnsafeScope(source)
-	) {
-		return refusal(
-			"UnsupportedTarget",
-			"Position rename requires a local, non-exported lexical binding without ambient, global-script or dynamic-scope hazards."
-		);
-	}
-	const info = scope.service.getRenameInfo(
-		filePath,
-		selected.getStart(source),
-		{}
+	const foreign = moduleNameChanges(
+		source,
+		checker,
+		moduleChanges ?? [],
+		oldName,
+		newName
 	);
-	if (!info.canRename) {
-		return refusal("UnsupportedTarget", info.localizedErrorMessage);
+	if (!Array.isArray(foreign)) {
+		return { changes: [], error: foreign };
 	}
 	if (oldName === newName) {
 		return { changes: [] };
 	}
-	const locations = scope.service.findRenameLocations(
-		filePath,
-		selected.getStart(source),
-		false,
-		false,
-		{ providePrefixAndSuffixTextForRename: true }
+	const changes = [...local, ...foreign].sort(
+		(left, right) => left.start - right.start
 	);
-	const changes =
-		locations && renameChanges(locations, source, symbol, checker, newName);
-	if (!changes?.length) {
-		return refusal(
-			"UnsupportedTarget",
-			"Compiler rename locations do not describe one local lexical binding."
-		);
-	}
 	let previousEnd = -1;
 	for (const change of changes) {
 		if (change.start < previousEnd) {
@@ -677,17 +887,44 @@ function planInScope(
 		}
 		previousEnd = change.end;
 	}
-	const identities = snapshotIdentifiers(source, checker, symbol);
+	return validateChanges(
+		scope,
+		content,
+		program,
+		source,
+		target,
+		changes,
+		newName
+	);
+}
+
+function validateChanges(
+	scope: ReturnType<typeof createFileScopeLanguageService>,
+	content: string,
+	program: ts.Program,
+	source: ts.SourceFile,
+	target: RenameTarget | undefined,
+	changes: RenameChange[],
+	newName: string
+): LexicalRenamePlan {
+	const identities = snapshotIdentifiers(
+		source,
+		program.getTypeChecker(),
+		target?.symbol
+	);
 	const baseline = diagnosticKeys(
 		program.getSemanticDiagnostics(source),
 		(offset) => offset
 	);
-	const targetKey = declarationKeys(symbol, source, (offset) => offset)[0];
-	const meaning = declarationMeaning(declaration);
+	const targetKey = declarationKeys(
+		target?.symbol,
+		source,
+		(offset) => offset
+	)[0];
 	const mapping = positionMapping(changes);
 	scope.update(applyTextChanges(content, changes));
 	const updatedProgram = scope.service.getProgram();
-	const updated = updatedProgram?.getSourceFile(filePath);
+	const updated = updatedProgram?.getSourceFile(source.fileName);
 	if (
 		!(updatedProgram && updated) ||
 		updatedProgram.getSyntacticDiagnostics(updated).length > 0
@@ -698,16 +935,20 @@ function planInScope(
 		);
 	}
 	const updatedChecker = updatedProgram.getTypeChecker();
-	const updatedTarget = identifierAt(
-		updated,
-		mapping.forward(selected.getStart(source))
-	);
+	const updatedTarget =
+		target &&
+		identifierAt(updated, mapping.forward(target.identifier.getStart(source)));
 	const updatedSymbol =
 		updatedTarget && identifierSymbol(updatedTarget, updatedChecker);
 	const merged = updatedSymbol?.declarations?.some(
 		(item) =>
 			`${item.kind}:${mapping.backward(item.getStart(updated))}` !==
-				targetKey && meaningsOverlap(declarationMeaning(item), meaning)
+				targetKey &&
+			target !== undefined &&
+			meaningsOverlap(
+				declarationMeaning(item),
+				declarationMeaning(target.declaration)
+			)
 	);
 	if (
 		hasUnsafeScope(updated) ||

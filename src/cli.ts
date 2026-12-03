@@ -54,6 +54,7 @@ Options:
   --journal         Record the applied operation for a later resect undo
   -p, --project     Path to project directory or tsconfig.json
   --position <offset>  Select a rename binding by zero-based UTF-16 offset
+  --propagate       Rename unaliased consumers and named re-export chains
   -t, --type        Filter type for find command (file, export, all)
   --prefer          Strategy for alias command (alias, relative, shortest)
   --rename-specifier  Rewrite exact import specifier pairs: <from>=<to> (repeatable)

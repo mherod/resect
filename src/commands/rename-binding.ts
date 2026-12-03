@@ -5,13 +5,10 @@ import {
 	type RenameRefusal,
 } from "../core/lexical-rename.ts";
 import { normalizePath } from "../core/resolver.ts";
-import { applyTextChanges } from "../core/text-changes.ts";
+import { applyTextChanges, hashPlannedContent } from "../core/text-changes.ts";
 import { getRuntime } from "../runtime/index.ts";
 import type { ProjectConfig } from "../types.ts";
-import {
-	createCompactStructuredEdit,
-	hashPlannedContent,
-} from "./mutation-planning.ts";
+import { createCompactStructuredEdit } from "./mutation-planning.ts";
 import type { RenamePlan } from "./rename.ts";
 
 export function refusedBindingPlan(

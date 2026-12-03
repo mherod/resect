@@ -21,7 +21,7 @@ findings, quiet CLI termination when a downstream stdout consumer closes normall
 liveness for long file scans without changing machine-readable or non-interactive output. It also
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
-position-selected lexical bindings, and
+position-selected lexical bindings, opted-in export rename propagation, and
 deferred literal re-export provenance. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
@@ -75,6 +75,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-041 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/296 | Successful extraction history, recoverable targets, and exact previews |
 | SRC-042 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/284 | Typed parent-hook props and refusal to move hook calls |
 | SRC-043 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/285 | Position-selected lexical rename with binding and property-key safety |
+| SRC-044 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/286 | Opted-in export propagation with preserved aliases and complete safe coverage |
 
 ## Delivery and Decision Register
 
@@ -95,6 +96,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-013 | Journal successful extractions only when every changed path is recoverable. | DECIDED | V1 | SRC-041 | The owner changes extraction recovery or the Git-backed history contract. |
 | DR-014 | Pass parent hook results as props; keep hook calls in place. | DECIDED | V1 | SRC-042 | The owner authorizes moving hook calls. |
 | DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
+| DR-016 | Propagate within one selected project; preserve explicit aliases and refuse incomplete coverage. | DECIDED | V1 | SRC-044 | The owner expands propagation scope or alias policy. |
 
 ## User Roles
 
@@ -139,6 +141,8 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Extraction recovery | JOUR-005, JOUR-006, EXTR-001, UNDO-001, UNDO-003, UNDO-004, ROLL-001 | Preview and refusal preserve files; recorded successes restore prior contents and created-file absence. |
 | Parent hook extraction | EXTR-002, EXTR-003, EXTR-004 | Extracted children retain parent bindings; hook calls stay in the parent and unsafe selections refuse. |
 | Lexical rename | REN-002, REN-003, REN-004, REN-005, REN-006, REN-007, JOUR-001, UNDO-001, ROLL-001 | Selection, preview, apply, refusal, no-op, and recovery retain binding identity. |
+| Export propagation | REN-008, REN-009, REN-010, REN-013, REN-014, REN-015 | Opt-in selection, exact preview, apply and no-op preserve binding and alias identity. |
+| Propagation refusal and recovery | REN-011, REN-012, REN-016, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery retain their policies. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
 | Inline and subpath exit | MOVE-006, MOVE-007, MOVE-008, INLN-001, INLN-002 | Applied and preview results preserve binding identity and declared package boundaries. |
@@ -151,12 +155,12 @@ operation history, and verification boundaries but has no account, tenant, or re
 |---|---|---|---|
 | Accessibility and keyboard or assistive-technology equivalence | N/A | — | Text CLI and structured API only; no graphical interaction in baseline; DR-002; XC-NA-001. |
 | Localisation, time, and timezone | N/A | — | No locale-sensitive display or time-driven transition; journal timestamps are machine-readable operation metadata; DR-002, DR-006; XC-NA-002. |
-| Privacy, consent, and trust boundaries | APPLIES | UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006 | [Details](docs/requirements-details.md#concern-3) |
+| Privacy, consent, and trust boundaries | APPLIES | [Details](docs/requirements-details.md#concern-3) | [Details](docs/requirements-details.md#concern-3) |
 | Security, session expiry or revocation, and abuse | APPLIES | TRNS-003 | Transform configs execute with host process privileges, so the consumer is warned before execution; SRC-009, DR-003. |
 | Audit and accountability | APPLIES | JOUR-001, JOUR-003, JOUR-004, JOUR-005 | Opt-in history records retained changes and reports recording failures; SRC-011, SRC-040; DR-006, DR-012. |
 | Notifications and communication preferences | N/A | — | No notification channel or preference model; DR-002; XC-NA-005. |
 | Search and discovery | APPLIES | [Details](docs/requirements-details.md#search-and-discovery) | [Details](docs/requirements-details.md#search-and-discovery) |
-| Empty and first-run states | APPLIES | UNDO-005, CFG-006, BATCH-005, BATCH-007 | Missing undo history and config are handled explicitly, and empty batches are rejected. |
+| Empty and first-run states | APPLIES | [Details](docs/requirements-details.md#empty-and-first-run-states) | [Details](docs/requirements-details.md#empty-and-first-run-states) |
 | Limits, quotas, and upgrade or denial behavior | APPLIES | JOUR-002 | Local operation history has a fixed retention limit without a plan or upgrade model; DR-006. |
 | Errors, degraded states, retry, and recovery | APPLIES | [Details](docs/requirements-details.md#concern-10) | [Details](docs/requirements-details.md#concern-10) |
 | Persistence, interruption, and re-entry | APPLIES | JOUR-001, UNDO-001, UNDO-002, MOVE-005, TIDY-002, ROLL-001, BATCH-008 | [Details](docs/requirements-details.md#concern-11) |
@@ -250,67 +254,159 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### REN-002 — Refactor Consumer — Rename one position-selected lexical binding
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
 
 **Given** a position identifies one supported local variable, destructured binding, parameter, or non-exported function, class, or type in the selected project
 **When** a Refactor Consumer applies a valid rename to that binding
 **Then** the binding and its resolved references use the new name
 **And** distinct or shadowed bindings retain their names
 
-> **Fidelity note — MISSING:** Search performed: rename command, registry, MCP registration, and tests at 722a2e0. No evidence found: position-selected lexical rename.
-
 ### REN-003 — Refactor Consumer — Preserve property keys during a lexical rename
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
 
 **Given** a selected lexical binding occurs in shorthand object or destructuring syntax alongside unrelated names and text
 **When** a Refactor Consumer applies a rename to that binding
 **Then** the existing property keys are preserved through explicit binding names where needed
 **And** unrelated properties, labels, comments, and strings remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename planning and shorthand handling at 722a2e0. No evidence found: property-preserving position-selected lexical rename.
-
 ### REN-004 — Refactor Consumer — Refuse an unsafe lexical rename before writing
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
 
 **Given** a lexical target is unresolved, ambiguous, or unsupported, or its requested name would be invalid, capture another binding, duplicate a binding, or overlap edits
 **When** a Refactor Consumer requests that position-selected rename, including with force
 **Then** the result returns a specific structured refusal
 **And** project files and applied operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename target and conflict validation at 722a2e0. No evidence found: position-based lexical target and capture validation.
-
 ### REN-005 — Refactor Consumer — Preview exact lexical rename edits
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
 
 **Given** a position identifies a supported lexical binding with a valid new name
 **When** a Refactor Consumer previews its rename
 **Then** the result contains the exact planned edits for that binding and its references
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename preview and public surfaces at 722a2e0. No evidence found: exact position-selected lexical rename previews.
-
 ### REN-006 — Refactor Consumer — Treat an unchanged lexical name as a no-op
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-043
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
 
 **Given** a supported position-selected binding already has the requested new name
 **When** a Refactor Consumer requests its rename
 **Then** the result succeeds with no edits
 **And** project files and operation history remain unchanged
 
-> **Fidelity note — MISSING:** Search performed: rename execution and tests at 722a2e0. No evidence found: successful position-selected lexical no-op handling.
-
 ### REN-007 — Refactor Consumer — Retain exported-name rename as the default
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-043, SRC-044
 
-**Given** a Refactor Consumer supplies the existing file, old name, and new name without a position selector
+**Given** a Refactor Consumer supplies the existing file, old name, and new name without a position selector or propagation opt-in
 **When** the consumer requests the rename through the CLI, MCP, or library
 **Then** the existing exported-name rename behavior remains available
 **And** consumer-local aliases retain their existing default preservation behavior
+
+## Feature: Export Rename Propagation
+
+### REN-008 — Refactor Consumer — Propagate a named export through unaliased consumers
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** one named export has completely resolved supported consumers within the selected project's declared source files
+**When** a Refactor Consumer applies a valid rename with propagation enabled
+**Then** its declaration, unaliased imports and references, and unaliased named re-export chains use the new name, including imported bindings passed through local export lists
+**And** type-only and mixed type/value semantics are preserved
+**And** distinct bindings, property keys, comments and strings remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts and rename tests at a0b350c. No evidence found: opted-in consumer-binding propagation.
+
+### REN-009 — Refactor Consumer — Preserve deliberate consumer aliases during propagation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** a supported consumer imports or re-exports the selected name with an explicit alias, including an alias with the same spelling
+**When** a Refactor Consumer propagates the source export rename
+**Then** the underlying imported name changes while the deliberate local or public alias retains its name
+**And** references and downstream consumers of that preserved alias retain their names
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts#updateImportReferences at a0b350c. No evidence found: alias-stopping propagation plans.
+
+### REN-010 — Refactor Consumer — Rename an aliased root export without renaming its private binding
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** the selected source exposes a local binding under an explicit public export alias
+**When** a Refactor Consumer propagates a rename of that public export
+**Then** the public export and its supported unaliased consumer chain use the new name
+**And** the source's private binding and its local references retain their names
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts#findExport and rename planning at a0b350c. No evidence found: propagated root-alias rename.
+
+### REN-011 — Refactor Consumer — Refuse incomplete or unsupported propagation coverage
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** a propagation target or scope is unsupported, or a required consumer edge is unresolved, unsupported, malformed, skipped or outside the selected project
+**When** a Refactor Consumer requests propagation, including with force
+**Then** the entire operation refuses with the concrete file and coverage or scope reason
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename planning and src/core/graph.ts at a0b350c. No evidence found: complete propagation coverage refusal.
+
+### REN-012 — Refactor Consumer — Refuse a semantically unsafe propagated name
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** a propagated name is invalid, captures another binding, duplicates a binding or public export, or requires overlapping edits
+**When** a Refactor Consumer requests propagation, including with force
+**Then** the entire operation returns a structured semantic refusal before writing
+**And** project files and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename conflict checks and lexical planner at a0b350c. No evidence found: cross-consumer propagation validation.
+
+### REN-013 — Refactor Consumer — Preview the complete propagation edit set
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** a supported export rename has a complete safe propagation plan
+**When** a Refactor Consumer previews the propagation through the CLI, MCP or library
+**Then** the result identifies every affected file and symbol with the exact planned edits
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename reports, CLI options and MCP schema at a0b350c. No evidence found: exact propagation previews.
+
+### REN-014 — API Consumer — Default an MCP propagation request to preview
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** an API Consumer supplies a supported propagated export rename to MCP without an explicit execution mode
+**When** the consumer invokes the rename tool
+**Then** the result reports the exact propagation preview
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/mcp-tools/register-mutation.ts and mutating.ts at a0b350c. No evidence found: MCP propagation requests.
+
+### REN-015 — Refactor Consumer — Treat an unchanged propagated export name as a no-op
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** a supported export selected for propagation already has the requested new name
+**When** a Refactor Consumer requests its propagated rename
+**Then** the result succeeds with no edits
+**And** project files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename.ts execution and tests at a0b350c. No evidence found: propagated-rename no-op handling.
+
+### REN-016 — Refactor Consumer — Refuse stale propagation inputs before writing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-044
+
+**Given** any source file required by a propagation plan has changed or disappeared since planning
+**When** a Refactor Consumer applies that plan
+**Then** the entire operation refuses before its first write and identifies the stale file
+**And** existing file contents and applied operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: rename application and compact write checks at a0b350c. No evidence found: all-input propagation freshness checks.
 
 ## Feature: Operation Journal and User-Initiated Undo
 
@@ -1185,11 +1281,12 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-005 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-005 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-006 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-006 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are
 independent. Counts, hashes, source commit, validator identities, timestamps, warning dispositions, and
 evidence summaries live only in the derived status artifact. Exact invocations remain in transient task or CI logs.
-The completed migration audit remains archived; the current implementation receipt awaits committed-source review.
+The completed migration audit remains archived. The committed lexical audit is recorded in
+[the focused rename report](docs/requirements-audits/2026-12-03-lexical-rename.md); the full revised contract awaits implementation review.
