@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseArgs } from "node:util";
-import type { CliValues } from "./option-flags.ts";
+import { COMMAND_SPECS } from "./command-spec.ts";
+import type { CliValues, OptionName } from "./option-flags.ts";
 import {
 	findUnsupportedOptions,
 	OPTION_FLAGS,
@@ -9,8 +10,8 @@ import {
 } from "./option-flags.ts";
 
 /**
- * Drift guard: ensures the OPTION_FLAGS table always contains exactly the
- * expected flag set with correct shapes, and that CliValues is derivable from it.
+ * Keep the shipped order independent of descriptor traversal. Semantic coverage
+ * derives from descriptors plus the explicit residual catalogue below.
  */
 
 const EXPECTED_FLAGS = [
@@ -69,95 +70,65 @@ const EXPECTED_FLAGS = [
 	"node",
 ] as const;
 
+interface ParserSemantics {
+	type: "boolean" | "string";
+	multiple: boolean;
+}
+
+// Flags without command descriptors still need independent parser expectations.
+const RESIDUAL_FLAG_SEMANTICS = {
+	help: { type: "boolean", multiple: false },
+	version: { type: "boolean", multiple: false },
+	"alias-prefer": { type: "string", multiple: false },
+	"rename-specifier": { type: "string", multiple: true },
+	"fix-category": { type: "string", multiple: true },
+	"max-changes": { type: "string", multiple: false },
+	group: { type: "string", multiple: false },
+	output: { type: "string", multiple: false },
+	experimental: { type: "boolean", multiple: false },
+	scope: { type: "string", multiple: false },
+	out: { type: "string", multiple: false },
+	"min-siblings": { type: "string", multiple: false },
+	"majority-threshold": { type: "string", multiple: false },
+	case: { type: "string", multiple: false },
+	"include-tests": { type: "boolean", multiple: false },
+	"convention-threshold": { type: "string", multiple: false },
+} as const satisfies Partial<Record<OptionName, ParserSemantics>>;
+
 describe("option-flags", () => {
 	test("PARSE_ARGS_OPTIONS has exactly the expected flag set", () => {
 		const keys = Object.keys(PARSE_ARGS_OPTIONS);
 		expect(keys).toEqual([...EXPECTED_FLAGS]);
 	});
 
-	test("OPTION_FLAGS flag count matches expected list", () => {
-		expect(Object.keys(OPTION_FLAGS).length).toBe(EXPECTED_FLAGS.length);
-	});
-
-	test("boolean flags have correct type", () => {
-		const booleanFlags = [
-			"help",
-			"version",
-			"verbose",
-			"dry-run",
-			"force",
-			"journal",
-			"verify",
-			"no-verify",
-			"fix",
-			"json",
-			"strict",
-			"same-name-only",
-			"skip-same-file",
-			"skip-directives",
-			"skip-wrappers",
-			"workspace",
-			"experimental",
-			"include-tests",
-			"include-ignored",
-			"node",
-		] as const;
-
-		for (const flag of booleanFlags) {
-			expect(OPTION_FLAGS[flag].type).toBe("boolean");
+	test("descriptors and residual flags cover every parser type and repeatability", () => {
+		const expected = new Map<string, ParserSemantics>();
+		for (const command of COMMAND_SPECS) {
+			for (const option of command.options ?? []) {
+				const semantics: ParserSemantics = {
+					type: option.type === "boolean" ? "boolean" : "string",
+					multiple: option.type !== "boolean" && option.multiple === true,
+				};
+				const previous = expected.get(option.name);
+				if (previous) {
+					expect(previous, `shared --${option.name}`).toEqual(semantics);
+				}
+				expected.set(option.name, semantics);
+			}
 		}
-	});
-
-	test("string flags have correct type", () => {
-		const stringFlags = [
-			"project",
-			"move-source",
-			"move-target",
-			"type",
-			"prefer",
-			"alias-prefer",
-			"threshold",
-			"max-groups",
-			"max-changes",
-			"name-threshold",
-			"only-related-to",
-			"min-lines",
-			"kinds",
-			"group",
-			"output",
-			"scope",
-			"out",
-			"bucket",
-			"format",
-			"fan-out-threshold",
-			"fan-in-threshold",
-			"export-threshold",
-			"min-siblings",
-			"majority-threshold",
-			"case",
-			"convention-threshold",
-			"ignore",
-			"transform",
-			"batch",
-		] as const;
-
-		for (const flag of stringFlags) {
-			expect(OPTION_FLAGS[flag].type).toBe("string");
+		for (const [name, semantics] of Object.entries(RESIDUAL_FLAG_SEMANTICS)) {
+			expect(expected.has(name), `residual --${name}`).toBeFalse();
+			expected.set(name, semantics);
 		}
-	});
-
-	test("multiple string flags have multiple:true", () => {
-		const multipleFlags = [
-			"rename-specifier",
-			"fix-category",
-			"entrypoint-globs",
-		] as const;
-
-		for (const flag of multipleFlags) {
-			expect(OPTION_FLAGS[flag].type).toBe("string");
-			expect((OPTION_FLAGS[flag] as { multiple?: boolean }).multiple).toBe(
-				true
-			);
+		expect([...expected.keys()].sort()).toEqual(
+			Object.keys(OPTION_FLAGS).sort()
+		);
+		for (const [name, semantics] of expected) {
+			const actual = PARSE_ARGS_OPTIONS[name];
+			expect(
+				{ type: actual?.type, multiple: actual?.multiple ?? false },
+				`--${name}`
+			).toEqual(semantics);
 		}
 	});
 
@@ -170,10 +141,9 @@ describe("option-flags", () => {
 		expect((OPTION_FLAGS.output as { short?: string }).short).toBe("o");
 	});
 
-	test("CliValues type-level smoke check", () => {
-		// This is a compile-time check: if CliValues derivation is wrong, tsc
-		// will reject this assignment. The test itself is trivially true at runtime.
-		const _fixture: CliValues = {
+	test("CliValues requires an independently typed fixture for every flag", () => {
+		// tsc rejects missing members as well as incorrect parser value types.
+		const _fixture: Required<CliValues> = {
 			help: true,
 			version: false,
 			verbose: true,
@@ -184,6 +154,7 @@ describe("option-flags", () => {
 			"alias-prefer": "relative",
 			"rename-specifier": ["@old/pkg=@new/pkg"],
 			force: false,
+			journal: false,
 			verify: true,
 			"no-verify": false,
 			fix: false,
@@ -221,6 +192,11 @@ describe("option-flags", () => {
 			"entrypoint-globs": ["src/**/*.ts"],
 			transform: ".resect/transforms.js",
 			batch: "moves.json",
+			extensions: "preserve",
+			"include-ignored": false,
+			"move-source": "packages/a/src.ts",
+			"move-target": "packages/b/src.ts",
+			node: false,
 		};
 		expect(_fixture.help).toBe(true);
 	});

@@ -10,18 +10,25 @@ import {
 	makeTempDir,
 	parseMcpTextPayload,
 } from "./commands/__test-helpers.ts";
+import type { CommandDescriptor } from "./commands/command-descriptor.ts";
 import { COMMAND_SPECS, cliHelp } from "./commands/command-spec.ts";
 import { MCP_DESCRIPTIONS } from "./commands/mcp-descriptions.ts";
+import {
+	MOVE_MCP_OPTION_DESCRIPTORS,
+	MOVE_POSITIONAL_DESCRIPTORS,
+} from "./commands/move-descriptors.ts";
 import { COMMANDS } from "./commands/registry.ts";
-import { renameSpecifierInputSchema } from "./mcp-server.ts";
 import { registerAnalysisTools } from "./mcp-tools/register-analysis.ts";
 import { registerHygieneTools } from "./mcp-tools/register-hygiene.ts";
-import { registerMutationTools } from "./mcp-tools/register-mutation.ts";
+import {
+	registerMutationTools,
+	renameSpecifierInputSchema,
+} from "./mcp-tools/register-mutation.ts";
 
 /**
  * MCP inputSchema ↔ CLI options parity guard (#129).
  * Record the actual schemas passed to the real registrations, including generated
- * schemas. The one-way EXPECTED table is deliberately retained until phase E.
+ * schemas. Descriptor projections and explicit gaps account for the whole roster.
  * json/format remain CLI-only where MCP already returns structured JSON.
  */
 interface SchemaRecorder {
@@ -60,7 +67,7 @@ const REGISTERED_SCHEMAS = recordInputSchemas();
 
 // Frozen from the pre-migration registrations at 3e4bf3d. These compatibility
 // receipts cover full schema descriptions/types/optionality and exact help bytes,
-// independently of descriptor derivation. Phase E still owns the EXPECTED table.
+// independently of descriptor derivation.
 const REPORT_BASELINE = {
 	// Move help and prose are unchanged since 2b60d77. The schema includes workspace.
 	move: {
@@ -727,139 +734,120 @@ function registeredInputKeys(toolName: string): string[] {
 	return Object.keys(registeredSchema(toolName));
 }
 
-/**
- * Expected MCP schema keys per tool, derived from the CLI's options
- * interface, minus keys intentionally excluded (see module docstring) and
- * plus MCP-only fields (`directory`/`project` path resolution, `verify`
- * defaults) that don't come from the CLI options interface directly.
- */
-const EXPECTED: Record<string, string[]> = {
-	deps: ["directory", "fix", "dryRun", "force", "strict"],
-	move: [
-		"source",
-		"target",
-		"batch",
-		"project",
-		"workspace",
-		"dryRun",
-		"force",
-		"journal",
-		"verify",
-		"verbose",
-		"transform",
-		"prefer",
-		"extensions",
-	],
-	rename: [
-		"file",
-		"oldName",
-		"newName",
-		"project",
-		"workspace",
-		"dryRun",
-		"force",
-		"journal",
-		"verify",
-		"verbose",
-	],
-	audit: [
-		"directory",
-		"project",
-		"workspace",
-		"fanOutThreshold",
-		"fanInThreshold",
-		"exportThreshold",
-		"includeIgnored",
-	],
-	alias: [
-		"target",
-		"prefer",
-		"extensions",
-		"renameSpecifiers",
-		"project",
-		"dryRun",
-		"force",
-		"journal",
-		"verify",
-	],
-	undo: ["id", "project", "dryRun", "force", "verify"],
-	tidy: [
-		"directory",
-		"experimental",
-		"project",
-		"scope",
-		"workspace",
-		"dryRun",
-		"force",
-		"journal",
-		"fixCategories",
-		"aliasPrefer",
-		"maxChanges",
-		"fanOutThreshold",
-		"fanInThreshold",
-		"exportThreshold",
-	],
-	similar: [
-		"directory",
-		"project",
-		"threshold",
-		"maxGroups",
-		"nameThreshold",
-		"sameNameOnly",
-		"skipSameFile",
-		"minLines",
-		"kinds",
-		"bucket", // #129
-		"includeIgnored", // #202
-	],
-	"extract-common": [
-		"directory",
-		"project",
-		"threshold",
-		"group",
-		"output",
-		"workspace",
-		"dryRun",
-		"force",
-		"verify",
-		"nameThreshold",
-		"sameNameOnly",
-		"skipSameFile",
-		"minLines",
-		"skipDirectives",
-		"skipWrappers",
-		"strict", // #129
-	],
-	unused: [
-		"directory",
-		"project",
-		"ignore",
-		"entrypointGlobs", // #129
-		"includeIgnored", // #202
-	],
-	analyze: ["file", "project", "entrypointGlobs"],
-	"package-audit": [
-		"directory",
-		"project",
-		"moveSource",
-		"moveTarget",
-		"node",
-		"strict",
-	],
-	naming: [
-		"directory",
-		"project",
-		"workspace",
-		"minSiblings",
-		"majorityThreshold",
-		"case",
-		"includeTests",
-		"includeIgnored", // #202
-		"fix",
-		"dryRun",
-		"force",
+function descriptorInputKeys({
+	options = [],
+	positionals = [],
+}: CommandDescriptor): string[] {
+	return [...positionals, ...options]
+		.filter((input) => input.mcp)
+		.map((input) => input.key);
+}
+
+// Only declarations not fully represented by command descriptors live here.
+// #129: json/format are CLI rendering options, omitted from exact MCP key sets.
+const MCP_PARITY_GAPS = {
+	hybrid: {
+		move: [
+			...descriptorInputKeys({
+				options: MOVE_MCP_OPTION_DESCRIPTORS,
+				positionals: MOVE_POSITIONAL_DESCRIPTORS,
+			}),
+			"batch", // Structured MCP pairs; the CLI descriptor accepts a file path.
+		],
+	},
+	manual: {
+		rename: [
+			"file",
+			"oldName",
+			"newName",
+			"project",
+			"workspace",
+			"dryRun",
+			"force",
+			"journal",
+			"verify",
+			"verbose",
+		],
+		alias: [
+			"target",
+			"prefer",
+			"extensions",
+			"renameSpecifiers",
+			"workspace",
+			"project",
+			"dryRun",
+			"force",
+			"journal",
+			"verify",
+		],
+		undo: ["id", "project", "dryRun", "force", "verify"],
+		tidy: [
+			"directory",
+			"experimental",
+			"project",
+			"scope",
+			"workspace",
+			"dryRun",
+			"fix",
+			"out",
+			"force",
+			"journal",
+			"fixCategories",
+			"aliasPrefer",
+			"maxChanges",
+			"fanOutThreshold",
+			"fanInThreshold",
+			"exportThreshold",
+		],
+		"extract-common": [
+			"directory",
+			"project",
+			"threshold",
+			"group",
+			"output",
+			"workspace",
+			"dryRun",
+			"force",
+			"verify",
+			"nameThreshold",
+			"sameNameOnly",
+			"skipSameFile",
+			"onlyRelatedTo",
+			"minLines",
+			"skipDirectives",
+			"skipWrappers",
+			"strict", // #129
+		],
+		naming: [
+			"directory",
+			"project",
+			"workspace",
+			"minSiblings",
+			"majorityThreshold",
+			"case",
+			"includeTests",
+			"includeIgnored", // #202
+			"fix",
+			"dryRun",
+			"force",
+		],
+	},
+	uncovered: [
+		"extract-component",
+		"inline",
+		"organise",
+		"test-relocation",
+		"mock-cleanup",
 	],
 };
+
+const MCP_PARITY_ROWS = [
+	...COMMAND_SPECS.filter(
+		(command) => command.options && !(command.name in MCP_PARITY_GAPS.hybrid)
+	).map((command) => [command.name, descriptorInputKeys(command)] as const),
+	...Object.entries(MCP_PARITY_GAPS.hybrid),
+	...Object.entries(MCP_PARITY_GAPS.manual),
+];
 
 describe("MCP inputSchema ↔ CLI options parity (#129)", () => {
 	const presentationOnly = new Set(["json", "verbose", "format"]);
@@ -885,22 +873,22 @@ describe("MCP inputSchema ↔ CLI options parity (#129)", () => {
 		});
 	}
 
-	for (const [toolName, expectedKeys] of Object.entries(EXPECTED)) {
-		test(`"${toolName}" MCP schema includes every expected CLI-parity key`, () => {
-			const actualKeys = registeredInputKeys(toolName);
-			for (const key of expectedKeys) {
-				expect(actualKeys).toContain(key);
-			}
+	test("parity categories are disjoint and cover every registered tool", () => {
+		const names = [
+			...MCP_PARITY_ROWS.map(([name]) => name),
+			...MCP_PARITY_GAPS.uncovered,
+		];
+		expect(new Set(names).size).toBe(names.length);
+		expect(names.toSorted()).toEqual([...REGISTERED_SCHEMAS.keys()].sort());
+	});
+
+	for (const [toolName, expectedKeys] of MCP_PARITY_ROWS) {
+		test(`"${toolName}" MCP schema has exactly its declared keys`, () => {
+			expect(registeredInputKeys(toolName).sort()).toEqual(
+				expectedKeys.toSorted()
+			);
 		});
 	}
-
-	test('"similar" schema intentionally omits format (CLI-only text rendering)', () => {
-		expect(registeredInputKeys("similar")).not.toContain("format");
-	});
-
-	test('"extract-common" schema intentionally omits json (CLI-only text rendering)', () => {
-		expect(registeredInputKeys("extract-common")).not.toContain("json");
-	});
 
 	test('"extract-component" schema intentionally omits json (CLI-only text rendering)', () => {
 		expect(registeredInputKeys("extract-component")).not.toContain("json");
