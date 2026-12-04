@@ -26,6 +26,7 @@ export const OPTION_FLAGS = {
 	start: { type: "string" },
 	end: { type: "string" },
 	parameters: { type: "string" },
+	members: { type: "string" },
 	propagate: { type: "boolean" },
 	type: { type: "string", short: "t" },
 	prefer: { type: "string" },

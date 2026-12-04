@@ -372,6 +372,12 @@ valid unsuppressed type context and relevant declaration diagnostics, and refuse
 ambient, namespace, this-dependent and decorator-metadata contexts. Dispose the
 typed service before returning plain edits and compiler-input observations.
 
+`interface-extraction.ts` proves explicit public class-member contracts before
+adding a same-file interface and implements type. Preserve original members and
+binding identities; compare member types and class assignability in the overlay.
+Reject unnameable inference rather than inventing `any`. Return compiler input
+observations and dispose the selected-file service before returning the plan.
+
 `module-statement-partition.ts` owns exact import/re-export splitting, including
 aliases, comments, type flags and attributes; reuse it from updater and declaration
 movement. Keep whole-file move's all-type split promotion explicit through

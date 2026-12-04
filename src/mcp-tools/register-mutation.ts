@@ -34,6 +34,10 @@ import {
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "../commands/extract-function-descriptors.ts";
 import {
+	EXTRACT_INTERFACE_OPTIONS,
+	EXTRACT_INTERFACE_POSITIONALS,
+} from "../commands/extract-interface-descriptors.ts";
+import {
 	EXTRACT_TYPE_OPTIONS,
 	EXTRACT_TYPE_POSITIONALS,
 } from "../commands/extract-type-descriptors.ts";
@@ -72,6 +76,7 @@ import {
 	extractCommonTool,
 	extractConstantTool,
 	extractFunctionTool,
+	extractInterfaceTool,
 	extractTypeTool,
 	inlineConstantTool,
 	inlineTool,
@@ -590,6 +595,51 @@ export function registerMutationTools(server: McpServer): void {
 		options: EXTRACT_CONSTANT_OPTIONS,
 		handler: extractConstantTool,
 	});
+	server.registerTool(
+		"extract-interface",
+		{
+			description: mcpDescription("extract-interface"),
+			inputSchema: {
+				...toZodShape(EXTRACT_INTERFACE_POSITIONALS),
+				...toZodShape(EXTRACT_INTERFACE_OPTIONS),
+				members: z
+					.array(z.string().min(1))
+					.min(1)
+					.describe(
+						"Explicit public instance member names; duplicates and unsupported members refuse"
+					),
+			},
+		},
+		async ({
+			file,
+			name,
+			position,
+			members,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("extract-interface");
+				return extractInterfaceTool({
+					file,
+					name,
+					position,
+					members,
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+				});
+			})
+	);
 	registerRangeMutationTool(server, {
 		name: "extract-type",
 		positionals: EXTRACT_TYPE_POSITIONALS,

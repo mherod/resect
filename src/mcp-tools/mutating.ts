@@ -51,6 +51,10 @@ import {
 	serializeExtractFunctionOutcome,
 } from "../commands/extract-function.ts";
 import {
+	executeExtractInterface,
+	serializeExtractInterfaceOutcome,
+} from "../commands/extract-interface.ts";
+import {
 	executeExtractType,
 	serializeExtractTypeOutcome,
 } from "../commands/extract-type.ts";
@@ -451,6 +455,11 @@ export const extractConstantTool = createModuleMutationTool(
 export const inlineConstantTool = createModuleMutationTool(
 	executeInlineConstant,
 	serializeInlineConstantOutcome
+);
+
+export const extractInterfaceTool = createModuleMutationTool(
+	executeExtractInterface,
+	serializeExtractInterfaceOutcome
 );
 
 export const changeSignatureTool = createModuleMutationTool(

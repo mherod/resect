@@ -2,7 +2,7 @@
 name: refactor
 description: Move or rename TypeScript and JavaScript modules and exports, change named function signatures, introduce parameters, relocate or safely delete explicit declarations, convert exports, inline barrels, or extract constants, types, statements, shared code and JSX components with Resect. Use for requested structural code changes.
 metadata:
-  resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant
+  resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant,extract-interface
 ---
 
 # Refactor with Resect
@@ -37,6 +37,7 @@ and destination resolution before choosing a target.
 | Change function parameters and direct calls | `change-signature`: `file`, UTF-16 declaration-name `position`, and explicit ordered `parameters` mapping |
 | Turn one constant into a parameter | `introduce-parameter`: `file`, available `name`, and exact UTF-16 half-open expression `start`/`end` offsets |
 | Name one inline type | `extract-type`: `file`, available alias `name`, and exact UTF-16 half-open type `start`/`end` offsets |
+| Extract a class interface | `extract-interface`: `file`, available interface `name`, UTF-16 class-name `position`, and explicit `members` array |
 | Name one whole expression locally | `extract-constant`: `file`, available constant `name`, and exact UTF-16 half-open expression `start`/`end` offsets |
 
 Read [advanced refactors](references/advanced-refactors.md) for batch ordering,
@@ -80,7 +81,7 @@ changes, exercise that import or the affected app route. For source-only
 entrypoints, run the consumer checks directly. If a build still fails, report
 the failing package and which consumers remain unverified.
 
-`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `inline`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, and `extract-common` support
+`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `inline`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, and `extract-common` support
 `journal: true`; `alias` and `tidy` also support it. Use journaling when requested
 and the clean, committed Git baseline requirement is met; it is not a substitute
 for Git. For extraction, review every planned `writes` entry. All destinations

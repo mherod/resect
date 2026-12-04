@@ -1,30 +1,25 @@
 import { expect, test } from "bun:test";
 import type ts from "typescript";
-import { makeProject } from "../commands/__test-helpers.ts";
 import { planDeclarationDeletion } from "./declaration-deletion.ts";
-import { loadProject } from "./project.ts";
-import { applyTextChanges } from "./text-changes.ts";
+import { analyzeTypedSource } from "./extraction-test-helpers.ts";
 
 async function analyze(
 	source: string,
 	name = "unused",
 	settings: { position?: number; options?: ts.CompilerOptions } = {}
 ) {
-	const fixture = await makeProject({
-		name: "declaration-deletion",
-		files: { "source.ts": source },
-		tsconfig: "bundler",
-		outsideRepo: true,
-	});
-	const project = loadProject(fixture.path("tsconfig.json"));
-	const result = planDeclarationDeletion(
-		fixture.path("source.ts"),
+	return analyzeTypedSource(
 		source,
-		settings.position ?? source.indexOf(name),
-		{ ...project.compilerOptions, ...settings.options },
-		project.rootDir
+		(file, options, root) =>
+			planDeclarationDeletion(
+				file,
+				source,
+				settings.position ?? source.indexOf(name),
+				options,
+				root
+			),
+		settings
 	);
-	return { fixture, result, updated: applyTextChanges(source, result.changes) };
 }
 
 for (const declaration of [

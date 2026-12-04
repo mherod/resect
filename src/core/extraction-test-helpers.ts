@@ -12,6 +12,30 @@ interface ExtractionSettings {
 	end?: number;
 }
 
+export async function analyzeTypedSource<Plan extends TypedSourcePlan<unknown>>(
+	source: string,
+	planner: (file: string, options: ts.CompilerOptions, root: string) => Plan,
+	settings: Pick<ExtractionSettings, "files" | "options"> = {}
+) {
+	const fixture = await makeProject({
+		name: "typed-source-analysis",
+		files: { "source.ts": source, ...settings.files },
+		tsconfig: "bundler",
+		outsideRepo: true,
+	});
+	const project = loadProject(fixture.path("tsconfig.json"));
+	const options = { ...project.compilerOptions, ...settings.options };
+	const result = planner(fixture.path("source.ts"), options, project.rootDir);
+	return {
+		fixture,
+		project,
+		options,
+		source,
+		result,
+		updated: applyTextChanges(source, result.changes),
+	};
+}
+
 export function createExtractionAnalyzer<Selection>(
 	planner: (
 		file: string,
@@ -29,34 +53,23 @@ export function createExtractionAnalyzer<Selection>(
 		selected: string,
 		settings: ExtractionSettings = {}
 	) => {
-		const fixture = await makeProject({
-			name: "selected-source-extraction",
-			files: { "source.ts": source, ...settings.files },
-			tsconfig: "bundler",
-			outsideRepo: true,
-		});
-		const project = loadProject(fixture.path("tsconfig.json"));
 		const start = settings.start ?? source.lastIndexOf(selected);
 		const end = settings.end ?? start + selected.length;
-		const options = { ...project.compilerOptions, ...settings.options };
-		const result = planner(
-			fixture.path("source.ts"),
+		const analysis = await analyzeTypedSource(
 			source,
-			start,
-			end,
-			settings.name ?? defaultName,
-			options,
-			project.rootDir
+			(file, options, root) =>
+				planner(
+					file,
+					source,
+					start,
+					end,
+					settings.name ?? defaultName,
+					options,
+					root
+				),
+			settings
 		);
-		return {
-			fixture,
-			project,
-			options,
-			source,
-			start,
-			result,
-			updated: applyTextChanges(source, result.changes),
-		};
+		return { ...analysis, start };
 	};
 }
 

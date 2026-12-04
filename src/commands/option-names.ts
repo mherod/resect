@@ -9,6 +9,7 @@ export type OptionName =
 	| "start"
 	| "end"
 	| "parameters"
+	| "members"
 	| "propagate"
 	| "type"
 	| "prefer"

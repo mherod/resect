@@ -69,6 +69,10 @@ import {
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "./extract-function-descriptors.ts";
 import {
+	EXTRACT_INTERFACE_OPTIONS,
+	EXTRACT_INTERFACE_POSITIONALS,
+} from "./extract-interface-descriptors.ts";
+import {
 	EXTRACT_TYPE_OPTIONS,
 	EXTRACT_TYPE_POSITIONALS,
 } from "./extract-type-descriptors.ts";
@@ -153,6 +157,46 @@ export interface CommandSpec extends CommandDescriptor {
  * of names here matches both the CLI registry and the MCP tool set.
  */
 export const COMMAND_SPECS: readonly CommandSpec[] = [
+	{
+		name: "extract-interface",
+		usage: "<file> <name> --position <offset> --members <json>",
+		summary: "Extract an interface from selected public instance class members",
+		options: EXTRACT_INTERFACE_OPTIONS,
+		positionals: EXTRACT_INTERFACE_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} extract-interface <file> <name> --position <offset> --members <json> [options]
+
+Select a top-level non-generic class name and an explicit JSON array of public
+instance member names. Create a same-file interface and append its implements
+entry, preserving member bodies, initializers, comments and existing contracts.
+
+Options:
+  --position <offset>  Required zero-based UTF-16 offset inside the class name
+  --members <json>     Non-empty JSON array of selected public field/method names
+  --dry-run           Preview exact edits without writes or applied history
+  --force             Allow a dirty worktree; semantic refusals still apply
+  --journal           Record a successful apply for guarded undo
+  --verify            Enable before/after project verification (default)
+  --no-verify         Disable additional project verification
+  --json              Return the structured result
+  -p, --project       Select a project directory or tsconfig
+  --verbose           Show detailed progress
+  --workspace         Unsupported; requires one selected project
+
+Preserves optional/readonly members, parameter contracts and nameable types.
+Refuses private/protected/static/accessor/computed/overloaded selections,
+generic/inherited/ambient/merged/decorated class contexts, name collisions,
+unsupported this-dependent types, unnameable inferred types and stale inputs.
+MCP previews by default; CLI/library apply. Existing worktree, verification,
+recovery and opt-in history policies remain in force. Force cannot bypass proof.
+
+Examples:
+  ${CLI_NAME} extract-interface src/repository.ts Reader --position 13 --members '["id","load"]'
+  ${CLI_NAME} extract-interface src/repository.ts Reader --position 13 --members '["load"]' --dry-run --json
+`,
+		mcpDescription:
+			"Extract a same-file named interface from explicitly selected public instance class fields and implemented methods, then append it to the class implements list. Requires file, new name, UTF-16 position inside the class declaration name and a non-empty duplicate-free members array. Preserves source order, optional/readonly modifiers, type references, inferred assignability, bodies, initializers, comments and existing implements entries. Refuses generic, inherited, ambient, merged or decorated class context, private/protected/static/accessor/overloaded/computed selections, unsupported this-dependent signatures, unnameable types, collisions and stale inputs. Returns extractedInterface, exact edits, structured refusals, diagnostics and recovery. MCP defaults dryRun:true and verify:true; CLI/library apply. Uses the shared worktree, recovery, opt-in journal and guarded undo policies; force and disabled optional verification cannot bypass semantic proof.",
+	},
 	{
 		name: "find",
 		options: FIND_OPTION_DESCRIPTORS,

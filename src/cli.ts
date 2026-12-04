@@ -57,6 +57,7 @@ Options:
   --start <offset>     Start of a complete UTF-16 statement, expression or type selection
   --end <offset>       Exclusive end of the selected statements, expression or type
   --parameters <json>  Explicit final parameter mapping (change-signature)
+  --members <json>     Explicit class member-name array (extract-interface)
   --propagate       Rename unaliased consumers and named re-export chains
   -t, --type        Filter type for find command (file, export, all)
   --prefer          Strategy for alias command (alias, relative, shortest)

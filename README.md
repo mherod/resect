@@ -44,7 +44,7 @@ The sections below describe the development checkout. For the commands and optio
 
 ### Dry-run diffs and structured edits
 
-`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this schema. A dry run leaves project sources in place. An explicit `tidy --out <path>` still writes the requested report.
 
@@ -75,7 +75,7 @@ For `move-directory`, relocate the reported `movedDirectory` first, preserving
 its relative tree, then apply the edits at their final paths. `movedFiles` lists
 every file, including files whose contents do not change.
 
-The MCP `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, `alias`, and `tidy` tools return the identical
+The MCP `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Why resect?
@@ -84,7 +84,7 @@ A move can change more than the import path in the nearest caller. Resect uses t
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -234,7 +234,7 @@ An explicit CLI flag or MCP argument takes priority over a command-specific defa
 
 ## Commands
 
-Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-directory`, `move-declaration`, `delete-declaration`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, and `introduce-parameter`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
+Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-directory`, `move-declaration`, `delete-declaration`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `extract-interface`, `change-signature`, and `introduce-parameter`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
 
 ### `move <source> <target>`
 
@@ -759,6 +759,39 @@ names, exact `edits`, `updatedReferences` and structured errors. CLI and library
 apply by default; MCP previews by default. Shared stale-input, worktree,
 verification/recovery and opt-in journal/undo policies apply.
 
+### `extract-interface <file> <name> --position <offset> --members <json>`
+
+**Development checkout.** Create an interface from explicitly selected public
+instance properties and implemented methods of one top-level, non-generic class.
+Use a zero-based UTF-16 position inside the class name and a non-empty JSON array
+of member names. The interface follows source order even when selection order differs.
+
+```bash
+resect extract-interface src/repository.ts RepositoryContract --position 13 --members '["id","load"]' --dry-run --json
+resect extract-interface src/repository.ts RepositoryContract --position 13 --members '["id","load"]' --journal
+```
+
+Compute the position from the current file. The interface is inserted before
+the class and is exported when the class is exported. Its name is appended to
+existing `implements` types. Original implementations, initializers, comments,
+imports and consumers remain unchanged. Optional/readonly properties, parameter
+contracts, imported annotations and nameable inferred types are retained.
+
+Private/protected/static members, accessors, constructors, parameter properties,
+computed names, overloads, generic methods/classes, inherited, ambient, merged,
+abstract, decorated or this-dependent declarations refuse before writes. Conflicting
+names and types that cannot be safely expressed also refuse. `--force` and
+`--no-verify` do not bypass the mandatory binding and type proof.
+
+The library exports `extractInterfaceCommand`, `executeExtractInterface`,
+`serializeExtractInterfaceOutcome`, `ExtractInterfaceOptions`,
+`ExtractInterfaceResult`, `ExtractInterfaceExecutionContext`,
+`InterfaceExtractionInput` and `InterfaceExtractionSelection`. Reports contain
+`extractedInterface` selection metadata, exact `edits`, `updatedReferences`
+and structured errors. CLI/library apply by default; MCP previews by default.
+Shared stale-input checks, recovery and optional journal/undo apply. Workspace
+expansion and consumer type replacement are outside this command's scope.
+
 ### `delete-declaration <file> --position <offset>`
 
 **Development checkout.** Remove one explicitly selected unused private top-level
@@ -1117,7 +1150,7 @@ The `resect-mcp` executable serves Resect's tools over stdio for Claude Code, Co
 | Workflow | Tools in this checkout |
 | --- | --- |
 | Inspect a project | `find`, `analyze`, `analyze-impact`, `affected`, `discover`, `workspace`, `package-audit`, `audit`, `barrel`, `unused`, `similar`, `organise` |
-| Preview a refactor | `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, `undo` |
+| Preview a refactor | `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, `undo` |
 | Report or repair | `deps`, `naming`, `test-relocation`, `mock-cleanup`, `tidy` |
 
 Refactoring tools default to `dryRun: true`. Pass `dryRun: false` to apply the reviewed plan. The tools with a `fix` option distinguish reporting from planning repairs. For example, `naming` needs `fix: true` to plan renames, and `tidy` needs `experimental: true`. See the [cleanup modes](plugins/resect/skills/cleanup/references/cleanup-modes.md) and [workspace policies](plugins/resect/skills/workspace/references/package-policies.md) for each tool's controls.
@@ -1241,6 +1274,7 @@ Flags are command-specific. Use `resect <command> --help` to see the accepted co
 | `--group` | | Target a specific group number (extract-common) |
 | `--start` / `--end` | | Required UTF-16 half-open statement, type or expression range (extract-function, extract-type, extract-constant, introduce-parameter) |
 | `--parameters` | | Ordered JSON parameter mapping (change-signature) |
+| `--members` | | Non-empty JSON array of selected class-member names (extract-interface) |
 | `--output` | `-o` | Write extracted functions to this file (extract-common) |
 | `--workspace` | | Scan across all workspace packages |
 | `--skip-wrappers` | | Skip thin wrapper functions (similar/extract-common) |

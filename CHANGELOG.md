@@ -32,6 +32,13 @@ All notable user-facing changes to this project are documented here.
   CLI, MCP and library share exact previews, recovery and opt-in journal/undo.
   Existing barrel inlining remains unchanged. (#298)
 
+- **Selected class interface extraction**: `extract-interface <file> <name>
+  --position <offset> --members '["id","load"]'` creates a same-file interface
+  from explicit public instance members and appends the class's `implements`
+  clause. Preserves member types, optional/readonly contracts, existing interfaces
+  and runtime code. Unsupported members, inaccessible types and collisions refuse
+  before writes. CLI, MCP and library share previews, recovery and optional undo.
+
 - **Whole-directory relocation**: `move-directory <source> <target>` validates
   one complete source-only tree and final reference map inside one project and
   package. Preserves nested paths and empty directories, supports case-only

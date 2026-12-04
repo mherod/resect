@@ -25,6 +25,14 @@ import {
 import { makeConstantExtractionFixture } from "./commands/extract-constant-test-helpers.ts";
 import { makeFunctionExtractionFixture } from "./commands/extract-function-test-helpers.ts";
 import {
+	EXTRACT_INTERFACE_OPTIONS,
+	EXTRACT_INTERFACE_POSITIONALS,
+} from "./commands/extract-interface-descriptors.ts";
+import {
+	INTERFACE_SOURCE,
+	makeInterfaceFixture,
+} from "./commands/extract-interface-test-helpers.ts";
+import {
 	INLINING_SOURCE,
 	makeInliningFixture,
 } from "./commands/inline-constant-test-helpers.ts";
@@ -735,6 +743,13 @@ function descriptorInputKeys({
 // #129: json/format are CLI rendering options, omitted from exact MCP key sets.
 const MCP_PARITY_GAPS = {
 	hybrid: {
+		"extract-interface": [
+			...descriptorInputKeys({
+				options: EXTRACT_INTERFACE_OPTIONS,
+				positionals: EXTRACT_INTERFACE_POSITIONALS,
+			}),
+			"members", // Structured MCP selection; CLI supplies JSON text.
+		],
 		"change-signature": [
 			...descriptorInputKeys({
 				options: CHANGE_SIGNATURE_OPTIONS,
@@ -865,6 +880,37 @@ test("[BDD:LINL-001,LINL-010,LINL-019] registered constant inlining validates po
 	expect(report.success).toBe(true);
 	expect(report.dryRun).toBe(true);
 	expect(await Bun.file(options.file).text()).toBe(INLINING_SOURCE);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
+
+test("[BDD:CINT-001,CINT-020] registered interface extraction validates selection and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("extract-interface"));
+	const { fixture, options } = await makeInterfaceFixture();
+	for (const position of [
+		undefined,
+		-1,
+		0.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		"16",
+	]) {
+		expect(schema.safeParse({ ...options, position }).success).toBe(false);
+	}
+	for (const members of [undefined, [], "id", [1], [""]]) {
+		expect(schema.safeParse({ ...options, members }).success).toBe(false);
+	}
+	const handler = REGISTERED_HANDLERS.get("extract-interface");
+	if (!handler) {
+		throw new Error("Missing extract-interface handler");
+	}
+	const report = parseMcpTextPayload<{ success: boolean; dryRun: boolean }>(
+		await handler(schema.parse({ ...options, journal: true }))
+	);
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(await Bun.file(options.file).text()).toBe(INTERFACE_SOURCE);
 	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
 		false
 	);

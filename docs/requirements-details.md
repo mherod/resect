@@ -795,6 +795,56 @@ publication or cross-process lock is included.
 | Concurrent input change | LINL-011 | Recheck source/configuration/compiler inputs before writes; no lock is promised. |
 | Time-driven transition | N/A — no scheduled transition | Decision: DR-027 |
 
+## DR-028
+
+Source: SRC-056. Add selected public instance class contract extraction.
+
+Expose `extract-interface <file> <name> --position <offset> --members <json-array>`.
+The position selects the name of one top-level named, non-generic class in an
+executable TypeScript module. The explicit non-empty, duplicate-free member-name
+list selects only existing public instance property declarations and implemented
+methods on that class. Selection order does not reorder the original class;
+the interface follows the selected members' source order.
+
+Create a named interface immediately before the class and append its name to an
+existing implements clause, or insert a new implements clause. Preserve the class
+implementation, member comments, bodies, initializers and existing implements
+entries byte for byte. Keep optional and readonly property modifiers, optional
+methods, parameter names, optional/rest parameters, and nameable property/return
+types. Existing explicit type text and imports stay intact. Inferred types must
+be representable without an any fallback and must rebind to the same contract.
+The generated interface is exported when the selected class is exported and
+otherwise remains local. Consumers are not rewritten.
+
+Refuse invalid positions/names/member lists, unknown or duplicate members,
+collisions, merged or ambient/abstract declarations, generic classes/methods,
+extends clauses, decorators, private/protected/static members, accessors,
+constructors/parameter properties, overload sets, computed names, unsupported
+this-dependent signatures and unnameable inferred types. Unsupported or incomplete
+semantic proof refuses before writing. Nonselected members remain untouched and
+need not themselves be public, provided they do not invalidate the class proof.
+
+Use matching CLI, MCP and library inputs and structured outcomes. CLI/library
+apply by default; MCP previews by default. Exact preview, physical/compiler input
+freshness, complete project inventory, worktree policy, verification, recovery,
+opt-in journal and guarded undo retain their established meanings. No force flag
+bypasses semantic proof or stale-input refusal. This introduces no dependency,
+external service, publication, telemetry or cross-process locking.
+
+
+## Class interface extraction lifecycle
+
+| Phase | Scenarios | Boundary |
+|---|---|---|
+| Entry and successful apply | CINT-001–005, CINT-010 | One selected class gains a same-file named contract without implementation changes. |
+| Passive preview and alternatives | CINT-011, CINT-020 | Exact edits are observable without mutation; surfaces retain their default modes. |
+| Invalid or illegal attempt | CINT-006–009, CINT-013 | Invalid selection, unsupported semantics, incomplete types and unsafe worktrees refuse. |
+| Failure and interruption | CINT-012, CINT-014, CINT-015 | Freshness and recovery preserve established user-work boundaries. |
+| Recorded side effect and re-entry | CINT-016, CINT-017 | One successful changed operation is journaled when opted in. |
+| Reversibility and later-edit conflict | CINT-018, CINT-019 | Guarded undo restores original contents or preserves later changes. |
+| Concurrent input change | CINT-012 | Recheck source/configuration/compiler inputs before writes; no lock is promised. |
+| Time-driven transition | N/A — no scheduled transition | Decision: DR-028 |
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -890,6 +940,7 @@ ETYP-005 and DR-022.
 Constant extraction refuses empty/partial ranges, unsupported statement owners and unavailable names;
 LCON-005, LCON-006 and DR-023.
 Declaration deletion refuses absent/ambiguous positions and unsupported targets; DDEL-005 and DR-024.
+Class interface extraction refuses invalid selection, unsupported member/class contexts and incomplete type proof; CINT-006–009 and DR-028.
 Local constant inlining refuses missing or ambiguous selections, unsafe values, changed evaluation and incomplete typing; LINL-006–009 and DR-027.
 Private member rename refuses absent/mismatched selections, unsupported declarations and incomplete references; PMEM-005–008 and DR-026.
 Directory relocation refuses unsafe paths, unsupported tree contents and incomplete coverage; DIRM-003–006, DIRM-019 and DR-025.

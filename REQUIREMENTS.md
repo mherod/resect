@@ -24,7 +24,7 @@ execution safety, exception recovery, explicit MCP source selection, parent-hook
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
 inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation, position-selected private member rename and
-selected local constant inlining. Other
+selected local constant inlining and selected class interface extraction. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -89,6 +89,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-053 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/295 | Source-only recursive directory relocation as one validated operation |
 | SRC-054 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/297 | Position-selected private class member rename with complete symbol identity proof |
 | SRC-055 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/298 | Single-read local constant inlining with evaluation and type preservation |
+| SRC-056 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/299 | Selected public class contract extraction with type and runtime preservation |
 
 ## Delivery and Decision Register
 
@@ -121,6 +122,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-025 | [Details](docs/requirements-details.md#dr-025) | DECIDED | V1 | SRC-053 | The owner expands directory contents or ownership boundaries with equivalent path and recovery proof. |
 | DR-026 | [Details](docs/requirements-details.md#dr-026) | DECIDED | V1 | SRC-054 | The owner expands member forms or reference boundaries with equivalent identity proof. |
 | DR-027 | [Details](docs/requirements-details.md#dr-027) | DECIDED | V1 | SRC-055 | The owner expands values or evaluation boundaries with equivalent semantic proof. |
+| DR-028 | [Details](docs/requirements-details.md#dr-028) | DECIDED | V1 | SRC-056 | The owner expands member kinds or inheritance with equivalent semantic proof. |
 
 ## User Roles
 
@@ -185,6 +187,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Directory relocation | [Details](docs/requirements-details.md#directory-relocation-lifecycle) | Complete tree planning, preview, apply, refusal, recovery and undo form one operation. |
 | Private member rename | [Details](docs/requirements-details.md#private-member-rename-lifecycle) | Position selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
 | Local constant inlining | [Details](docs/requirements-details.md#local-constant-inlining-lifecycle) | Selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
+| Class interface extraction | [Details](docs/requirements-details.md#class-interface-extraction-lifecycle) | Selection, preview, apply, refusal, recovery and undo retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -3197,12 +3200,234 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
 
+## Feature: Class Interface Extraction
+
+### CINT-001 — Refactor Consumer — Extract only selected public fields and methods
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a Refactor Consumer selects public instance fields and methods of one supported class
+**When** the Refactor Consumer extracts a named interface
+**Then** the interface contains exactly the selected member contracts in source order
+**And** unselected class members remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-002 — Refactor Consumer — Preserve optional and readonly contracts
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** selected class members include optional methods or optional or readonly properties
+**When** the Refactor Consumer extracts a named interface
+**Then** the corresponding interface members preserve those modifiers
+**And** method parameters retain their optional and rest contracts
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-003 — Refactor Consumer — Retain existing implements entries
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a supported class already implements one or more contracts
+**When** the Refactor Consumer extracts a named interface
+**Then** the class also implements the new interface
+**And** existing implements entries and member implementation text remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-004 — Refactor Consumer — Preserve existing type references
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** selected supported members use explicit local or imported type references
+**When** the Refactor Consumer extracts a named interface
+**Then** the interface retains those references with the same meaning
+**And** existing imports and consumer assignments remain valid
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-005 — Refactor Consumer — Preserve runtime behavior and source comments
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a supported class has member comments, method bodies and field initializers
+**When** the Refactor Consumer extracts a named interface
+**Then** the original class implementation and its comments remain intact
+**And** the class retains its runtime behavior
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-006 — Refactor Consumer — Refuse invalid or colliding selection
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** the requested class position, interface name or member list is invalid, ambiguous, empty, duplicate or colliding
+**When** the Refactor Consumer requests interface extraction
+**Then** the operation reports the invalid selection
+**And** no file or applied history changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-007 — Refactor Consumer — Refuse unsupported selected member kinds
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** the selection contains a private, protected, static, accessor, constructor, parameter-property, computed or overloaded member
+**When** the Refactor Consumer requests interface extraction
+**Then** the operation reports the unsupported member
+**And** no file or applied history changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-008 — Refactor Consumer — Refuse unsupported class and signature context
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** the selected class or method depends on generics, inheritance, declaration merging, ambient context, decorators or unsupported this types
+**When** the Refactor Consumer requests interface extraction
+**Then** the operation reports the unsupported context
+**And** no file or applied history changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-009 — Refactor Consumer — Refuse unnameable or incomplete contract types
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** the selected contract cannot be represented with complete types and no any fallback
+**When** the Refactor Consumer requests interface extraction
+**Then** the operation refuses the unproven contract
+**And** no file or applied history changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-010 — Refactor Consumer — Preserve inferred member assignability
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** selected supported members have nameable inferred types
+**When** the Refactor Consumer extracts a named interface
+**Then** the emitted contract preserves the inferred member types
+**And** the class and existing consumers remain assignable without new diagnostics
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-011 — Refactor Consumer — Preview exact edits without applying
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a Refactor Consumer has a valid interface extraction request
+**When** the Refactor Consumer previews the request
+**Then** the result contains the exact planned interface and implements edits
+**And** files and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-012 — Refactor Consumer — Refuse stale or aliased inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a selected source, project, compiler input or physical file identity changes after planning
+**When** the system checks the interface extraction plan before writing
+**Then** the operation reports stale or unsafe input
+**And** no planned write or applied history is produced
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-013 — Refactor Consumer — Retain the worktree policy
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** an interface extraction request fails the established worktree guard
+**When** the Refactor Consumer attempts to apply it
+**Then** the operation reports the worktree refusal
+**And** unrelated user edits and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-014 — Refactor Consumer — Recover a failed guarded mutation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a clean or supported non-Git extraction has a recoverable checkpoint
+**When** the system encounters a partial apply or closing verification failure
+**Then** the operation restores its original affected contents
+**And** unrelated files remain unchanged and no applied history is recorded
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-015 — Refactor Consumer — Retain forced-dirty recovery boundaries
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a forced interface extraction begins with existing dirty work
+**When** the system encounters a verification or apply failure
+**Then** the result reports the established retained-edit recovery outcome
+**And** the operation does not erase pre-existing work or record a successful history entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-016 — Refactor Consumer — Record successful opted-in extraction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a valid interface extraction is eligible for opted-in operation history
+**When** the Refactor Consumer applies it successfully with history enabled
+**Then** one applied operation records the selected class, members and every changed path
+**And** preview, refusal and fully restored failure are absent from applied history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-017 — Refactor Consumer — Keep history optional
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a valid interface extraction request does not enable operation history
+**When** the Refactor Consumer applies it successfully
+**Then** the interface and implements edits are applied
+**And** no operation history entry is created
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-018 — Refactor Consumer — Undo the recorded contract change
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a recorded successful extraction has unchanged recorded output
+**When** the Refactor Consumer undoes that operation
+**Then** the original source contents are restored
+**And** unrelated files remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-019 — Refactor Consumer — Preserve later edits during undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** a recorded extraction output has later edits or violates the undo worktree policy
+**When** the Refactor Consumer requests ordinary undo
+**Then** undo reports the conflict
+**And** the later edits remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
+### CINT-020 — Refactor Consumer — Match public interfaces and default preview
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-056
+
+**Given** equivalent interface extraction inputs are supplied through CLI, MCP or library
+**When** the Refactor Consumer invokes the operation
+**Then** the surfaces expose matching selection and structured outcomes
+**And** MCP defaults to preview while CLI and library retain explicit apply semantics
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-018 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-018 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-019 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-019 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

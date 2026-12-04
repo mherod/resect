@@ -431,6 +431,36 @@ CLI/library apply by default; MCP previews. Use `journal: true` for optional
 history and guarded undo. Neither `force` nor disabled additional verification
 bypasses the mandatory proof. Recheck the plan after a source or manifest change.
 
+## Selected class interface extraction
+
+Use `extract-interface` with one top-level class's UTF-16 name position, an
+available interface name and explicit public instance member names:
+
+```json
+{
+  "name": "extract-interface",
+  "arguments": {
+    "file": "/project/src/repository.ts",
+    "name": "RepositoryContract",
+    "position": 13,
+    "members": ["id", "load"],
+    "dryRun": true
+  }
+}
+```
+
+Compute offsets from the actual source. Review the interface's source-ordered
+members, optional/readonly markers, parameter and imported types, export status
+and appended `implements` clause. The original implementation and consumers
+remain unchanged. Only concrete, non-generic classes and supported public
+instance properties/implemented methods qualify. Private/protected/static,
+accessor, inherited, computed, overloaded, decorated, ambient and this-dependent
+contracts refuse; inferred types must be nameable without an `any` fallback.
+
+CLI/library apply by default; MCP previews. Set `dryRun: false` for the reviewed
+apply and `journal: true` for optional history and guarded undo. Semantic and
+stale-input proof remains mandatory with `force` or disabled extra verification.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to

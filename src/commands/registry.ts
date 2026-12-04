@@ -31,6 +31,8 @@ import { extractConstantCommand } from "./extract-constant.ts";
 import { EXTRACT_CONSTANT_OPTIONS } from "./extract-constant-descriptors.ts";
 import { extractFunctionCommand } from "./extract-function.ts";
 import { EXTRACT_FUNCTION_OPTIONS } from "./extract-function-descriptors.ts";
+import { extractInterfaceCommand } from "./extract-interface.ts";
+import { EXTRACT_INTERFACE_OPTIONS } from "./extract-interface-descriptors.ts";
 import { extractTypeCommand } from "./extract-type.ts";
 import { EXTRACT_TYPE_OPTIONS } from "./extract-type-descriptors.ts";
 import { findCommand } from "./find.ts";
@@ -187,6 +189,25 @@ export const COMMANDS: CommandDef[] = [
 				values
 			);
 			await inlineConstantCommand({ ...options, file, verify: !noVerify });
+		},
+	},
+	{
+		name: "extract-interface",
+		helpText: cliHelp("extract-interface"),
+		options: EXTRACT_INTERFACE_OPTIONS.map((option) => option.name),
+		run: async ([file, name], values) => {
+			requireArg("extract-interface", "<file>", file);
+			requireArg("extract-interface", "<name>", name);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				EXTRACT_INTERFACE_OPTIONS,
+				values
+			);
+			await extractInterfaceCommand({
+				...options,
+				file,
+				name,
+				verify: !noVerify,
+			});
 		},
 	},
 	{

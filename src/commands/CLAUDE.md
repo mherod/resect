@@ -77,6 +77,7 @@ bun src/cli.ts change-signature <file> --position <offset> --parameters <json> [
 bun src/cli.ts introduce-parameter <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts extract-type <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts extract-constant <file> <name> --start <offset> --end <offset> [--dry-run]
+bun src/cli.ts extract-interface <file> <name> --position <offset> --members '["member"]' [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 
@@ -303,6 +304,11 @@ statement/type extraction. Keep whole-expression placement, type identity and
 binding proofs in core. Return `extractedConstant` on every surface; preserve
 CLI/library apply and MCP preview defaults. A selection never expands to other
 occurrences, an enclosing expression, another block or module scope.
+
+`extract-interface` uses the typed-selection planner and module executor. Keep
+member selection/type proof in core; adapters own CLI JSON parsing and MCP arrays.
+Return `extractedInterface` on every surface and journal the explicit selection.
+Never broaden the selected members or rewrite consumer type annotations.
 
 `change-signature` and `introduce-parameter` share `signature-mutation-plan.ts`
 for source membership, physical paths, compiler-read proofs and compact writes.

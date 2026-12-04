@@ -184,6 +184,16 @@ export {
 	serializeExtractFunctionOutcome,
 } from "./commands/extract-function.ts";
 export type {
+	ExtractInterfaceExecutionContext,
+	ExtractInterfaceOptions,
+	ExtractInterfaceResult,
+} from "./commands/extract-interface.ts";
+export {
+	executeExtractInterface,
+	extractInterfaceCommand,
+	serializeExtractInterfaceOutcome,
+} from "./commands/extract-interface.ts";
+export type {
 	ExtractTypeExecutionContext,
 	ExtractTypeOptions,
 	ExtractTypeResult,
@@ -282,7 +292,6 @@ export {
 	moveDirectoryCommand,
 	serializeMoveDirectoryOutcome,
 } from "./commands/move-directory.ts";
-
 // ── Commands: naming ───────────────────────────────────────────────
 export type { NamingFixResult } from "./commands/naming.ts";
 export {
@@ -388,6 +397,8 @@ export {
 	getImports,
 	isBarrelFile,
 } from "./core/graph.ts";
+export type { InterfaceExtractionSelection } from "./core/interface-extraction.ts";
+export type { InterfaceExtractionInput } from "./core/interface-extraction-input.ts";
 export type { RenameRefusalCode } from "./core/lexical-rename.ts";
 // ── Core: mutation failures ─────────────────────────────────────────
 export { MutationExecutionError } from "./core/mutation-pipeline.ts";
