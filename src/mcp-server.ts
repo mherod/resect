@@ -42,6 +42,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { version } from "../package.json";
+import { WORKSPACE_REBUILD_GUIDANCE } from "./commands/mcp-descriptions.ts";
 import {
 	isAnalysisProcessHost,
 	runAnalysisProcessHost,
@@ -90,7 +91,10 @@ export function enableRequestCancellation(target: McpServer): void {
 		);
 }
 
-const server = new McpServer({ name: "resect", version });
+const server = new McpServer(
+	{ name: "resect", version },
+	{ instructions: WORKSPACE_REBUILD_GUIDANCE }
+);
 
 enableRequestCancellation(server);
 registerAnalysisTools(server);

@@ -68,3 +68,10 @@ export const MCP_DESCRIPTIONS = {
 		undo: "Override unrelated or diverged-work safeguards (default false)",
 	},
 } as const;
+
+export const WORKSPACE_REBUILD_GUIDANCE =
+	"After applying a cross-package refactor, rebuild affected packages that expose generated JavaScript or declarations in dependency order, providers first. Use the workspace build scripts, then verify the changed public import from a consumer. `tsc --noEmit` leaves build outputs untouched.";
+
+export function withWorkspaceRebuildGuidance(description: string): string {
+	return `${description} ${WORKSPACE_REBUILD_GUIDANCE}`;
+}

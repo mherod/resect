@@ -61,6 +61,17 @@ verification. Inspect `rolledBack`, `worktreeDirtyRollbackDisabled`, and the
 actual filesystem before retrying or recovering. Review the resulting Git diff
 and run the target project's proportionate tests/build checks.
 
+After applying a cross-package refactor, check where consumers load the changed
+exports. If `exports`, `main`, `module`, or `types` points into `dist/` or another
+build directory, use the workspace build scripts to rebuild each package that gained, lost, or
+re-exported the API. Build providers before dependent packages that emit their
+own output. Count an automatic build if it succeeded after the last relevant
+edit. Resect's `tsc --noEmit` check leaves generated JavaScript and `.d.ts` files
+untouched. Typecheck the public import from an affected consumer. For runtime
+changes, exercise that import or the affected app route. For source-only
+entrypoints, run the consumer checks directly. If a build still fails, report
+the failing package and which consumers remain unverified.
+
 `move`, `move-declaration`, `rename`, `convert-export`, `inline`, `extract-component`, `extract-function`, and `extract-common` support
 `journal: true`; `alias` and `tidy` also support it. Use journaling when requested
 and the clean, committed Git baseline requirement is met; it is not a substitute
