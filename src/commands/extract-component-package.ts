@@ -1,0 +1,191 @@
+import { readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { isWithinPath } from "../core/path-utils.ts";
+import { resolveProjectContext } from "../core/project-context.ts";
+import { calculateRelativeSpecifier } from "../core/resolver.ts";
+import type { ProjectConfig } from "../types.ts";
+import type {
+	ComponentCodegenResult,
+	ExtractComponentWrite,
+} from "./extract-component-apply.ts";
+
+function packageManifest(file: string): string | undefined {
+	return ts.findConfigFile(
+		path.dirname(file),
+		(candidate) => ts.sys.fileExists(candidate),
+		"package.json"
+	);
+}
+
+interface PackageExtraction {
+	importSpecifier: string;
+	project: ProjectConfig;
+	sourceManifest?: string;
+	barrel: string;
+}
+
+export function resolveComponentPackage(
+	source: string,
+	target: string,
+	sourceProject: ProjectConfig
+): PackageExtraction | undefined {
+	const sourceManifest = packageManifest(source);
+	const targetManifest = packageManifest(target);
+	if (sourceManifest === targetManifest || !targetManifest) {
+		return;
+	}
+	const directory = path.dirname(targetManifest);
+	const manifest: { name?: string; exports?: Record<string, unknown> } =
+		JSON.parse(readFileSync(targetManifest, "utf8"));
+	const project = resolveProjectContext({
+		searchPath: path.dirname(target),
+		targetFile: target,
+	})?.project;
+	if (
+		!(project && isWithinPath(directory, project.tsconfigPath)) ||
+		project.tsconfigPath === sourceProject.tsconfigPath
+	) {
+		throw new Error(
+			"Component extraction requires a separate destination package tsconfig."
+		);
+	}
+	const candidates = Object.entries(manifest.exports ?? {})
+		.flatMap(([key, value]) => {
+			if (
+				(key !== "." && !key.startsWith("./")) ||
+				key.includes("*") ||
+				typeof value !== "string" ||
+				!value.startsWith("./")
+			) {
+				return [];
+			}
+			const barrel = path.resolve(directory, value);
+			if (
+				!(
+					isWithinPath(directory, barrel) &&
+					isWithinPath(path.dirname(barrel), target) &&
+					/^index\.[cm]?tsx?$/.test(path.basename(barrel)) &&
+					ts.sys.fileExists(barrel)
+				)
+			) {
+				return [];
+			}
+			return [{ key, barrel }];
+		})
+		.sort((a, b) => b.barrel.length - a.barrel.length);
+	const selected = candidates[0];
+	if (
+		!(manifest.name && selected) ||
+		candidates[1]?.barrel.length === selected.barrel.length
+	) {
+		throw new Error(
+			"Component extraction requires an unambiguous existing destination package export barrel."
+		);
+	}
+	if (
+		!(
+			sourceProject.files.includes(source) &&
+			project.files.includes(selected.barrel)
+		) ||
+		selected.barrel === target
+	) {
+		throw new Error(
+			"Cross-package extraction requires the source file and a separate destination barrel to be included by their respective tsconfigs."
+		);
+	}
+	const importSpecifier =
+		selected.key === "."
+			? manifest.name
+			: `${manifest.name}/${selected.key.slice(2)}`;
+	const resolved = ts.resolveModuleName(
+		importSpecifier,
+		source,
+		sourceProject.compilerOptions,
+		ts.sys
+	).resolvedModule;
+	if (
+		!resolved ||
+		realpathSync(resolved.resolvedFileName) !== realpathSync(selected.barrel)
+	) {
+		throw new Error(
+			`The source project cannot resolve ${importSpecifier} to ${selected.barrel}.`
+		);
+	}
+	return {
+		importSpecifier,
+		project,
+		barrel: selected.barrel,
+		sourceManifest: sourceManifest && realpathSync(sourceManifest),
+	};
+}
+
+export function planComponentPackageExport(
+	context: PackageExtraction,
+	target: string,
+	codegen: ComponentCodegenResult,
+	source: string,
+	sourceProject: ProjectConfig
+): ExtractComponentWrite {
+	const generated = ts.createSourceFile(
+		target,
+		codegen.moduleText,
+		ts.ScriptTarget.Latest,
+		true
+	);
+	for (const statement of generated.statements) {
+		if (
+			!(
+				ts.isImportDeclaration(statement) &&
+				ts.isStringLiteral(statement.moduleSpecifier)
+			)
+		) {
+			continue;
+		}
+		const specifier = statement.moduleSpecifier.text;
+		const resolved = ts.resolveModuleName(
+			specifier,
+			target,
+			context.project.compilerOptions,
+			ts.sys
+		).resolvedModule;
+		if (!resolved) {
+			throw new Error(
+				`Destination project cannot resolve extracted dependency ${specifier}.`
+			);
+		}
+		const file = realpathSync(resolved.resolvedFileName);
+		const owner = packageManifest(file);
+		if (
+			file === realpathSync(context.barrel) ||
+			(context.sourceManifest &&
+				owner &&
+				realpathSync(owner) === context.sourceManifest)
+		) {
+			throw new Error(
+				`Extracted dependency ${specifier} would introduce a dependency back into the source package or destination barrel.`
+			);
+		}
+		if (!specifier.startsWith(".")) {
+			const original = ts.resolveModuleName(
+				specifier,
+				source,
+				sourceProject.compilerOptions,
+				ts.sys
+			).resolvedModule;
+			if (!original || realpathSync(original.resolvedFileName) !== file) {
+				throw new Error(
+					`Extracted dependency ${specifier} resolves differently in the destination project.`
+				);
+			}
+		}
+	}
+	const original = readFileSync(context.barrel, "utf8");
+	const specifier = calculateRelativeSpecifier(context.barrel, target);
+	const separator = original.length > 0 && !original.endsWith("\n") ? "\n" : "";
+	return {
+		file: context.barrel,
+		kind: "modify",
+		content: `${original}${separator}export { ${codegen.componentName} } from ${JSON.stringify(specifier)};\n`,
+	};
+}

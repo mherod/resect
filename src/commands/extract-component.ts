@@ -7,10 +7,9 @@ import {
 	prepareExtractComponent,
 } from "./extract-component-analyze.ts";
 import {
-	buildPreparedComponentModule,
 	type ExtractComponentApplyResult,
 	executeExtractComponent,
-	planExtractComponentWrites,
+	planPreparedComponent,
 } from "./extract-component-apply.ts";
 import {
 	describeCandidate,
@@ -145,25 +144,19 @@ export function previewExtractComponent(
 	try {
 		const prepared = prepareExtractComponent(options);
 		const { classification } = prepared;
-		const codegen = classification.blocked
+		const planned = classification.blocked
 			? null
-			: buildPreparedComponentModule(prepared, newFile);
-		const writes = codegen
-			? planExtractComponentWrites({
-					sourceFile: prepared.sourceFile,
-					jsxNode: prepared.jsxNode,
-					codegen,
-					originalFile: prepared.absolutePath,
-					newFile: path.resolve(newFile),
-					destinationExists: existsSync(path.resolve(newFile)),
-				}).writes
-			: [];
+			: planPreparedComponent(
+					prepared,
+					newFile,
+					existsSync(path.resolve(newFile))
+				);
 		return {
 			report,
 			classification,
 			classificationError: null,
-			generatedModule: codegen?.moduleText ?? null,
-			writes,
+			generatedModule: planned?.codegen.moduleText ?? null,
+			writes: planned?.plan.writes ?? [],
 		};
 	} catch (error) {
 		return {

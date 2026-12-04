@@ -263,6 +263,15 @@ before/after typecheck and rollback. Opt into `journal` for undo of a successful
 extraction; inspect the nested `result` and run the target project's relevant
 checks.
 
+For a JSX subtree moving into another package, use a new file covered by an
+existing, unambiguous source barrel in the destination package's `exports`.
+The caller must resolve that public import already. Preview the barrel export,
+generated component and caller together. Resect refuses dependencies that point
+back into the source package or the selected barrel, and checks both tsconfigs
+on apply. A failed or incomplete check rolls back all three files. Cross-package
+apply requires a clean worktree even with `force`. Use `move` for relocating an
+entire component file.
+
 ## Selected statement extraction
 
 `extract-function` takes `file`, an available helper `name`, and zero-based
