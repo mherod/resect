@@ -112,6 +112,8 @@ Explain the relevant files, consumers, package boundaries, and uncertainties.
 Analysis alone does not authorize mutation. If the user also requested a
 refactor, continue through the appropriate Resect operation's preview and actual
 apply mode. Do not stop at analysis or hand-edit a supported transformation.
+For a requested series of boundary refactors, use the
+[refactor skill](../refactor/SKILL.md) and its counted iteration workflow.
 After changes invalidate a finding, refresh the relevant Resect analysis. Report
 the operations actually run, their scope and any unresolved coverage, including
 the precise reason if a required question could not be answered with Resect.

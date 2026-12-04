@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: Perform TypeScript and JavaScript structural changes through actual Resect operations, from analysis and preview through verified application. Use for moves, symbol renames, signature changes, declaration deletion, export conversion, inlining and extraction; maximize compiler-backed refactoring instead of manual file rewrites.
+description: Perform TypeScript and JavaScript structural changes through actual Resect operations, from analysis and preview through verified application. Use for iterative boundary refactoring, moves, symbol renames, signature changes, declaration deletion, export conversion, inlining and extraction.
 metadata:
   resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant,extract-interface
 ---
@@ -33,6 +33,12 @@ surface is available, report the missing Bun/Resect prerequisite.
 Use `analyze` to inspect the source and its consumers. For a cross-package move,
 use `analyze-impact` and, when needed, `workspace` to check package boundaries
 and destination resolution before choosing a target.
+
+For requests to apply a series of boundary-focused refactors, follow
+[boundary iterations](references/boundary-iterations.md). Use the user's
+requested count, or default to **20** verified iterations for an unnumbered
+series. A request to identify boundaries uses analysis only. A single named
+refactor uses the operation workflow below.
 
 | Requested change | Tool and distinguishing inputs |
 | --- | --- |
