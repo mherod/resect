@@ -93,9 +93,9 @@ for (const content of [
 	"export function selected() { return import.meta.url; }",
 	"export function selected() { return __dirname; }",
 	"export function selected() { return require('./dep'); }",
-	"export function selected() { return import('./dep'); }",
+	"export function selected(name: string) { return import(name); }",
 	"export function selected() { return eval('value'); }",
-	"export type selected = import('./dep').Value;",
+	"export type selected = import('./dep', { with: { 'resolution-mode': 'unknown' } }).Value;",
 	"import { Value } from './dep'; export type selected = Value;",
 	"export interface selected {} export const value = selected;",
 ]) {

@@ -14,6 +14,7 @@ import {
 	joinModuleStatements,
 	moduleStatementBindings,
 	partitionModuleStatement,
+	quotedSpecifier,
 	type StaticModuleStatement,
 	typeOnlyModuleStatement,
 } from "./module-statement-partition.ts";
@@ -68,7 +69,8 @@ export function declarationSpecifier(
 	fromFile: string,
 	oldSpecifier: string,
 	oldTarget: string,
-	newTarget: string
+	newTarget: string,
+	resolutionMode?: ts.ResolutionMode
 ): string {
 	const { project, resolution } = environment;
 	// Declaration movement preserves emitted module spellings without changing
@@ -103,7 +105,8 @@ export function declarationSpecifier(
 		candidate,
 		fromFile,
 		project,
-		resolution
+		resolution,
+		resolutionMode
 	);
 	if (
 		resolved.kind !== "resolved" ||
@@ -112,7 +115,13 @@ export function declarationSpecifier(
 		candidate = outputStyle(
 			calculateRelativeSpecifier(fromFile, newTarget, oldSpecifier)
 		);
-		resolved = resolveModuleSpecifier(candidate, fromFile, project, resolution);
+		resolved = resolveModuleSpecifier(
+			candidate,
+			fromFile,
+			project,
+			resolution,
+			resolutionMode
+		);
 	}
 	if (
 		resolved.kind !== "resolved" ||
@@ -123,6 +132,73 @@ export function declarationSpecifier(
 		);
 	}
 	return candidate;
+}
+
+/** Rebase embedded module literals in place without introducing static imports. */
+export function prepareDeclarationModuleReferences(
+	environment: DeclarationMoveEnvironment
+): { text: string; error?: RenameRefusal } {
+	const { source, target, selection, project, inventory, resolution } =
+		environment;
+	const changes: TextChange[] = [];
+	for (const reference of selection.moduleReferences) {
+		const fail = (message: string) => ({
+			text: selection.text,
+			error: {
+				code: "IncompleteCoverage" as const,
+				message: `${reference.location} "${reference.specifier}": ${message}`,
+			},
+		});
+		const original = inventory.sources
+			.get(source)
+			?.resolutions.find(
+				(entry) =>
+					entry.specifier === reference.specifier &&
+					entry.type === reference.type &&
+					entry.resolutionMode === reference.resolutionMode
+			);
+		if (!original || original.kind === "asset") {
+			return fail("no supported module identity was proven.");
+		}
+		const identity = original.target ?? original.identity;
+		if (!identity || (reference.json && !identity.endsWith(".json"))) {
+			return fail("the module identity or JSON attribute target is unproven.");
+		}
+		let specifier = reference.specifier;
+		try {
+			if (original.kind === "resolved" && original.target) {
+				specifier = declarationSpecifier(
+					environment,
+					target,
+					specifier,
+					original.target,
+					original.target,
+					reference.resolutionMode
+				);
+			} else if (
+				resolvedModuleIdentity(
+					specifier,
+					target,
+					project,
+					resolution,
+					reference.resolutionMode
+				) !== identity
+			) {
+				return fail("the destination resolves a different external module.");
+			}
+		} catch (error) {
+			return fail(error instanceof Error ? error.message : String(error));
+		}
+		if (specifier !== reference.specifier) {
+			const start = reference.start - selection.start;
+			changes.push({
+				start,
+				end: reference.end - selection.start,
+				newText: quotedSpecifier(specifier, selection.text[start] ?? '"'),
+			});
+		}
+	}
+	return { text: applyTextChanges(selection.text, changes) };
 }
 
 export function prepareDeclarationDependencies(
@@ -167,7 +243,12 @@ export function prepareDeclarationDependencies(
 		const oldSpecifier = statement.moduleSpecifier.text;
 		const original = inventory.sources
 			.get(file)
-			?.resolutions.find((entry) => entry.specifier === oldSpecifier);
+			?.resolutions.find(
+				(entry) =>
+					entry.specifier === oldSpecifier &&
+					entry.type !== undefined &&
+					["import", "import-named", "import-namespace"].includes(entry.type)
+			);
 		if (!original || original.kind === "asset") {
 			return fail(
 				`Dependency "${oldSpecifier}" has no supported module identity.`

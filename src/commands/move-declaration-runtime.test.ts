@@ -50,6 +50,134 @@ const compilerOptions = {
 	outDir: "dist",
 };
 
+test("[BDD:MDEC-017] emitted JSON import options retain their attributes and runtime value", async () => {
+	const source =
+		'export async function selected() { return (await import("./data.json", { with: { type: "json" } })).default.value; }';
+	const fixture = await makeProject({
+		name: "declaration-json-runtime",
+		outsideRepo: true,
+		files: {
+			"package.json": '{"type":"module"}',
+			"source.ts": source,
+			"data.json": '{"value":7}',
+			"consumer.ts":
+				'import { selected } from "./source.js"; export const run = selected;',
+		},
+		tsconfig: {
+			compilerOptions: { ...compilerOptions, resolveJsonModule: true },
+			include: ["**/*.ts", "**/*.json"],
+		},
+	});
+	const config = fixture.path("tsconfig.json");
+	const entry = fixture.path("dist/consumer.js");
+	const script = "console.log(await (await import(process.argv[1])).run());";
+	const before = await emitAndExecute(config, entry, script);
+	expect(before).toBe("7\n");
+	const outcome = await executeMoveDeclaration(
+		{
+			file: fixture.path("source.ts"),
+			target: fixture.path("nested/target.ts"),
+			position: source.indexOf("selected"),
+			verify: true,
+		},
+		loadProjectDirect(config)
+	);
+	expect(outcome.result?.errors).toEqual([]);
+	expect(outcome.success, JSON.stringify(outcome.delta)).toBe(true);
+	expect(await emitAndExecute(config, entry, script)).toBe(before);
+	expect(
+		await Bun.file(fixture.path("dist/nested/target.js")).text()
+	).toContain('import("../data.json", { with: { type: "json" } })');
+});
+
+test("[BDD:MDEC-017] emitted dynamic imports stay lazy and preserve ordered side effects after verified movement", async () => {
+	const source =
+		'export async function selected() { console.log("before-first"); const first = await import("./first.js"); console.log("between"); const second = await import("./second.js"); return first.value + second.value; }';
+	const fixture = await makeProject({
+		name: "declaration-lazy-runtime",
+		outsideRepo: true,
+		files: {
+			"package.json": '{"type":"module"}',
+			"source.ts": source,
+			"first.ts": 'console.log("first-init"); export const value = 3;',
+			"second.ts": 'console.log("second-init"); export const value = 4;',
+			"consumer.ts":
+				'import { selected } from "./source.js"; console.log("consumer-init"); export const run = selected;',
+		},
+		tsconfig: { compilerOptions, include: ["**/*.ts"] },
+	});
+	const config = fixture.path("tsconfig.json");
+	const entry = fixture.path("dist/consumer.js");
+	const script =
+		'const value = await import(process.argv[1]); console.log("before-call"); console.log(await value.run());';
+	const before = await emitAndExecute(config, entry, script);
+	expect(before.trim().split("\n")).toEqual([
+		"consumer-init",
+		"before-call",
+		"before-first",
+		"first-init",
+		"between",
+		"second-init",
+		"7",
+	]);
+	const outcome = await executeMoveDeclaration(
+		{
+			file: fixture.path("source.ts"),
+			target: fixture.path("nested/target.ts"),
+			position: source.indexOf("selected"),
+			verify: true,
+		},
+		loadProjectDirect(config)
+	);
+	expect(outcome.result?.errors).toEqual([]);
+	expect(outcome.success, JSON.stringify(outcome.delta)).toBe(true);
+	expect(await emitAndExecute(config, entry, script)).toBe(before);
+	expect(
+		await Bun.file(fixture.path("dist/nested/target.js")).text()
+	).toContain('import("../first.js")');
+});
+
+test("[BDD:MDEC-018] emitted inline import types add no runtime module loads", async () => {
+	const source =
+		'export type selected<T> = import("./dep.js").Box<T> & { module: typeof import("./dep.js") };';
+	const fixture = await makeProject({
+		name: "declaration-import-type-runtime",
+		outsideRepo: true,
+		files: {
+			"package.json": '{"type":"module"}',
+			"source.ts": source,
+			"dep.ts":
+				'console.log("must-not-run"); export interface Box<T> { value: T } export const marker = 1;',
+			"consumer.ts":
+				'import type { selected } from "./source.js"; export let value: selected<number> | undefined; console.log("consumer-init");',
+		},
+		tsconfig: {
+			compilerOptions: { ...compilerOptions, verbatimModuleSyntax: true },
+			include: ["**/*.ts"],
+		},
+	});
+	const config = fixture.path("tsconfig.json");
+	const entry = fixture.path("dist/consumer.js");
+	const script = "await import(process.argv[1]);";
+	const before = await emitAndExecute(config, entry, script);
+	expect(before).toBe("consumer-init\n");
+	const outcome = await executeMoveDeclaration(
+		{
+			file: fixture.path("source.ts"),
+			target: fixture.path("nested/target.ts"),
+			position: source.indexOf("selected"),
+			verify: true,
+		},
+		loadProjectDirect(config)
+	);
+	expect(outcome.result?.errors).toEqual([]);
+	expect(outcome.success, JSON.stringify(outcome.delta)).toBe(true);
+	expect(await emitAndExecute(config, entry, script)).toBe(before);
+	expect(
+		await Bun.file(fixture.path("dist/nested/target.js")).text()
+	).not.toContain("import(");
+});
+
 test("[BDD:MDEC-001,MDEC-003,MDEC-005] function work occurs only on calls and emitted module initialization order stays identical", async () => {
 	const source =
 		'import { helper } from "./dep.js";\nexport function selected<T>(value: T): T { console.log("selected-call"); helper(); return value; }\nexport function remaining() { return selected(7); }';

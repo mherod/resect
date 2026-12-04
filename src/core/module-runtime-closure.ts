@@ -7,7 +7,11 @@ import type {
 import { reachableNodes } from "./reachability.ts";
 
 function evaluatesModule(edge: ModuleMutationResolution): boolean {
-	return !edge.typeOnly && edge.type !== "require-resolve";
+	return (
+		!edge.typeOnly &&
+		edge.type !== "require-resolve" &&
+		edge.type !== "import-dynamic"
+	);
 }
 
 /** Only added edges can introduce a cycle; unrelated existing cycles stay outside the refusal. */
@@ -55,7 +59,7 @@ export function introducedModuleCycle(
 	return undefined;
 }
 
-/** Prove all runtime dependencies using detached records from the bounded inventory. */
+/** Prove eager runtime dependencies using detached records from the bounded inventory. */
 export function validateRuntimeClosure(
 	inventory: ModuleMutationInventory,
 	roots: Iterable<string>

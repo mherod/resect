@@ -149,12 +149,21 @@ source uses import the declaration back; direct imports and explicit re-exports
 follow the destination without changing downstream public aliases. Unrelated
 declarations remain in place, and no compatibility re-export is added.
 
-Functions require inert source/destination runtime dependency closures. Active
-initialization and external runtime dependencies refuse the move independently
+Literal dynamic imports and inline `import("module").Type` / `typeof import("module")`
+references move with their exact resolved identities. Relative paths are rebased;
+lazy imports remain inside the declaration and type references introduce no runtime
+load. Literal JSON import options and import-type `resolution-mode` attributes
+(`import` or `require`) are supported when their targets are proven. Computed
+specifiers/options, unknown attributes and unproven targets identify the exact
+source location and refuse. Use this operation for those supported references
+instead of manually moving the declaration or rewriting its module strings.
+
+Functions require inert source/destination eager runtime dependency closures. Active
+initialization and external eager runtime dependencies refuse the move independently
 of typechecking. Type declarations require explicit type-only dependencies and
 consumers. Local captures, default/merged/overloaded/ambient roots, file-context
 dependencies, conflicts, new cycles and incomplete consumer coverage refuse
-before writes. Affected namespace/star/dynamic/require/import-type/JSDoc edges
+before writes. Affected namespace/star/dynamic/require/import-type/JSDoc consumer edges
 are unsupported; `force` cannot broaden these forms. Workspace expansion and
 cross-package movement are unsupported.
 

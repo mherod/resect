@@ -197,7 +197,7 @@ function namedSubsetChange(
 	return { start: parts.start, end: parts.end, newText };
 }
 
-function quotedSpecifier(value: string, quote: string): string {
+export function quotedSpecifier(value: string, quote: string): string {
 	const json = JSON.stringify(value);
 	return quote === "'"
 		? `'${json.slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'")}'`

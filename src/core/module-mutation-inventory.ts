@@ -86,6 +86,7 @@ export interface ModuleMutationResolution {
 	type?: ModuleUsage["type"];
 	typeOnly?: boolean;
 	identity?: string;
+	resolutionMode?: ts.ResolutionMode;
 }
 
 export interface ModuleMutationInventory {
@@ -316,7 +317,8 @@ export async function validateModuleMutationInputs(
 				probe.specifier,
 				probe.file,
 				current,
-				context
+				context,
+				probe.resolutionMode
 			);
 			const target =
 				resolved.kind === "resolved" || resolved.kind === "asset"
@@ -330,7 +332,8 @@ export async function validateModuleMutationInputs(
 						probe.specifier,
 						probe.file,
 						current,
-						context
+						context,
+						probe.resolutionMode
 					) !== probe.identity)
 			) {
 				return stale(
@@ -513,12 +516,16 @@ function scanUsages(
 		visited.add(node);
 		const usage = getModuleUsage(node);
 		if (usage) {
-			const line =
-				source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+			const point = source.getLineAndCharacterOfPosition(node.getStart(source));
+			const line = point.line + 1;
+			const location =
+				usage.type === "import-dynamic" || usage.type === "import-type"
+					? `Line ${line}, column ${point.character + 1}: ${usage.type}`
+					: `Line ${line}:`;
 			const fail = (message: string): ModuleMutationRefusal => ({
 				file: result.file,
 				code: "IncompleteCoverage",
-				message: `Line ${line}: ${message}`,
+				message: `${location} ${message}`,
 			});
 			if (usage.specifier) {
 				const typeOnly =
@@ -528,11 +535,20 @@ function scanUsages(
 						project.compilerOptions.verbatimModuleSyntax === true
 					) === "type-only";
 				const specifier = detachText(usage.specifier.text);
+				const resolutionMode =
+					usage.type === "import-dynamic" || usage.type === "import-type"
+						? ts.getModeForUsageLocation(
+								source,
+								usage.specifier,
+								project.compilerOptions
+							)
+						: undefined;
 				const resolved = resolveModuleSpecifier(
 					specifier,
 					result.file,
 					project,
-					context
+					context,
+					resolutionMode
 				);
 				if (
 					resolved.kind === "unresolvable" ||
@@ -549,9 +565,16 @@ function scanUsages(
 					kind: resolved.kind,
 					identity:
 						resolved.kind === "external"
-							? resolvedModuleIdentity(specifier, result.file, project, context)
+							? resolvedModuleIdentity(
+									specifier,
+									result.file,
+									project,
+									context,
+									resolutionMode
+								)
 							: undefined,
 					type: usage.type,
+					resolutionMode,
 					typeOnly,
 					target:
 						resolved.kind === "resolved" || resolved.kind === "asset"
@@ -761,7 +784,10 @@ export async function buildModuleMutationInventory(
 	const probes = new Map<string, ModuleMutationResolution>();
 	for (const source of sources.values()) {
 		for (const probe of source.resolutions) {
-			probes.set(`${probe.file}\0${probe.specifier}`, probe);
+			probes.set(
+				`${probe.file}\0${probe.specifier}\0${probe.resolutionMode ?? "default"}`,
+				probe
+			);
 		}
 	}
 	return {

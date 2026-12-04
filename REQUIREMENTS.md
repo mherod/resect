@@ -91,6 +91,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-055 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/298 | Single-read local constant inlining with evaluation and type preservation |
 | SRC-056 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/299 | Selected public class contract extraction with type and runtime preservation |
 | SRC-057 | Repository owner request | 2026-12-04 | https://github.com/mherod/resect/issues/303 | Read-only previews on dirty worktrees without weakening apply safeguards |
+| SRC-058 | Repository owner issue | 2026-12-04 acceptance | https://github.com/mherod/resect/issues/304 | Literal dynamic imports and inline import types in declaration movement |
 
 ## Delivery and Decision Register
 
@@ -113,7 +114,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
 | DR-016 | Propagate within one selected project; preserve explicit aliases and refuse incomplete coverage. | DECIDED | V1 | SRC-044 | The owner expands propagation scope or alias policy. |
 | DR-017 | [Details](docs/requirements-details.md#dr-017) | DECIDED | V1 | SRC-045 | The owner expands conversion syntax, scope or naming policy. |
-| DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
+| DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046, SRC-058 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
 | DR-019 | [Details](docs/requirements-details.md#dr-019) | DECIDED | V1 | SRC-047 | The owner expands extraction data flow or execution context with equivalent safety proof. |
 | DR-020 | [Details](docs/requirements-details.md#dr-020) | DECIDED | V1 | SRC-048 | The owner expands parameter syntax, call coverage or expression evaluation with equivalent safety proof. |
 | DR-021 | [Details](docs/requirements-details.md#dr-021) | DECIDED | V1 | SRC-049 | The owner expands expression evaluation, contextual typing or call coverage with equivalent safety proof. |
@@ -175,6 +176,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Export conversion | EXPC-001, EXPC-002, EXPC-003, EXPC-004, EXPC-005, EXPC-008, EXPC-009 | Direction selection, exact preview and apply retain live and local identity. |
 | Conversion refusal and recovery | EXPC-006, EXPC-007, EXPC-010, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery keep their policies. |
 | Declaration movement | MDEC-001, MDEC-002, MDEC-003, MDEC-004, MDEC-005, MDEC-011, MDEC-012 | Selection, exact preview and application preserve declaration and consumer identity. |
+| Embedded module references | MDEC-017, MDEC-018, MDEC-019, MDEC-013 | Literal references preserve module identity, lazy execution and type-only meaning; unsupported or stale proof refuses. |
 | Movement refusal and recovery | [Details](docs/requirements-details.md#movement-lifecycle) | Scoped refusal, freshness, history, guarded undo and enabled restoration retain existing policies. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
@@ -1447,14 +1449,14 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 ### MDEC-005 — Refactor Consumer — Preserve initialization when moving a function
 
-**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-046
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-046, SRC-058
 
-**Given** a supported function's source, destination and complete runtime dependency closures have initialization proven inert
+**Given** a supported function's source, destination and complete eager runtime dependency closures have initialization proven inert
 **When** a Refactor Consumer moves the function
 **Then** observable module initialization behavior remains unchanged
 **And** work inside the function body retains its binding context and still occurs only when called
 
-> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+> **Fidelity note — DRIFTED:** Expected: distinguish eager and lazy edges. Observed: dynamic edges enter initialization proof. Gap: lazy imports refuse. Evidence: issue304 baseline at 4c25acb.
 
 ### MDEC-006 — Refactor Consumer — Refuse an invalid or unsupported declaration selection
 
@@ -1578,6 +1580,40 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** unrelated edits remain and a completely restored failure creates no applied history
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@21b77be. No evidence found: single-declaration movement.
+
+### MDEC-017 — Refactor Consumer — Move literal dynamic imports without eager execution
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-058
+
+**Given** a supported selected declaration contains resolvable literal dynamic imports within the accepted project and package boundary
+**When** a Refactor Consumer moves that declaration
+**Then** each dynamic import retains its resolved module identity and original evaluation point, including emitted module extensions
+**And** relative paths are rebased and proven equivalent package references retain their spelling
+**And** lazy loading and observable side-effect order remain unchanged without adding eager imports
+
+> **Fidelity note — DRIFTED:** Expected: preserve literal lazy imports. Observed: all dynamic imports refuse. Gap: no supported move plan. Evidence: issue304 regressions at 4c25acb.
+
+### MDEC-018 — Refactor Consumer — Move inline import types without adding runtime imports
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-058
+
+**Given** a supported selected declaration contains resolvable inline import types or typeof import references with supported resolution attributes
+**When** a Refactor Consumer moves that declaration
+**Then** each reference preserves its resolved type module, qualifier, type arguments and resolution mode
+**And** the movement introduces no runtime module load for those type-only references
+
+> **Fidelity note — DRIFTED:** Expected: preserve inline import types. Observed: every import type refuses. Gap: no supported move plan. Evidence: issue304 regressions at 4c25acb.
+
+### MDEC-019 — Refactor Consumer — Refuse unproven embedded module references precisely
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** DRIFTED | **Sources:** SRC-058
+
+**Given** a selected declaration has computed module references, unsupported attributes, unproven identities or original-module context under DR-018
+**When** a Refactor Consumer requests its movement, including with force
+**Then** the entire operation refuses before writing and identifies the unsupported construct and its source location
+**And** existing files and operation history remain unchanged
+
+> **Fidelity note — DRIFTED:** Expected: locate the unsupported construct. Observed: selection reports generic dynamic context. Gap: precise evidence. Evidence: issue304 baseline at 4c25acb.
 
 ## Feature: Selected Statement Extraction
 
@@ -3453,8 +3489,8 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-020 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-020 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-021 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-021 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

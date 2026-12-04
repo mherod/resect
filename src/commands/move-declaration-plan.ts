@@ -7,6 +7,7 @@ import {
 	declarationConsumerChanges,
 	declarationSpecifier,
 	prepareDeclarationDependencies,
+	prepareDeclarationModuleReferences,
 } from "../core/declaration-move-imports.ts";
 import {
 	proveDeclarationConsumerPaths,
@@ -238,6 +239,11 @@ async function prepareMove(
 	if (dependencies.error) {
 		return refuse([{ file: source, ...dependencies.error }]);
 	}
+	const references = prepareDeclarationModuleReferences(environment);
+	if (references.error) {
+		return refuse([{ file: source, ...references.error }]);
+	}
+	environment.selection = { ...selection, text: references.text };
 	const proposed = new Map<string, ModuleMutationUsage[]>();
 	const plannedResolutions: ModuleMutationResolution[] = [];
 	const plan = await composeModuleMutationPlan<MoveDeclarationResult>(

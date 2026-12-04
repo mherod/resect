@@ -23,6 +23,17 @@ export interface DeclarationMoveSelection {
 	sourceReferences: boolean;
 	imports: { start: number; locals: string[]; retained: string[] }[];
 	globals: string[];
+	moduleReferences: DeclarationModuleReference[];
+}
+
+export interface DeclarationModuleReference {
+	start: number;
+	end: number;
+	specifier: string;
+	type: "import-dynamic" | "import-type";
+	resolutionMode?: ts.ResolutionMode;
+	json: boolean;
+	location: string;
 }
 
 type MovableDeclaration =
@@ -164,6 +175,96 @@ function hasSeparateRootExport(source: ts.SourceFile, name: string): boolean {
 	});
 }
 
+function literalModuleReference(
+	source: ts.SourceFile,
+	node: ts.CallExpression | ts.ImportTypeNode,
+	options: ts.CompilerOptions
+): DeclarationModuleReference | RenameRefusal {
+	const point = source.getLineAndCharacterOfPosition(node.getStart(source));
+	const type = ts.isImportTypeNode(node) ? "import-type" : "import-dynamic";
+	const location = `Line ${point.line + 1}, column ${point.character + 1}: ${type}`;
+	const fail = (message: string): RenameRefusal => ({
+		code: "UnsupportedTarget",
+		message: `${location} ${message}`,
+	});
+	let specifier: ts.Node | undefined;
+	if (ts.isImportTypeNode(node)) {
+		if (ts.isLiteralTypeNode(node.argument)) {
+			specifier = node.argument.literal;
+		}
+	} else {
+		specifier = node.arguments[0];
+	}
+	if (!(specifier && ts.isStringLiteralLike(specifier))) {
+		return fail("requires a literal module specifier.");
+	}
+	let json = false;
+	if (ts.isImportTypeNode(node)) {
+		const attributes = node.attributes;
+		if (
+			attributes &&
+			(attributes.token !== ts.SyntaxKind.WithKeyword ||
+				attributes.elements.length !== 1 ||
+				!attributes.elements.every(
+					(entry) =>
+						entry.name.text === "resolution-mode" &&
+						ts.isStringLiteral(entry.value) &&
+						["import", "require"].includes(entry.value.text)
+				))
+		) {
+			return fail(
+				'only supports a literal "resolution-mode" import or require attribute.'
+			);
+		}
+	} else if (node.arguments.length !== 1) {
+		const optionsArgument = node.arguments[1];
+		const withProperty =
+			optionsArgument && ts.isObjectLiteralExpression(optionsArgument)
+				? optionsArgument.properties[0]
+				: undefined;
+		const typeProperty =
+			withProperty &&
+			ts.isPropertyAssignment(withProperty) &&
+			ts.isObjectLiteralExpression(withProperty.initializer)
+				? withProperty.initializer.properties[0]
+				: undefined;
+		if (
+			!(
+				node.arguments.length === 2 &&
+				optionsArgument &&
+				ts.isObjectLiteralExpression(optionsArgument) &&
+				optionsArgument.properties.length === 1 &&
+				withProperty &&
+				ts.isPropertyAssignment(withProperty) &&
+				!ts.isComputedPropertyName(withProperty.name) &&
+				withProperty.name.text === "with" &&
+				ts.isObjectLiteralExpression(withProperty.initializer) &&
+				withProperty.initializer.properties.length === 1 &&
+				typeProperty &&
+				ts.isPropertyAssignment(typeProperty) &&
+				!ts.isComputedPropertyName(typeProperty.name) &&
+				typeProperty.name.text === "type" &&
+				ts.isStringLiteral(typeProperty.initializer) &&
+				typeProperty.initializer.text === "json"
+			)
+		) {
+			return fail(
+				'only supports a literal { with: { type: "json" } } options object.'
+			);
+		}
+		json = true;
+	}
+	return {
+		start: specifier.getStart(source),
+		end: specifier.getEnd(),
+		specifier: detachText(specifier.text),
+		type,
+		resolutionMode: ts.getModeForUsageLocation(source, specifier, options),
+		json,
+		location,
+	};
+}
+
 /** Return plain declaration facts only; the bounded compiler dies with this call. */
 export function analyzeDeclarationMove(
 	file: string,
@@ -241,6 +342,7 @@ export function analyzeDeclarationMove(
 		const typeOnly = !ts.isFunctionDeclaration(declaration);
 		const imports = new Map<number, Set<string>>();
 		const globals = new Set<string>();
+		const moduleReferences: DeclarationModuleReference[] = [];
 		let failure: RenameRefusal | undefined;
 		const fail = (message: string) => {
 			failure ??= { code: "UnsupportedTarget", message };
@@ -250,15 +352,34 @@ export function analyzeDeclarationMove(
 				return;
 			}
 			if (
-				ts.isMetaProperty(node) ||
 				ts.isImportTypeNode(node) ||
 				(ts.isCallExpression(node) &&
-					(node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-						(ts.isIdentifier(node.expression) &&
-							node.expression.text === "eval")))
+					node.expression.kind === ts.SyntaxKind.ImportKeyword)
 			) {
+				const reference = literalModuleReference(source, node, options);
+				if ("code" in reference) {
+					failure = reference;
+				} else {
+					moduleReferences.push(reference);
+				}
+				if (ts.isImportTypeNode(node)) {
+					for (const argument of node.typeArguments ?? []) {
+						visit(argument);
+					}
+				}
+				return;
+			}
+			if (
+				ts.isMetaProperty(node) ||
+				(ts.isCallExpression(node) &&
+					ts.isIdentifier(node.expression) &&
+					node.expression.text === "eval")
+			) {
+				const point = source.getLineAndCharacterOfPosition(
+					node.getStart(source)
+				);
 				fail(
-					"The selected declaration depends on dynamic evaluation or its original module context."
+					`Line ${point.line + 1}, column ${point.character + 1}: ${node.getText(source)} depends on dynamic evaluation or its original module context.`
 				);
 				return;
 			}
@@ -275,8 +396,11 @@ export function analyzeDeclarationMove(
 				) {
 					if (!declarations?.length) {
 						if (FILE_CONTEXT_NAMES.has(node.text)) {
+							const point = source.getLineAndCharacterOfPosition(
+								node.getStart(source)
+							);
 							fail(
-								`File-context binding ${node.text} cannot move between modules.`
+								`Line ${point.line + 1}, column ${point.character + 1}: file-context binding ${node.text} cannot move between modules.`
 							);
 						} else {
 							globals.add(detachText(node.text));
@@ -406,6 +530,7 @@ export function analyzeDeclarationMove(
 				sourceReferences: outside.length > 0,
 				imports: importedDependencies,
 				globals: [...globals],
+				moduleReferences,
 			},
 		};
 	} finally {

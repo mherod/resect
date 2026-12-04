@@ -233,12 +233,20 @@ merging, ambient declarations, JavaScript/Vue roots, classes, members and arbitr
 ranges. Consumer and barrel aliases are supported. Do not create a compatibility
 re-export at the source, expose unrelated declarations or move dependency clusters.
 
-Dependencies must be static imported bindings, unchanged globals or references local
-to the selected declaration. Refuse other source-local captures, writes to the moved
-function binding outside its body, direct eval, dynamic module loads and dependencies
+Dependencies may be static imported bindings, literal dynamic imports or inline import
+types with proven module identity, unchanged globals or references local to the selected
+declaration. Refuse other source-local captures, writes to the moved
+function binding outside its body, direct eval, computed module loads and dependencies
 on the original module location or module context. Examples include import.meta,
 __dirname, __filename, module, exports and require. New destination bindings must not
 capture its existing references to globals.
+
+Embedded literal references retain their evaluation point, type-only meaning and
+resolved module identity, including output extensions and package conditions.
+Support literal JSON import options and inline import-type resolution-mode attributes
+whose value is import or require. Preserve their text and reject unknown attributes,
+unproven targets or original-module context with the construct's source location.
+No literal dynamic import becomes an eager static import; SRC-058.
 
 Transfer only required imports; preserve imported/local aliases and explicit type-only
 semantics. Rebase relative specifiers by resolved module identity. Reuse identical
@@ -246,12 +254,12 @@ destination bindings and merge compatible named imports without duplicate bindin
 Preserve unrelated bindings, comments and module attributes; refuse incompatible
 aliases, attributes or unresolved imports instead of renaming unrelated code.
 
-For a function move, require source, destination and their complete runtime dependency
+For a function move, require source, destination and their complete eager runtime dependency
 closures to have inert initialization. Supported top-level forms are static imports
 and exports, function/type/interface declarations and const declarations initialized
 with recursively inert literals, arrays or objects without computed keys, spreads or
 getters, or function/arrow expressions. Refuse top-level execution, mutable declarations,
-classes, enums, namespaces, decorators, await, assets and external runtime dependencies.
+classes, enums, namespaces, decorators, await, assets and external eager runtime dependencies.
 External type-only imports remain supported. Normal work within a function body is
 allowed when called, provided its binding and file-context requirements are satisfied.
 A passing typecheck alone does not prove preserved initialization.

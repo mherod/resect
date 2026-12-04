@@ -110,14 +110,17 @@ export function resolvedModuleIdentity(
 	specifier: string,
 	fromFile: string,
 	project: ProjectConfig,
-	context: ResolutionContext
+	context: ResolutionContext,
+	resolutionMode?: ts.ResolutionMode
 ): string | undefined {
 	const resolved = ts.resolveModuleName(
 		specifier,
 		fromFile,
 		project.compilerOptions,
 		context.host,
-		context.cache
+		context.cache,
+		undefined,
+		resolutionMode
 	).resolvedModule;
 	return resolved ? normalizePath(resolved.resolvedFileName) : undefined;
 }
@@ -201,7 +204,8 @@ export function resolveModuleSpecifier(
 	specifier: string,
 	fromFile: string,
 	project: ProjectConfig,
-	context?: ResolutionContext
+	context?: ResolutionContext,
+	resolutionMode?: ts.ResolutionMode
 ): ResolveResult {
 	const resourcePath = resourcePathFromSpecifier(specifier);
 	const result = ts.resolveModuleName(
@@ -209,7 +213,9 @@ export function resolveModuleSpecifier(
 		fromFile,
 		project.compilerOptions,
 		context?.host ?? ts.sys,
-		context?.cache
+		context?.cache,
+		undefined,
+		resolutionMode
 	);
 
 	const resolved = result.resolvedModule;
