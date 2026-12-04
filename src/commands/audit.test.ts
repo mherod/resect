@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { mkdir, symlink } from "node:fs/promises";
+import path from "node:path";
 import type { DependencyGraph } from "../core/graph.ts";
 import type { ModuleReference } from "../types/graph.ts";
 import type { ProjectConfig } from "../types.ts";
@@ -276,6 +278,84 @@ describe("buildAuditReport", () => {
 });
 
 describe("audit command coverage", () => {
+	test("workspace audit counts a pnpm-linked package import and excludes registry dependencies", async () => {
+		const app = "packages/app/src/index.ts";
+		const shared = "packages/shared/src/index.ts";
+		const config = JSON.stringify({
+			compilerOptions: {
+				module: "ESNext",
+				moduleResolution: "bundler",
+				composite: true,
+			},
+			include: ["src/**/*.ts"],
+		});
+		const dir = await makeFixture(
+			"audit-pnpm-link",
+			{
+				"package.json": JSON.stringify({
+					name: "audit-workspace",
+					private: true,
+				}),
+				"pnpm-workspace.yaml": "packages:\n  - 'packages/*'\n",
+				"tsconfig.json": JSON.stringify({
+					files: [],
+					references: [{ path: "packages/app" }, { path: "packages/shared" }],
+				}),
+				"packages/app/tsconfig.json": config,
+				"packages/shared/tsconfig.json": config,
+				"packages/app/package.json": JSON.stringify({
+					name: "@fixture/app",
+					dependencies: { "@fixture/shared": "workspace:*" },
+				}),
+				"packages/shared/package.json": JSON.stringify({
+					name: "@fixture/shared",
+					exports: "./src/index.ts",
+				}),
+				[app]:
+					'import { value } from "@fixture/shared";\nimport "vendor";\nexport const answer = value + 1;\n',
+				[shared]: "export const value = 41;\n",
+				"packages/app/node_modules/vendor/package.json": JSON.stringify({
+					name: "vendor",
+					exports: "./index.ts",
+				}),
+				"packages/app/node_modules/vendor/index.ts": "export {};\n",
+			},
+			{ outsideRepo: true }
+		);
+		try {
+			const scope = path.join(dir, "packages/app/node_modules/@fixture");
+			await mkdir(scope);
+			await symlink(
+				path.join(dir, "packages/shared"),
+				path.join(scope, "shared"),
+				"junction"
+			);
+			const { stdout, stderr, exitCode } = await runCli(
+				[
+					"audit",
+					".",
+					"--workspace",
+					"--json",
+					"--fan-in-threshold",
+					"0",
+					"--fan-out-threshold",
+					"0",
+				],
+				{ cwd: dir }
+			);
+			expect(exitCode, stderr).toBe(0);
+			expect(JSON.parse(stdout)).toMatchObject({
+				totalFiles: 2,
+				skippedFileCount: 0,
+				warnings: [],
+				highFanIn: [{ file: shared, fanIn: 1 }],
+				highFanOut: [{ file: app, fanOut: 1 }],
+			});
+		} finally {
+			await cleanup(dir);
+		}
+	});
+
 	test("forwards programmatic file progress through command context", async () => {
 		const dir = await makeFixture("audit-progress", {
 			"tsconfig.json": JSON.stringify({

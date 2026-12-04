@@ -36,6 +36,33 @@ const RESOURCE_SUFFIX_START = /[?#]/u;
 // NUL cannot occur in file paths, so it safely marks an export target wildcard.
 const EXPORT_WILDCARD_MARKER = "\0";
 
+// TypeScript marks pnpm links as external even when their targets are workspace sources.
+function resolveWorkspacePackageFile(
+	specifier: string,
+	resolvedFile: string,
+	context?: ResolutionContext
+): string | undefined {
+	const roots = context?.workspacePackageRoots;
+	if (!roots) {
+		return undefined;
+	}
+	const name = packageNameFromSpecifier(specifier);
+	const root = name && roots.get(name);
+	if (!root) {
+		return undefined;
+	}
+	const host = context.host;
+	const target = host.realpath?.(resolvedFile) ?? resolvedFile;
+	const canonicalRoot = host.realpath?.(root) ?? root;
+	if (!isWithinPath(canonicalRoot, target)) {
+		return undefined;
+	}
+	const relative = path.relative(canonicalRoot, target);
+	return relative.split(path.sep).includes("node_modules")
+		? undefined
+		: path.join(root, relative);
+}
+
 /**
  * Build-scoped module-resolution state shared across every specifier resolved
  * during one dependency-graph build (#247). Bundles TypeScript's optional
@@ -48,6 +75,7 @@ const EXPORT_WILDCARD_MARKER = "\0";
  * mutations or compiler-option changes — staleness is invisible to the cache.
  */
 export interface ResolutionContext {
+	workspacePackageRoots?: ReadonlyMap<string, string>;
 	/** Shared TypeScript resolver cache for `ts.resolveModuleName`. */
 	cache: ts.ModuleResolutionCache;
 	/** Host used for both TS resolution and the non-module file fallbacks. */
@@ -61,12 +89,14 @@ export interface ResolutionContext {
  */
 export function createResolutionContext(
 	project: ProjectConfig,
-	host: ts.ModuleResolutionHost = ts.sys
+	host: ts.ModuleResolutionHost = ts.sys,
+	workspacePackageRoots?: ReadonlyMap<string, string>
 ): ResolutionContext {
 	const getCanonicalFileName = (fileName: string) =>
 		ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase();
 	return {
 		host,
+		workspacePackageRoots,
 		cache: ts.createModuleResolutionCache(
 			project.rootDir,
 			getCanonicalFileName,
@@ -182,11 +212,20 @@ export function resolveModuleSpecifier(
 		context?.cache
 	);
 
-	if (result.resolvedModule) {
-		if (result.resolvedModule.isExternalLibraryImport) {
+	const resolved = result.resolvedModule;
+	if (resolved) {
+		if (resolved.isExternalLibraryImport) {
+			const workspacePath = resolveWorkspacePackageFile(
+				specifier,
+				resolved.resolvedFileName,
+				context
+			);
+			if (workspacePath) {
+				return { kind: "resolved", path: workspacePath };
+			}
 			return { kind: "external", specifier };
 		}
-		return { kind: "resolved", path: result.resolvedModule.resolvedFileName };
+		return { kind: "resolved", path: resolved.resolvedFileName };
 	}
 
 	// .vue specifiers are not resolved by ts.resolveModuleName — handle directly

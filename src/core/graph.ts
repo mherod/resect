@@ -132,6 +132,8 @@ export interface DependencyGraph {
 
 export interface GraphBuildOptions {
 	onProgress?: ProgressCallback;
+	/** Package names and directories that participate in a merged workspace graph. */
+	workspacePackageRoots?: ReadonlyMap<string, string>;
 	/** Read-only analysis can stream syntax trees instead of retaining the project. */
 	retainProgram?: boolean;
 }
@@ -286,7 +288,10 @@ const RESOLUTION_AFFECTING_OPTIONS = [
  * paths. JSON.stringify drops undefined members, so absent options compare
  * equal across parses.
  */
-function computeConfigFingerprint(project: ProjectConfig): string {
+function computeConfigFingerprint(
+	project: ProjectConfig,
+	buildOptions: GraphBuildOptions
+): string {
 	const options: Record<string, unknown> = {};
 	for (const key of RESOLUTION_AFFECTING_OPTIONS) {
 		options[key] = project.compilerOptions[key];
@@ -301,6 +306,10 @@ function computeConfigFingerprint(project: ProjectConfig): string {
 		aliases,
 		options,
 		references,
+		retainProgram: buildOptions.retainProgram ?? true,
+		workspacePackageRoots: buildOptions.workspacePackageRoots && [
+			...buildOptions.workspacePackageRoots,
+		],
 		rootDir: normalizePath(project.rootDir),
 		tsconfigPath: normalizePath(project.tsconfigPath),
 	});
@@ -346,7 +355,7 @@ export async function buildDependencyGraph(
 ): Promise<DependencyGraph> {
 	const files = getProjectFiles(project).map(normalizePath);
 	const retainProgram = options.retainProgram ?? true;
-	const fingerprint = `${computeConfigFingerprint(project)}:${retainProgram}`;
+	const fingerprint = computeConfigFingerprint(project, options);
 	const cached = graphCache.get(project.tsconfigPath);
 	const reusable =
 		cached?.fingerprint === fingerprint &&
@@ -374,7 +383,13 @@ export async function buildDependencyGraph(
 		files.length >= MIN_GRAPH_WORKER_FILES
 	) {
 		const [workerGraph] = await runAnalysisJobs<GraphScanJob, DependencyGraph>(
-			[{ kind: "graph", project }],
+			[
+				{
+					kind: "graph",
+					project,
+					workspacePackageRoots: options.workspacePackageRoots,
+				},
+			],
 			{ onProgress: options.onProgress }
 		);
 		if (!workerGraph) {
@@ -425,7 +440,8 @@ async function scanDependencyGraph(
 	// mutations or compiler-option changes can never serve stale resolutions.
 	const resolutionContext = createResolutionContext(
 		project,
-		trackResolutionInputs(ts.sys, resolutionMtimes)
+		trackResolutionInputs(ts.sys, resolutionMtimes),
+		options.workspacePackageRoots
 	);
 
 	// Scan all files concurrently — each scan is independent

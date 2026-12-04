@@ -21,6 +21,7 @@ export interface FunctionScanJob {
 export interface GraphScanJob {
 	kind: "graph";
 	project: ProjectConfig;
+	workspacePackageRoots?: ReadonlyMap<string, string>;
 }
 
 export interface SimilarityGroupJob {
@@ -84,6 +85,7 @@ async function runJob(
 	if (job.kind === "graph") {
 		return buildDependencyGraph(job.project, {
 			retainProgram: false,
+			workspacePackageRoots: job.workspacePackageRoots,
 			onProgress: (done, total) => {
 				if (done % ANALYSIS_BATCH_SIZE === 0 || done === total) {
 					onProgress(done, total);
