@@ -1,109 +1,62 @@
-<img src="plugins/resect/assets/logo.png" alt="Resect logo" width="128" height="128">
+<img src="plugins/resect/assets/logo.png" alt="Resect logo" width="96" height="96">
 
 # resect
 
-**The surgical refactoring tool for TypeScript monorepos.** Move files between packages, rename exports, and watch every import update automatically — with zero breaking changes.
+Resect moves modules and renames exports in TypeScript and JavaScript projects. Preview which callers change, including imports through path aliases and barrel files. Run it from the terminal, a coding agent, or your own scripts.
 
-Built on the TypeScript Compiler API for AST-level precision. Understands your barrel files, respects your path aliases, detects unresolvable imports, and handles the gnarly edge cases that break other tools.
-
-## Why resect?
-
-**Stop wasting tokens.** resect was born from a simple idea: static analysis tools should be more capable than LLMs for structural changes, and vastly more efficient. The proper way forward for AI-assisted coding isn't to burn context window on read/write loops while a model tries to guess import paths. It's to have the model orchestrate a battle-tested static tool to do the heavy lifting deterministically.
-
-Refactoring in monorepos is painful for humans, too. Move a utility from your app to a shared package and you'll spend the next hour:
-- Hunting down every import that needs updating
-- Figuring out which barrel files need new exports
-- Rebuilding packages in the right order
-- Fixing the type errors you inevitably missed
-
-**resect does all of this in one command:**
-
-```bash
-resect move apps/web/src/utils/formatDate.ts packages/shared/src/formatDate.ts
-```
-
-That's it. Every import updated. Barrel files handled. Packages rebuilt. Type-checked and verified.
+**[Preview your first move](#quick-start)** · [Command reference](#commands) · [Agent setup](#codex-and-claude-code-plugin) · [Library API](#programmatic-api)
 
 ## Install
 
-```bash
-# Global install (recommended)
-npm install -g @mherod/resect
+Both `resect` and `resect-mcp` require [Bun](https://bun.com/docs/installation) on `PATH`. With pnpm, install the published package and check the CLI version.
 
-# Or with pnpm
-pnpm add -g @mherod/resect
-
-# Or with bun
-bun add -g @mherod/resect
-```
-
-### Install a development checkout globally
-
-From a cloned resect repository, install the locked dependencies, build both
-entrypoints, and register that checkout as the global package:
-
-```bash
-pnpm install --frozen-lockfile
-pnpm run build
-pnpm add --global .
-```
-
-If pnpm reports that its global bin directory is not on `PATH`, run the
-one-time setup first, then restart the shell (or source the startup file that
-pnpm names) and repeat the global install:
-
-```bash
-pnpm setup
-pnpm add --global .
-```
-
-Verify that both entrypoints resolve from the refreshed shell:
-
-```bash
-command -v resect
-command -v resect-mcp
+```sh
+pnpm add --global @mherod/resect
 resect --version
-resect move --help | rg -- '--batch'
 ```
 
-The pre-commit hook rebuilds the standalone binaries and repeats
-`pnpm add --global .`, so a successful commit also refreshes the global
-checkout installation. For a Bun-managed development link instead, run
-`bun link` from the repository and ensure `~/.bun/bin` is on `PATH`; do not use
-`bun link --global`.
+With Bun alone, run `bun add --global @mherod/resect`. With npm, run `npm install -g @mherod/resect`. Put the package manager’s global bin directory on `PATH`.
 
 ## Quick Start
 
-```bash
-# Move a file and update all imports
-resect move src/old/file.ts src/new/file.ts
+To try the [published 1.9.0 release](https://github.com/mherod/resect/tree/v1.9.0), run this in a shell where you can create a new folder. It sets up two TypeScript files and previews moving the formatter.
 
-# Preview changes without modifying files
-resect move src/old.ts src/new.ts --dry-run
-
-# Preview the same change as machine-readable edits
-resect move src/old.ts src/new.ts --dry-run --json
-
-# Move between packages in a monorepo
-resect move apps/web/src/utils/helper.ts packages/shared/src/helper.ts
+```sh
+mkdir resect-demo && cd resect-demo && {
+  printf '%s\n' '{"include":["**/*.ts"]}' > tsconfig.json
+  printf '%s\n' 'export const format = (n: number) => String(n);' > format.ts
+  printf '%s\n' 'import { format } from "./format";' \
+    'export const label = format(42);' > report.ts
+  resect move format.ts text/format.ts --dry-run
+}
 ```
+
+The preview lists `report.ts` as the one file that imports the formatter and shows the following change.
+
+```diff
+-import { format } from "./format";
++import { format } from "./text/format";
+```
+
+Both files are still in place. Add `--json` for machine-readable edits. To apply a move in your own project, review the preview, start from a clean Git worktree, and rerun the command without `--dry-run`.
+
+The sections below describe the development checkout. For the commands and options in npm 1.9.0, see the [release README](https://github.com/mherod/resect/blob/v1.9.0/README.md).
 
 ### Dry-run diffs and structured edits
 
 `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
-aggregates the selected fix categories into this same schema. No dry-run path
-writes files.
+aggregates the selected fix categories into this schema. A dry run leaves project sources in place. An explicit `tidy --out <path>` still writes the requested report.
 
 ```json
 {
   "edits": [
     {
-      "file": "src/example.ts",
-      "start": 18,
-      "end": 42,
-      "oldText": "import { oldName } from \"./old\";\n",
-      "newText": "import { oldName } from \"./new\";\n"
+      "file": "report.ts",
+      "start": 0,
+      "end": 35,
+      "oldText": "import { format } from \"./format\";\n",
+      "newText": "import { format } from \"./text/format\";\n"
     }
   ]
 }
@@ -120,6 +73,10 @@ verbatim produces the same file contents as the real command.
 
 The MCP `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
+
+## Why resect?
+
+A move can change more than the import path in the nearest caller. Resect uses the TypeScript Compiler API to follow re-exports, split mixed imports from a barrel, and select a destination package's public import path. Developers and coding agents can review these edits before applying them.
 
 ## Operation journal and undo
 
@@ -166,40 +123,29 @@ its in-memory failure rollback.
 
 ## Cross-Package Refactoring
 
-The killer feature. Move files between packages in your monorepo and resect handles everything:
+When moving a module between workspace packages, preview the move from the workspace root. Use your actual source and destination paths.
 
-```bash
-resect move apps/main-web/lib/utils/date-formatter.ts packages/shared-utils/src/date-formatter.ts --verbose
+```sh
+resect move apps/web/src/utils/date.ts packages/shared/src/date.ts --dry-run
 ```
 
-### What happens automatically:
+### What happens automatically
 
-1. **Workspace discovery** — Detects pnpm, yarn, or npm workspaces
-2. **Smart import updates** — Changes imports to use package names (`@scope/shared`) instead of brittle relative paths
-3. **Barrel file management** — Adds export to destination package's index.ts, removes from source
-4. **Import splitting** — When a file imports multiple things from a barrel and only some are moving, splits the import correctly:
+Resect discovers pnpm, Yarn, or npm workspaces and uses the destination package's public import path for consumers. It updates supported references and re-exports. A caller that imports two names from a barrel can keep one there while the other follows the moved module.
 
-```typescript
-// Before: importing from a barrel that re-exports the moved file
-import { formatDate, makeAuthorUrl } from "@/lib/utils";
-
-// After: automatically split into two imports
-import { formatDate } from "@plugg/shared-utils";
-import { makeAuthorUrl } from "@/lib/utils";
+```diff
+-import { formatDate, makeAuthorUrl } from "@/lib/utils";
++import { formatDate } from "@scope/shared";
++import { makeAuthorUrl } from "@/lib/utils";
 ```
 
-5. **Package rebuilds** — The CLI attempts the source and destination packages' build scripts when available. Check the build log for each package.
-6. **Type verification** — Runs `tsc --noEmit` before and after to catch any issues
+On an applied single-file cross-package move, the CLI attempts the source and destination build scripts when available. It compares TypeScript diagnostics before and after by default. A plain move can leave edits on disk if verification fails or cannot finish. Inspect the reported diagnostics and Git diff.
 
-After an applied cross-package refactor, use the workspace build scripts to
-refresh packages whose public entrypoints load generated JavaScript or
-declarations. Build providers before dependents, then verify the changed import
-from a consuming package. A single-file MCP move leaves these builds to the
-caller. A successful `tsc --noEmit` check can still read stale output.
+If package entrypoints load generated JavaScript or declarations, build providers before their dependents, then check the changed import from a consuming package. A single-file MCP move leaves these builds to the caller.
 
 ### No more duplicate export errors
 
-Other tools naively change `export * from "./moved-file"` to `export * from "@scope/package"`, which pulls in everything and causes conflicts. resect removes the re-export entirely — the destination package exports it now.
+When a source barrel contains `export * from "./moved-file"`, Resect removes that re-export as part of the cross-package move. Re-exporting the whole destination package there could introduce unrelated or duplicate names.
 
 ## AST Transform Pipelines (`move --transform`)
 
@@ -268,11 +214,21 @@ export default {
 };
 ```
 
-The equivalent JSON shape is supported in `.resect/config.json`. `transformConfigPath` is resolved relative to the directory containing the config.
+The equivalent JSON shape works in `.resect/config.json`. Resect resolves `transformConfigPath` relative to the config file's directory. All keys are optional.
 
-Precedence is: explicit CLI flag or MCP argument → command-specific default → global default → built-in behavior. Use `--verify` to override `verify: false`, or `--no-verify` to override `verify: true`. The `prefer`, `ignore`, and `verify` defaults are used by commands that expose those options; `transformConfigPath` supplies `move`'s transform config when `--transform` is omitted. `resect discover <directory>` prints the config it found and the resolved global and per-command values.
+| Setting | Values and default when omitted |
+| --- | --- |
+| `prefer` | `alias`, `relative`, or `shortest`. Same-package moves preserve the existing import style by default. |
+| `ignore` | A nonempty glob. Without it, the command uses its usual scan filters. |
+| `verify` | Boolean. Verified refactors enable compiler checks by default. |
+| `transformConfigPath` | A nonempty path. Moves apply no transform rules unless a config or explicit `--transform` supplies them. |
+| `commands` | An object keyed by command name, containing any of these four settings. |
+
+An explicit CLI flag or MCP argument takes priority over a command-specific default, then a global default, then built-in behavior. Settings apply where the command supports them. Use `--verify` or `--no-verify` for a single invocation. `resect discover <directory>` reports the config it found and the resolved defaults.
 
 ## Commands
+
+Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-declaration`, `extract-function`, and `change-signature`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
 
 ### `move <source> <target>`
 
@@ -333,7 +289,7 @@ resect rename src/components/Button.tsx Button PrimaryButton --dry-run
 - Updates barrel file re-exports
 - Preserves import aliases (`import { Old as X }` → `import { New as X }`)
 
-Add `--propagate` to rename unaliased consumer bindings and their resolved references, following direct named re-exports and imported bindings exposed through local export lists. The default keeps consumer names by introducing aliases. Explicit aliases—including `Old as Old`—retain their local or public names in propagation mode. Renaming an explicitly aliased root export changes only its public name, leaving the private declaration intact.
+**Development checkout.** Add `--propagate` to rename unaliased consumer bindings and their resolved references, following direct named re-exports and imported bindings exposed through local export lists. The default keeps consumer names by introducing aliases. Explicit aliases—including `Old as Old`—retain their local or public names in propagation mode. Renaming an explicitly aliased root export changes only its public name, leaving the private declaration intact.
 
 ```bash
 resect rename src/api.ts fetchUser getUser --propagate --dry-run --json
@@ -398,6 +354,10 @@ The destination must already belong, or qualify as a new file, under the selecte
 Verification runs before and after by default. Failed writes or verification restore all changed files and remove a created destination when recovery is enabled, including outside Git. Forced-dirty failures report disabled recovery and retain user work. An explicit tsconfig `files` entry naming a nonexistent destination makes the baseline compiler check incomplete; that still prevents verified success even if the created file fixes the diagnostic. `--no-verify` explicitly skips compiler checks, while preserving semantic checks and failed-write recovery. Successful journaled moves support `undo`, including removal of created destinations and later-edit conflict checks.
 
 The library exports `moveDeclarationCommand`, `executeMoveDeclaration(options, project, context?)`, `MoveDeclarationOptions`, `MoveDeclarationResult` and `MoveDeclarationExecutionContext`. Results include `movedDeclaration`, `createdDestination`, exact `edits`, `updatedReferences` and structured `errors`. CLI and library apply by default; MCP `move-declaration` accepts `file`, `target`, `position` and the same options, defaulting to preview.
+
+### `undo [operation-id]`
+
+Use `resect undo --dry-run` to preview restoring the latest journaled change. Supply the recorded ID to select another entry. The [journal guide](#operation-journal-and-undo) covers clean baselines, later edits and verification.
 
 ### `analyze <file>`
 
@@ -702,7 +662,7 @@ resect unused . --entrypoint-globs="hooks/**" # Add custom entrypoints
 resect unused src --verbose                  # Detailed output
 ```
 
-A per-export hit is a **de-export** signal, not automatically a **delete** signal. Each result carries `internalUsage` / `internalRefCount`: when `internalUsage` is `false` the symbol is referenced nowhere and is safe to delete; when `true`, it is still called within its own file, so only the `export` keyword is redundant — deleting the symbol would break its own module. The report also returns aggregate `deadCount` and `internalOnlyCount`.
+Each result carries `internalUsage` and `internalRefCount`. If `internalUsage` is `true`, code in the same file still needs the symbol. If it is `false`, Resect found no reference in the scanned code. Check framework entrypoints and consumers outside the project before deleting an export. The report also returns `deadCount` and `internalOnlyCount`.
 
 The report also includes `orphanFiles`: exported files with `noExternalUsage:true`, meaning no external file imports the module or a barrel that re-exports it. Package entrypoints from `package.json` `main`, `module`, or `exports` are excluded from this list because they are public API by definition. Recognized Next.js App Router code entrypoints and files matched by `--entrypoint-globs` are excluded from both unused-export and orphan-file verdicts; structured output records them as `excludedEntrypointFiles` / `excludedEntrypointFileCount`. This top-level JSON schema is experimental during the 1.x series and is marked with `schemaVersion: "1-experimental"`.
 
@@ -808,14 +768,13 @@ resect tidy src --experimental --scope src/core
 resect tidy src --experimental --json --out tidy-report.json
 ```
 
-In the 1.x series, `--experimental` is required. The JSON schema is versioned as `1-experimental` and may change before 2.0. By default it runs `unused`, `similar`, and `audit` as one read-only pipeline, emits grouped findings plus a summary, and supports `--scope` filtering. `--fix` applies safe categories only: currently `dead-exports` de-exports internally-used unused symbols, while `alias-normalisation` is reserved for the alias cleanup slice. Pass `--fix=<comma-separated-categories>` to opt into an explicit category list. `--fix --dry-run` runs the planners and returns aggregated `edits` without writing. Fix mode refuses dirty worktrees unless `--force`, aborts when planned writes exceed `--max-changes`, runs a closing typecheck, and rolls back if verification regresses or is incomplete.
+In 1.x, `--experimental` opts into the `1-experimental` report schema. By default the CLI runs `unused`, `similar`, and `audit` and groups their findings. Use `--scope` to filter the report.
+
+With `--fix`, the default categories are `dead-exports` and `alias-normalisation`. The latter requires `--alias-prefer`. Use `--fix=<categories>` for an explicit list and add `--dry-run` to review planned edits. Fix mode checks the worktree, enforces `--max-changes` (50 by default), and checks types after applying changes. Recovery depends on the worktree state. The [cleanup reference](plugins/resect/skills/cleanup/references/cleanup-modes.md#grouped-cleanup-tidy) covers all six categories and their MCP arguments.
 
 ## Codex and Claude Code plugin
 
-The shared plugin in [`plugins/resect`](plugins/resect) packages Resect's MCP
-connection and five skills covering all 24 commands. It supports
-Codex's portable Agent Plugins format, its compatibility manifest, and Claude
-Code's plugin format. Both marketplace catalogs point to this same directory.
+The [Resect plugin](plugins/resect) connects Codex or Claude Code to the local MCP server. Five skills guide the agent through analysis, refactoring, cleanup, workspace checks, and undo. Both marketplace catalogs point to the same bundle.
 
 | Skill | Capabilities |
 | --- | --- |
@@ -827,18 +786,7 @@ Code's plugin format. Both marketplace catalogs point to this same directory.
 
 ### Prerequisites
 
-Install Bun and Resect on the machine running the agent, and make both `bun`
-and `resect-mcp` available on that application's `PATH`:
-
-```bash
-pnpm add --global @mherod/resect
-resect --version
-```
-
-These skills target Resect 1.9.0 or later. The plugin uses the installed
-`resect-mcp` executable; it does not bundle dependencies, install packages on
-startup, or depend on the location of a source checkout. It requires a local
-execution environment. Restart the host after changing its PATH.
+Install Bun and put `bun` and `resect-mcp` on the agent application's `PATH`. For all the tools described here, [install the CLI and MCP server from this checkout](#install-a-development-checkout-globally). The published 1.9.0 server exposes the tools shipped with that release. The plugin uses whichever `resect-mcp` the host resolves. Restart the host after changing its `PATH`.
 
 ### Install from a checkout
 
@@ -855,8 +803,7 @@ claude plugin marketplace add .
 claude plugin install resect@resect
 ```
 
-After these files are available on the remote repository, the marketplace
-source can instead be `mherod/resect` for either client. Refresh/restart the
+Either client can also use `mherod/resect` as the marketplace source. Refresh/restart the
 client after installation. Claude Code can also load the bundle for a single
 session with `claude --plugin-dir ./plugins/resect`.
 
@@ -867,12 +814,7 @@ the skills are `/resect:analyze`, `/resect:refactor`, `/resect:cleanup`,
 scope, and retain Resect's verification and worktree guards. Focused references
 explain advanced modes and differences between MCP, CLI, and library calls.
 
-All 24 commands expose their functional CLI options through MCP, including
-workspace scans, related-path filters, similarity exclusions and strict mode,
-explicit component-extraction projects, and report-only cleanup. MCP uses
-camelCase arguments (`onlyRelatedTo`, `dryRun`) and structured results; CLI
-presentation flags remain in the shell. Mutating MCP tools retain safe preview
-defaults. The library exports shared data-returning query and refactoring APIs.
+In this checkout, each CLI command has a corresponding MCP tool. Use the connected server's tool list for the installed version. MCP uses camelCase arguments such as `onlyRelatedTo` and `dryRun` and returns structured results. CLI presentation flags stay in the shell.
 
 If you already registered Resect directly with `claude mcp add` or
 `codex mcp add`, use either that registration or the plugin's server to avoid
@@ -896,7 +838,7 @@ plugins/resect/
     └── references/                   Advanced guidance where needed
 ```
 
-The npm tarball includes the plugin bundle and both catalogs. The plugin version
+Packing this checkout includes the plugin bundle and both catalogs. The published 1.9.0 tarball predates the plugin. The plugin version
 advances independently of the CLI package so skill-only updates can be delivered;
 keep all three plugin manifests in sync. Each skill declares its primary commands
 in `metadata.resect-commands`; the coverage test requires every public command
@@ -925,60 +867,21 @@ for the host formats.
 
 ## MCP Server (Claude Code)
 
-resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) server, `resect-mcp`, that exposes both its analysis and refactoring capabilities as MCP tools. Point Claude Code (or any MCP client) at it and let the agent explore — and safely refactor — your codebase directly.
+The `resect-mcp` executable serves Resect's tools over stdio for Claude Code, Codex, and other [Model Context Protocol clients](https://modelcontextprotocol.io). The client starts the process. Use direct registration below or the plugin above.
 
-**Read-only tools:**
+| Workflow | Tools in this checkout |
+| --- | --- |
+| Inspect a project | `find`, `analyze`, `analyze-impact`, `affected`, `discover`, `workspace`, `package-audit`, `audit`, `barrel`, `unused`, `similar`, `organise` |
+| Preview a refactor | `move`, `move-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `change-signature`, `undo` |
+| Report or repair | `deps`, `naming`, `test-relocation`, `mock-cleanup`, `tidy` |
 
-| Tool | Description |
-|------|-------------|
-| `find` | Find files and exports by name |
-| `analyze` | A module's exports, imports, referencing files, barrel re-exports, unresolvable + unused exports |
-| `analyze-impact` | Blast radius of a proposed move/rename: impacted files, boundaries crossed, missing deps, breaking-risk band |
-| `discover` | tsconfig files, extends chains, project references, path aliases, file ownership |
-| `workspace` | Monorepo packages, entrypoints, exports maps, barrel files |
-| `audit` | Module health: fan-out, fan-in, instability, large export surfaces, cycles |
-| `barrel` | Barrel-file health: sub-path export shadowing (#93), wildcard re-exports, chains, unused barrels |
-| `unused` | Exports and files no other file imports, flagged as de-export vs delete plus `orphanFiles` |
-| `similar` | Similar/duplicate functions, type aliases, and interfaces |
-| `test-relocation` | Stranded or misnamed tests with suggested colocated moves; dry-run by default |
-| `naming` | Per-directory filename casing outliers with suggested filenames |
-| `organise` | Misplaced files and basename collisions across a source tree |
+Refactoring tools default to `dryRun: true`. Pass `dryRun: false` to apply the reviewed plan. The tools with a `fix` option distinguish reporting from planning repairs. For example, `naming` needs `fix: true` to plan renames, and `tidy` needs `experimental: true`. See the [cleanup modes](plugins/resect/skills/cleanup/references/cleanup-modes.md) and [workspace policies](plugins/resect/skills/workspace/references/package-policies.md) for each tool's controls.
 
-**Mutating tools** (default to `dryRun: true` — callers preview before applying):
-
-| Tool | Description |
-|------|-------------|
-| `move` | Move a file and rewrite every import (relative, alias, cross-package barrel) |
-| `move-declaration` | Move one selected function, type alias or interface within a project/package |
-| `rename` | Rename an export, propagate through unaliased consumers, or select a local binding by `position` |
-| `convert-export` | Convert named/default exports while preserving local bindings and explicit barrel APIs |
-| `undo` | Preview or restore the latest or a named journaled operation |
-| `alias` | Normalize import specifiers to `alias`, `relative`, or `shortest` style |
-| `inline` | Inline a pure re-export barrel, retargeting all importers to the canonical source |
-| `mock-cleanup` | Remove orphan mock factory keys with typecheck rollback |
-| `tidy` | Apply safe grouped tidy fixes with typecheck rollback |
-| `extract-common` | Consolidate duplicate functions into one canonical copy and rewrite callers |
-| `extract-function` | Turn selected statements into a typed same-file helper with zero or one returned value |
-| `change-signature` | Change required parameters and every resolved direct call with evaluation and type checks |
-| `extract-component` | Split a JSX subtree into a typed sub-component, threading captured values as props |
-
-Each mutating tool:
-
-- Defaults to `dryRun: true`; pass `dryRun: false` to apply.
-- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
-- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
-- When `dryRun: false` and `verify: true` (the default), runs `tsc --noEmit` before AND after and returns the diagnostic delta as `typecheck: { success, errorsBefore, errorsAfter, newErrors, fixedErrors, verificationIncomplete }` — the caller sees exactly which type errors the refactor introduced or fixed and whether both checks completed.
-- Refuses to mutate a dirty worktree unless `force: true` (returned as a structured error, never as a process exit).
-
-`extract-common` defaults to `dryRun: true` like the other mutating tools and returns the extraction plan (canonical copy, removed duplicates, complete planned `writes`, modified files, and the typecheck delta when applied). All extraction tools accept opt-in `journal: true` and report the recorded `journalEntryId` after successful application. `extract-common` skips any group whose consolidation would create a circular import.
+The [structured edit format](#dry-run-diffs-and-structured-edits) and [operation journal](#operation-journal-and-undo) apply to the commands listed in those sections. On an applied refactor, inspect the tool's diagnostics and recovery status. A forced change on a dirty worktree can disable rollback.
 
 ### Setup
 
-The `resect-mcp` binary is installed alongside the `resect` CLI, so a global install gives you both:
-
-```bash
-npm install -g @mherod/resect
-```
+[Install Resect](#install) on the machine running your MCP client. Its global bin directory and Bun must be on the client's `PATH`.
 
 Register it with Claude Code (user scope makes it available in all your projects):
 
@@ -1029,60 +932,36 @@ codex mcp get resect
 
 To remove it: `codex mcp remove resect`.
 
-> **Tip:** every tool accepts an absolute `directory`/`project`/`file` path, so the server's working directory doesn't matter — point it at any project on disk.
+When the client starts outside your repository, pass absolute paths for the inputs the tool exposes. Include the project or tsconfig path where the tool accepts one.
 
 ## Programmatic API
 
-`scanExports(sourceFile)` returns visible export names. Its optional
-`ExportInfo.from` field contains the literal module specifier for explicit named
-and namespace re-exports (`export { x as y } from "./source"` and
-`export * as ns from "./source"`). Local declarations and local export lists omit
-the property, including an imported binding exported by a later local list.
-This field describes syntax; it does not resolve the ultimate declaration owner.
-Bare `export *` statements still produce no named entries. `analyze` and `find`
-preserve this metadata in their structured CLI, MCP and library reports; human
-output and export membership remain unchanged.
+Install `@mherod/resect` as a dependency in the project that imports it (`pnpm add @mherod/resect`). From the [quick-start project](#quick-start), this example prints `format`, the name exported by `format.ts`.
 
-Use `entry.from !== undefined` to recognize an explicit re-export (including an
-empty literal). Complete alias and origin traversal still requires barrel and
-dependency-graph information.
+```js
+import { resolve } from "node:path";
+import { analyze, loadProject, nodeRuntime, setRuntime } from "@mherod/resect";
 
-resect is also an importable library — the third entry point alongside the `resect` CLI and the `resect-mcp` server. Every command is exported as a `<name>Command` function plus the underlying pure compute seams (`analyze`, `findUnusedExports`, `analyzeBarrels`, `moveModule`, `executeUndo`, `buildAuditReport`, …) and their option/report types.
-
-```ts
-import { analyze, findUnusedExports, setRuntime, nodeRuntime } from "@mherod/resect";
-
-// On Node (not Bun), select the Node runtime before any filesystem-touching call.
 setRuntime(nodeRuntime);
-
-const result = await analyze("src/core/graph.ts");
-const { unused } = await findUnusedExports("src");
+const project = loadProject(resolve("tsconfig.json"));
+const report = await analyze(resolve("format.ts"), project);
+console.log(report.exports.map(entry => entry.name).join(", "));
 ```
 
-Under Bun the default runtime works out of the box; subpath entry points `@mherod/resect/bun`, `@mherod/resect/node`, and `@mherod/resect/runtime` expose the runtime adapters directly.
+Save it as `inspect.mjs` and run `node inspect.mjs`. Under Bun the default runtime is already selected. The package also exports adapters through `@mherod/resect/bun`, `@mherod/resect/node`, and `@mherod/resect/runtime`. The [public entrypoint](src/index.ts) lists command handlers, data-returning functions such as `findUnusedExports` and `moveModule`, and their option and report types.
+
+In this checkout, `scanExports(sourceFile)` returns an optional `from` field for explicit named and namespace re-exports. It contains the literal module specifier, including an empty literal. Local declarations and local export lists omit this field. Bare `export *` produces no named entry. The structured `analyze` and `find` reports preserve the field. Use `entry.from !== undefined` to detect it, and the dependency graph to trace the declaration through barrel chains.
 
 ## Features
 
-- **AST-level precision** — Uses TypeScript Compiler API, not regex (see [AST Node Coverage](./CLAUDE.md#ast-node-coverage) for the full node-kind support matrix)
-- **Type-safe refactoring** — Runs `tsc --noEmit` before and after changes
-- **Full import coverage** — Named, default, namespace, dynamic, require, require.resolve
-- **Test mock support** — jest.mock(), vi.mock(), vitest.mock(), mock.module()
-- **Path alias preservation** — Respects your tsconfig paths
-- **Barrel file intelligence** — Recursively resolves re-export chains to find deep dependencies
-- **Monorepo-native** — First-class support for pnpm, yarn, and npm workspaces
-- **Cross-package moves** — The hard problem, solved
-- **Import splitting** — Handles mixed imports from barrels correctly
-- **CLI move builds** — Attempts available source and destination package builds on cross-package moves
-- **Dry-run mode** — Preview everything before committing
-- **Operation journal and undo** — Opt in to a bounded local history and safely reverse the latest or a named mutation
-- **Unresolvable import detection** — Surfaces broken imports with file, line, and specifier
-- **Modern extension support** — Handles `.mts`, `.cts`, `.mjs`, `.cjs` in addition to classic extensions
-- **Similarity detection** — Find duplicate/similar functions using bigram Jaccard on normalized ASTs
-- **Automated extraction** — Consolidate duplicates by extracting to shared modules with import rewriting
-- **Smart filtering** — Name similarity, body line count, directive detection, same-file exclusion, path scoping
-- **MCP server** — Exposes analysis (`find`, `analyze`, `audit`, `unused`, …) and refactoring (`move`, `rename`, `alias`, `tidy`) to AI agents over the Model Context Protocol, with `dryRun` defaults and typecheck gates on every mutation
+- **Import coverage.** The scanner recognizes static imports and re-exports, dynamic imports, `require`, `require.resolve`, and supported Jest, Vitest, and Bun mock calls. It handles `.mts`, `.cts`, `.mjs`, and `.cjs` as well as standard TS/JS extensions. [Scanner coverage](src/core/CLAUDE.md#scanner-coverage)
+- **Workspace refactors.** Resect resolves aliases and barrel chains, can split mixed imports, and reports unresolved specifiers with their locations. [Cross-package refactoring](#cross-package-refactoring)
+- **Duplicate detection and extraction.** Compare normalized function bodies and filter by name, size, scope or directives before consolidating a group. [Similarity and extraction](plugins/resect/skills/refactor/references/advanced-refactors.md#shared-code-and-jsx-extraction)
+- **Review and recovery.** Preview changes in the CLI or MCP, inspect compiler diagnostics on verified operations, and opt into local history for supported mutations. [Operation journal and undo](#operation-journal-and-undo)
 
 ## Options
+
+Flags are command-specific. Use `resect <command> --help` to see the accepted combinations and defaults for your installed version.
 
 | Option | Short | Description |
 |--------|-------|-------------|
@@ -1093,7 +972,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--verbose` | | Enable detailed output |
 | `--verify` | | Enable type checking verification, overriding project config |
 | `--no-verify` | | Skip type checking verification (not recommended) |
-| `--force` | | Proceed past the dirty-worktree guard and similarity/conflict blocks (mutating commands) |
+| `--force` | | Allow supported commands to work on a dirty tree. Some operations then disable rollback. Each command documents any additional overrides. |
 | `--journal` | | Record a successful mutation or a plain move retained after failed verification for later undo |
 | `--fix` | | Apply suggested fixes (deps, mock-cleanup, test-relocation, naming, tidy) |
 | `--transform` | | Apply AST rewrites from a config during a move; takes a value: `--transform=.resect/transforms.js` |
@@ -1104,9 +983,9 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--type` | `-t` | Filter find results by type: `file`, `export`, or `all` |
 | `--prefer` | | Import-specifier strategy: `alias`, `relative`, or `shortest`. Required by `alias`; optional on `move`, where omitting it preserves each importer's existing style |
 | `--rename-specifier` | | Exact alias rewrite pair `<from>=<to>`; repeat for batch rewrites |
-| `--json` | | Output in JSON format (workspace/similar) |
+| `--json` | | Return structured output for commands that support it |
 | `--threshold` | | Similarity threshold 0.0–1.0 (similar/extract-common) |
-| `--strict` | | Exit with error if similar functions found (CI mode) |
+| `--strict` | | Exit non-zero for command-specific findings, such as duplicates, dependency drift or restricted package paths |
 | `--name-threshold` | | Name similarity threshold (similar/extract-common) |
 | `--same-name-only` | | Only group functions with identical names |
 | `--skip-same-file` | | Skip groups where all functions are in the same file |
@@ -1130,6 +1009,10 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--export-threshold` | | Flag files exporting more than N symbols (audit/tidy) |
 | `--majority-threshold` | | Fraction of a directory that sets the majority casing (naming) |
 | `--min-siblings` | | Minimum sibling files before a directory's casing is judged (naming) |
+| `--case` | | Require a filename convention in `naming` (kebab-case, camelCase, PascalCase, snake_case) |
+| `--include-ignored` | | Include Git-ignored files in supported analysis commands |
+| `--move-source` / `--move-target` | | Pass both paths to compare a proposed move in `package-audit` |
+| `--node` | | Execute trusted built package entrypoints in Node during `package-audit` |
 | `--include-tests` | | Include test files in the naming audit |
 | `--convention-threshold` | | Confidence threshold for test-placement convention (test-relocation) |
 | `--experimental` | | Opt into experimental output (required by `tidy` in 1.x) |
@@ -1149,22 +1032,53 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 6. **Apply updates** — Modify source text at precise AST node positions
 7. **Update barrels** — Add exports to destination, remove from source
 8. **Rebuild packages** — The CLI move attempts the source and destination builds
-9. **Verify types** — Run tsc to ensure no breaking changes
+9. **Verify types** — Compare compiler diagnostics and report new errors or an incomplete check.
 
 ## Development
 
-```bash
-pnpm install         # Install dependencies
-pnpm test            # Run tests
-pnpm run lint        # Lint and format with Biome
-pnpm run typecheck   # Type check with tsc
-pnpm run build       # Compile to standalone binary
+Clone the repository and use the pnpm version pinned in `package.json`. CI uses Bun 1.3.14.
+
+```sh
+git clone https://github.com/mherod/resect.git
+cd resect
+pnpm install --frozen-lockfile
+pnpm run dev --help
 ```
+
+| Command | What it checks or builds |
+| --- | --- |
+| `pnpm test` | Run the Bun test suite with the repository's per-test timeout. |
+| `pnpm run typecheck` | Check TypeScript with `tsc --noEmit`. |
+| `pnpm run lint` | Run Biome with fixes, then ESLint. |
+| `pnpm run build` | Compile the standalone CLI and MCP server. |
+| `pnpm run build:lib` | Generate JavaScript and declarations for library consumers. |
+
+When changing a command, check its CLI, MCP, and library entrypoints together. The [repository guide](AGENTS.md) covers the local workflow. Use [GitHub issues](https://github.com/mherod/resect/issues) for bug reports and feature requests. See the [changelog](CHANGELOG.md) for release history.
+
+### Install a development checkout globally
+
+From the cloned repository, after installing dependencies, build both executables and register the checkout with pnpm.
+
+```sh
+pnpm run build
+pnpm add --global .
+command -v resect
+command -v resect-mcp
+resect --version
+resect move --help
+```
+
+The move help includes `--batch`. To check the installed MCP server, send it an initialization request. A successful handshake prints a JSON-RPC result on stdout with `serverInfo.name` set to `resect`.
+
+```sh
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"readme","version":"1"}}}' | resect-mcp
+```
+
+If pnpm cannot find its global bin directory, restore the `PNPM_HOME` and `PATH` values from your shell profile. Use `pnpm setup` for a shell that has never been configured. For a Bun-managed development link, run `bun link` in the checkout and put `~/.bun/bin` on `PATH`. The repository's pre-commit hook rebuilds the standalone binaries and attempts the pnpm registration when that hook is active.
 
 ## License
 
-PolyForm Noncommercial 1.0.0.
+[PolyForm Noncommercial License 1.0.0](LICENSE). The [required notices](NOTICE) accompany redistributions.
 
 Commercial use, resale, or repurposing for commercial gain requires prior
-written permission from Matthew Herod. Commercial licensing inquiries:
-matthew.herod@gmail.com.
+written permission from Matthew Herod. For commercial licensing, contact [Matthew Herod](mailto:matthew.herod@gmail.com).
