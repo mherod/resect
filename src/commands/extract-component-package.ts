@@ -18,7 +18,7 @@ function packageManifest(file: string): string | undefined {
 	);
 }
 
-interface PackageExtraction {
+export interface PackageExtraction {
 	importSpecifier: string;
 	project: ProjectConfig;
 	sourceManifest?: string;
