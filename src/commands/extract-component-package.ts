@@ -2,8 +2,10 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { isWithinPath } from "../core/path-utils.ts";
+import { createProgram } from "../core/project.ts";
 import { resolveProjectContext } from "../core/project-context.ts";
 import { calculateRelativeSpecifier } from "../core/resolver.ts";
+import { getDeclarationModuleSpecifier } from "../core/scanner.ts";
 import type { ProjectConfig } from "../types.ts";
 import type {
 	ComponentCodegenResult,
@@ -23,6 +25,77 @@ export interface PackageExtraction {
 	project: ProjectConfig;
 	sourceManifest?: string;
 	barrel: string;
+}
+
+function isTypeOnlyModuleEdge(statement: ts.Statement): boolean {
+	if (ts.isImportDeclaration(statement)) {
+		return statement.importClause?.isTypeOnly === true;
+	}
+	return (
+		(ts.isExportDeclaration(statement) ||
+			ts.isImportEqualsDeclaration(statement)) &&
+		statement.isTypeOnly
+	);
+}
+
+function reachesComponentCaller(
+	barrel: ts.SourceFile,
+	source: string,
+	checker: ts.TypeChecker
+): boolean {
+	const caller = realpathSync(source);
+	const pending = [barrel];
+	const visited = new Set<ts.SourceFile>();
+	for (const file of pending) {
+		if (visited.has(file)) {
+			continue;
+		}
+		visited.add(file);
+		if (realpathSync(file.fileName) === caller) {
+			return true;
+		}
+		for (const statement of file.statements) {
+			if (isTypeOnlyModuleEdge(statement)) {
+				continue;
+			}
+			const specifier = getDeclarationModuleSpecifier(statement);
+			if (!specifier) {
+				continue;
+			}
+			const dependency = checker
+				.getSymbolAtLocation(specifier)
+				?.declarations?.find(ts.isSourceFile);
+			if (dependency && !dependency.isDeclarationFile) {
+				pending.push(dependency);
+			}
+		}
+	}
+	return false;
+}
+
+function checkComponentBarrel(
+	context: PackageExtraction,
+	componentName: string,
+	source: string
+): void {
+	const program = createProgram(context.project, [context.barrel]);
+	const barrel = program.getSourceFile(context.barrel);
+	if (!barrel) {
+		throw new Error(`Cannot inspect destination barrel ${context.barrel}.`);
+	}
+	const checker = program.getTypeChecker();
+	const module = checker.getSymbolAtLocation(barrel);
+	const exports = module ? checker.getExportsOfModule(module) : [];
+	if (exports.some((symbol) => symbol.name === componentName)) {
+		throw new Error(
+			`Destination barrel ${context.importSpecifier} already exports ${componentName}.`
+		);
+	}
+	if (reachesComponentCaller(barrel, source, checker)) {
+		throw new Error(
+			`Importing ${context.importSpecifier} from ${source} would introduce a dependency cycle: the barrel already depends on the caller.`
+		);
+	}
 }
 
 export function resolveComponentPackage(
@@ -127,6 +200,7 @@ export function planComponentPackageExport(
 	source: string,
 	sourceProject: ProjectConfig
 ): ExtractComponentWrite {
+	checkComponentBarrel(context, codegen.componentName, source);
 	const generated = ts.createSourceFile(
 		target,
 		codegen.moduleText,

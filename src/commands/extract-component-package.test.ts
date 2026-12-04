@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import path from "node:path";
 import { cleanup, makeFixture } from "./__test-helpers.ts";
 import {
@@ -47,8 +48,42 @@ function config(options: Record<string, boolean>) {
 	});
 }
 
+async function makePackageFixture(
+	name: string,
+	files: Record<string, string>,
+	options: { callerFails?: boolean; destinationFails?: boolean } = {}
+) {
+	return makeFixture(
+		name,
+		{
+			[`${APP}/package.json`]: '{"name":"@example/main-web"}',
+			[`${UI}/package.json`]:
+				'{"name":"@example/admin-web-ui","exports":{"./molecules":"./src/molecules/index.ts"}}',
+			"packages/shared-progress/progress.tsx":
+				"export function Progress({ value }: {value: number}) { return <meter value={value} />; }",
+			[`${APP}/tsconfig.json`]: config({
+				noUnusedLocals: options.callerFails ?? false,
+			}),
+			[`${UI}/tsconfig.json`]: config({
+				noUncheckedIndexedAccess: options.destinationFails ?? false,
+			}),
+			[`${APP}/globals.d.ts`]: JSX_SHIM,
+			[`${UI}/globals.d.ts`]: JSX_SHIM,
+			...files,
+		},
+		{ outsideRepo: true }
+	);
+}
+
 const cases = [
 	{ name: "BulkActionControls", source: BULK_ACTIONS, selector: "button" },
+	{
+		name: "TypeOnlyCallerLink",
+		source: `${BULK_ACTIONS}\nexport interface CallerConfig { enabled: boolean }\n`,
+		selector: "button",
+		barrel:
+			'export type { CallerConfig } from "../../../../apps/main-web/Dashboard";\n',
+	},
 	{ name: "TaskProgressDisplay", source: TASK_PROGRESS, selector: "section" },
 	{
 		name: "CallerFailure",
@@ -66,26 +101,11 @@ const cases = [
 
 for (const fixture of cases) {
 	test(`cross-package component extraction: ${fixture.name}`, async () => {
-		const root = await makeFixture(
+		const originalBarrel = fixture.barrel ?? ORIGINAL_BARREL;
+		const root = await makePackageFixture(
 			fixture.name,
-			{
-				[`${APP}/package.json`]: '{"name":"@example/main-web"}',
-				[`${UI}/package.json`]:
-					'{"name":"@example/admin-web-ui","exports":{"./molecules":"./src/molecules/index.ts"}}',
-				"packages/shared-progress/progress.tsx":
-					"export function Progress({ value }: {value: number}) { return <meter value={value} />; }",
-				[`${APP}/tsconfig.json`]: config({
-					noUnusedLocals: fixture.callerFails ?? false,
-				}),
-				[`${UI}/tsconfig.json`]: config({
-					noUncheckedIndexedAccess: fixture.destinationFails ?? false,
-				}),
-				[`${APP}/globals.d.ts`]: JSX_SHIM,
-				[`${UI}/globals.d.ts`]: JSX_SHIM,
-				[CALLER]: fixture.source,
-				[BARREL]: ORIGINAL_BARREL,
-			},
-			{ outsideRepo: true }
+			{ [CALLER]: fixture.source, [BARREL]: originalBarrel },
+			fixture
 		);
 
 		try {
@@ -99,7 +119,7 @@ for (const fixture of cases) {
 			expect(preview.classificationError).toBeNull();
 			expect(preview.writes).toHaveLength(3);
 			expect(await Bun.file(options.newFile).exists()).toBe(false);
-			expect(await barrel.text()).toBe(ORIGINAL_BARREL);
+			expect(await barrel.text()).toBe(originalBarrel);
 
 			const result = await executeExtractComponent(options);
 			expect(result.verificationProjects).toEqual([
@@ -113,7 +133,7 @@ for (const fixture of cases) {
 					fixture.callerFails ? "never read" : "possibly 'undefined'"
 				);
 				expect(await Bun.file(options.file).text()).toBe(fixture.source);
-				expect(await barrel.text()).toBe(ORIGINAL_BARREL);
+				expect(await barrel.text()).toBe(originalBarrel);
 				expect(await Bun.file(options.newFile).exists()).toBe(false);
 				return;
 			}
@@ -122,10 +142,67 @@ for (const fixture of cases) {
 			expect(await Bun.file(options.file).text()).toContain(`from "${ENTRY}"`);
 			expect(await barrel.text()).toContain(`export { ${fixture.name} }`);
 			expect(await Bun.file(options.newFile).text()).toContain(
-				fixture.source === BULK_ACTIONS ? '"use client"' : "percentage: number"
+				fixture.selector === "button" ? '"use client"' : "percentage: number"
 			);
 		} finally {
 			await cleanup(root);
 		}
 	}, 20_000);
+}
+
+const unsafeExports = [
+	{
+		name: "wildcard export collision",
+		barrel: 'export * from "./existing";\n',
+		dependency: "export function BulkActionControls() { return 'existing'; }",
+		file: "existing.ts",
+		reason: "already exports BulkActionControls",
+	},
+	{
+		name: "transitive dependency cycle",
+		barrel: 'export { existing } from "./bridge";\n',
+		dependency:
+			'import { callerConfig } from "../../../../apps/main-web/Dashboard";\nexport const existing = callerConfig;',
+		file: "bridge.ts",
+		reason: "dependency cycle",
+	},
+];
+
+for (const fixture of unsafeExports) {
+	test(`cross-package component extraction refuses ${fixture.name} before writing`, async () => {
+		const source = `${BULK_ACTIONS}\nexport const callerConfig = "configured";\n`;
+		const directory = path.dirname(BARREL);
+		const dependency = path.join(directory, fixture.file);
+		const root = await makePackageFixture(fixture.name, {
+			[CALLER]: source,
+			[BARREL]: fixture.barrel,
+			[dependency]: fixture.dependency,
+		});
+		try {
+			const options = {
+				file: path.join(root, CALLER),
+				selector: "button",
+				newFile: path.join(root, directory, "BulkActionControls.tsx"),
+			};
+			const preview = previewExtractComponent(options);
+			expect(preview.classificationError).toContain(fixture.reason);
+			expect(preview.writes).toEqual([]);
+			await assert.rejects(
+				executeExtractComponent({ ...options, force: true }),
+				{
+					message: new RegExp(fixture.reason),
+				}
+			);
+			expect(await Bun.file(options.file).text()).toBe(source);
+			expect(await Bun.file(path.join(root, BARREL)).text()).toBe(
+				fixture.barrel
+			);
+			expect(await Bun.file(path.join(root, dependency)).text()).toBe(
+				fixture.dependency
+			);
+			expect(await Bun.file(options.newFile).exists()).toBe(false);
+		} finally {
+			await cleanup(root);
+		}
+	});
 }
