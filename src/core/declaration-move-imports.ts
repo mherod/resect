@@ -39,6 +39,7 @@ export interface DeclarationMoveEnvironment {
 	source: string;
 	target: string;
 	selection: DeclarationMoveSelection;
+	selections?: readonly DeclarationMoveSelection[];
 	project: ProjectConfig;
 	inventory: ModuleMutationInventory;
 	resolution: ResolutionContext;
@@ -298,10 +299,7 @@ export function prepareDeclarationDependencies(
 			return fail("A dependency import has no selected local bindings.");
 		}
 		dependencies.push({
-			text:
-				selection.kind === "function"
-					? copied
-					: typeOnlyModuleStatement(copied),
+			text: selection.typeOnly ? typeOnlyModuleStatement(copied) : copied,
 			resolution: { ...original, file: target, specifier: nextSpecifier },
 		});
 		const removed = partitionModuleStatement(
@@ -314,7 +312,7 @@ export function prepareDeclarationDependencies(
 		if (removed.selected) {
 			const remaining =
 				removed.remaining ??
-				(selection.kind !== "function" &&
+				(selection.typeOnly &&
 				declarationReach(
 					statement,
 					project.compilerOptions.verbatimModuleSyntax === true
@@ -331,7 +329,7 @@ export function prepareDeclarationDependencies(
 	return { dependencies, changes };
 }
 
-function localReexport(text: string, name: string): string | undefined {
+function localReexport(text: string): string | undefined {
 	const source = createSourceFileFromText("statement.ts", text);
 	const statement = source.statements[0];
 	if (
@@ -347,7 +345,7 @@ function localReexport(text: string, name: string): string | undefined {
 	const aliases = partitionModuleStatement(
 		source,
 		statement,
-		(binding) => binding.local !== name
+		(binding) => binding.local !== binding.imported
 	).selected;
 	if (!aliases) {
 		return "";
@@ -384,6 +382,9 @@ export function declarationConsumerChanges(
 	error?: RenameRefusal;
 } {
 	const { selection, target, project } = environment;
+	const roots = new Map(
+		(environment.selections ?? [selection]).map((entry) => [entry.name, entry])
+	);
 	const source = createSourceFileFromText(file, content);
 	const changes: TextChange[] = [];
 	const references: UpdatedReference[] = [];
@@ -426,12 +427,11 @@ export function declarationConsumerChanges(
 				},
 			};
 		}
-		const selected = bindings.filter(
-			(binding) => binding.imported === selection.name
-		);
+		const selected = bindings.filter((binding) => roots.has(binding.imported));
 		if (
-			selection.kind !== "function" &&
-			selected.some((binding) => !binding.typeOnly)
+			selected.some(
+				(binding) => roots.get(binding.imported)?.typeOnly && !binding.typeOnly
+			)
 		) {
 			return fail(
 				"Consumers of a moved type require explicit type-only bindings."
@@ -455,26 +455,28 @@ export function declarationConsumerChanges(
 		const split = partitionModuleStatement(
 			source,
 			statement,
-			(binding) => binding.imported === selection.name,
+			(binding) => roots.has(binding.imported),
 			specifier
 		);
 		if (!split.selected) {
 			return fail("An affected consumer lost its selected binding.");
 		}
-		let moved =
-			selection.kind === "function"
-				? split.selected
-				: typeOnlyModuleStatement(split.selected);
+		const typeOnly = selected.every(
+			(binding) => roots.get(binding.imported)?.typeOnly
+		);
+		let moved = typeOnly
+			? typeOnlyModuleStatement(split.selected)
+			: split.selected;
 		if (file === target) {
 			if (ts.isImportDeclaration(statement)) {
-				if (selected.some((binding) => binding.local !== selection.name)) {
+				if (selected.some((binding) => binding.local !== binding.imported)) {
 					return fail(
 						"An aliased destination import would conflict with the relocated declaration identity."
 					);
 				}
 				moved = "";
 			} else {
-				const local = localReexport(moved, selection.name);
+				const local = localReexport(moved);
 				if (local === undefined) {
 					return fail(
 						"Destination re-export attributes cannot be preserved on a local declaration."
@@ -485,7 +487,7 @@ export function declarationConsumerChanges(
 		}
 		const remaining =
 			split.remaining ??
-			(selection.kind !== "function" &&
+			(typeOnly &&
 			declarationReach(
 				statement,
 				project.compilerOptions.verbatimModuleSyntax === true

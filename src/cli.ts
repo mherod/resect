@@ -54,6 +54,7 @@ Options:
   --journal         Record the applied operation for a later resect undo
   -p, --project     Path to project directory or tsconfig.json
   --position <offset>  Select a rename binding by zero-based UTF-16 offset
+  --with-position <n>  Include another declaration in a move group (repeatable)
   --start <offset>     Start of a complete UTF-16 statement, expression or type selection
   --end <offset>       Exclusive end of the selected statements, expression or type
   --parameters <json>  Explicit final parameter mapping (change-signature)

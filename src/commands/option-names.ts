@@ -6,6 +6,7 @@ export type OptionName =
 	| "dry-run"
 	| "project"
 	| "position"
+	| "with-position"
 	| "start"
 	| "end"
 	| "parameters"

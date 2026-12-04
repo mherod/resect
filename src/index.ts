@@ -379,6 +379,10 @@ export type {
 	DeclarationDeletionReference,
 	DeclarationDeletionSelection,
 } from "./core/declaration-deletion.ts";
+export type {
+	DeclarationDependencyGroup,
+	DeclarationGroupMember,
+} from "./core/declaration-move-group.ts";
 // ── Core: dependency contracts ──────────────────────────────────────
 export { analyzeDependencyContracts } from "./core/dependency-contracts.ts";
 export type {

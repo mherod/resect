@@ -1,7 +1,12 @@
 import path from "node:path";
 import ts from "typescript";
-import { analyzeDeclarationMove } from "../core/declaration-move-analysis.ts";
+import type { DeclarationMoveSelection } from "../core/declaration-move-analysis.ts";
 import { populateDeclarationDestination } from "../core/declaration-move-destination.ts";
+import {
+	analyzeDeclarationGroup,
+	type DeclarationDependencyGroup,
+	mergeDeclarationImports,
+} from "../core/declaration-move-group.ts";
 import {
 	type DeclarationMoveEnvironment,
 	declarationConsumerChanges,
@@ -47,13 +52,15 @@ export function refusedDeclarationMove(
 	source: string,
 	target: string,
 	position: number,
-	errors: ModuleMutationRefusal[]
+	errors: ModuleMutationRefusal[],
+	dependencyGroup?: DeclarationDependencyGroup
 ): MoveDeclarationPlan {
 	return refuseModuleMutation(
 		{
 			success: false,
 			movedDeclaration: { source, target, position },
 			createdDestination: false,
+			...(dependencyGroup ? { dependencyGroup } : {}),
 		},
 		errors
 	);
@@ -133,7 +140,7 @@ function sourceImportBack(
 			source,
 			target
 		);
-		const statement = `import${selection.kind === "function" ? "" : " type"} { ${selection.name} } from ${JSON.stringify(specifier)};`;
+		const statement = `import${selection.typeOnly ? " type" : ""} { ${selection.name} } from ${JSON.stringify(specifier)};`;
 		updated += (updated.endsWith("\n") ? "" : newline) + statement + newline;
 	}
 	if (!ts.isExternalModule(createSourceFileFromText(source, updated))) {
@@ -146,13 +153,14 @@ async function prepareMove(
 	source: string,
 	target: string,
 	position: number,
-	project: ProjectConfig
+	project: ProjectConfig,
+	additionalPositions?: readonly number[]
 ): Promise<MoveDeclarationPlan> {
-	const refuse = (errors: ModuleMutationRefusal[]) =>
+	const refuseBeforeSelection = (errors: ModuleMutationRefusal[]) =>
 		refusedDeclarationMove(source, target, position, errors);
 	const paths = await proveDeclarationPaths(project, source, target);
 	if (!paths.proof) {
-		return refuse(
+		return refuseBeforeSelection(
 			paths.error
 				? [paths.error]
 				: [
@@ -171,11 +179,11 @@ async function prepareMove(
 		created
 	);
 	if (inventory.errors.length > 0) {
-		return refuse(inventory.errors);
+		return refuseBeforeSelection(inventory.errors);
 	}
 	const content = await getRuntime().fs.readFile(source);
 	if (hashPlannedContent(content) !== inventory.sources.get(source)?.hash) {
-		return refuse([
+		return refuseBeforeSelection([
 			{
 				file: source,
 				code: "StaleSource",
@@ -183,13 +191,17 @@ async function prepareMove(
 			},
 		]);
 	}
-	const analysis = analyzeDeclarationMove(
+	const analysis = analyzeDeclarationGroup(
 		source,
 		content,
 		position,
-		project.compilerOptions
+		project.compilerOptions,
+		additionalPositions
 	);
-	if (!analysis.selection) {
+	const dependencyGroup = analysis.group;
+	const refuse = (errors: ModuleMutationRefusal[]) =>
+		refusedDeclarationMove(source, target, position, errors, dependencyGroup);
+	if (!analysis.selections?.length) {
 		return refuse([
 			{
 				file: source,
@@ -200,11 +212,28 @@ async function prepareMove(
 			},
 		]);
 	}
-	const selection = analysis.selection;
+	const selections = analysis.selections;
+	const selection = selections.find(
+		(entry) => position >= entry.declarationStart && position < entry.end
+	);
+	if (!selection) {
+		return refuse([
+			{
+				file: source,
+				code: "InvalidPosition",
+				message: "The primary declaration is absent from the explicit group.",
+			},
+		]);
+	}
 	const environment: DeclarationMoveEnvironment = {
 		source,
 		target,
-		selection,
+		selection: {
+			...selection,
+			imports: mergeDeclarationImports(selections),
+			typeOnly: selections.every((entry) => entry.typeOnly),
+		},
+		selections,
 		project,
 		inventory,
 		resolution: createResolutionContext(
@@ -214,7 +243,23 @@ async function prepareMove(
 			)
 		),
 	};
-	const consumers = selectConsumers(environment);
+	const consumers: ReturnType<typeof selectConsumers> = {
+		files: new Map(),
+		errors: [],
+	};
+	for (const member of selections) {
+		const selected = selectConsumers({ ...environment, selection: member });
+		consumers.errors.push(...selected.errors);
+		for (const [file, usages] of selected.files) {
+			const entries = consumers.files.get(file) ?? [];
+			for (const usage of usages) {
+				if (!entries.some((entry) => entry.start === usage.start)) {
+					entries.push(usage);
+				}
+			}
+			consumers.files.set(file, entries);
+		}
+	}
 	if (consumers.errors.length > 0) {
 		return refuse(consumers.errors);
 	}
@@ -226,7 +271,7 @@ async function prepareMove(
 	if (unsafeConsumer) {
 		return refuse([unsafeConsumer]);
 	}
-	if (selection.kind === "function") {
+	if (selections.some((entry) => !entry.typeOnly)) {
 		const runtime = validateRuntimeClosure(
 			inventory,
 			paths.proof.targetExists ? [source, target] : [source]
@@ -239,11 +284,18 @@ async function prepareMove(
 	if (dependencies.error) {
 		return refuse([{ file: source, ...dependencies.error }]);
 	}
-	const references = prepareDeclarationModuleReferences(environment);
-	if (references.error) {
-		return refuse([{ file: source, ...references.error }]);
+	const rewritten: DeclarationMoveSelection[] = [];
+	for (const member of selections) {
+		const references = prepareDeclarationModuleReferences({
+			...environment,
+			selection: member,
+		});
+		if (references.error) {
+			return refuse([{ file: source, ...references.error }]);
+		}
+		rewritten.push({ ...member, text: references.text });
 	}
-	environment.selection = { ...selection, text: references.text };
+	environment.selections = rewritten;
 	const proposed = new Map<string, ModuleMutationUsage[]>();
 	const plannedResolutions: ModuleMutationResolution[] = [];
 	const plan = await composeModuleMutationPlan<MoveDeclarationResult>(
@@ -259,6 +311,7 @@ async function prepareMove(
 				kind: selection.kind,
 			},
 			createdDestination: !paths.proof.targetExists,
+			...(dependencyGroup ? { dependencyGroup } : {}),
 			edits: [],
 			updatedReferences: [],
 			errors: [],
@@ -277,13 +330,20 @@ async function prepareMove(
 			}
 			let updated = applyTextChanges(original, consumer.changes);
 			if (file === source) {
-				updated = sourceImportBack(
-					applyTextChanges(original, [
-						...dependencies.changes,
-						{ start: selection.start, end: selection.end, newText: "" },
-					]),
-					environment
-				);
+				updated = applyTextChanges(original, [
+					...dependencies.changes,
+					...selections.map((member) => ({
+						start: member.start,
+						end: member.end,
+						newText: "",
+					})),
+				]);
+				for (const member of selections) {
+					updated = sourceImportBack(updated, {
+						...environment,
+						selection: member,
+					});
+				}
 			} else if (file === target) {
 				const destination = populateDeclarationDestination(
 					original,
@@ -358,12 +418,19 @@ export async function planMoveDeclaration(
 	filePath: string,
 	targetPath: string,
 	position: number,
-	project: ProjectConfig
+	project: ProjectConfig,
+	additionalPositions?: readonly number[]
 ): Promise<MoveDeclarationPlan> {
 	const source = normalizePath(path.resolve(filePath));
 	const target = normalizePath(path.resolve(targetPath));
 	try {
-		return await prepareMove(source, target, position, project);
+		return await prepareMove(
+			source,
+			target,
+			position,
+			project,
+			additionalPositions
+		);
 	} catch (error) {
 		return refusedDeclarationMove(source, target, position, [
 			{

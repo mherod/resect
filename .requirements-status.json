@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "d2f9e45a2f9994bf8c5992a1152c20f2ebd326c26cdded5ae51d1d617f915f52",
-  "sourceCommit": "4c25acb166e57e389b2920d72a4bcabe8f420d93",
-  "generatedAt": "2026-12-04T18:31:44Z",
+  "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
+  "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
+  "generatedAt": "2026-12-04T19:07:19Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,38 +14,38 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-021",
+      "receiptId": "STRUCT-20261204-022",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "d2f9e45a2f9994bf8c5992a1152c20f2ebd326c26cdded5ae51d1d617f915f52",
-      "sourceCommit": "4c25acb166e57e389b2920d72a4bcabe8f420d93",
-      "generatedAt": "2026-12-04T18:31:44Z",
+      "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
+      "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
+      "generatedAt": "2026-12-04T19:07:19Z",
       "counts": {
-        "checked": 316,
+        "checked": 320,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 validates 316 scenarios and 1245 clauses. Paired status validation follows generation.",
-        "All 312 unaffected baseline scenario blocks are byte-identical. MDEC-005 distinguishes eager dependency closure; MDEC-017 through MDEC-019, SRC-058 and the DR-018 coverage extension are added. Four critical IDs remain unchanged."
+        "Installed validate-bdd 2.0.0 validates 320 scenarios and 1264 clauses. Paired status validation follows generation.",
+        "All 316 baseline scenario blocks are byte-identical. MDEC-020 through MDEC-023, SRC-059 and the DR-018 explicit-group extension are added. Four critical IDs remain unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-021",
+      "receiptId": "QUALITY-20261204-022",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "d2f9e45a2f9994bf8c5992a1152c20f2ebd326c26cdded5ae51d1d617f915f52",
-      "sourceCommit": "4c25acb166e57e389b2920d72a4bcabe8f420d93",
-      "generatedAt": "2026-12-04T18:31:44Z",
+      "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
+      "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
+      "generatedAt": "2026-12-04T19:07:19Z",
       "counts": {
-        "checked": 316,
+        "checked": 320,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "The owner's explicit request to implement issue304 supplies intent for literal dynamic imports and inline import types. Manual review covers one actor action per changed scenario, observable module identity, preserved lazy/type-only evaluation and precise all-or-nothing refusal.",
-        "DR-018 narrows initialization proof to eager closure while retaining local-capture, cycle, static dependency, consumer coverage, dirty apply, stale input, verification, recovery and journal boundaries. Unknown attributes and computed references remain unsupported.",
+        "The owner's explicit request to implement issue305 supplies intent for explicitly selected dependency groups. Manual review covers one actor action per new scenario, exact dependency closure, no implicit helper movement, observable identity and reviewed export/import-back effects.",
+        "DR-018 extends supported selections to complete explicit groups and inert single-binding const helpers while retaining package, initialization, cycle, capture, consumer coverage, dirty apply, stale input, verification, recovery and journal boundaries. Unselected dependencies and unrelated declarations never move.",
         "Prior quality evidence is reused only for byte-identical baseline scenarios. The accepted priority-skew warning is retained. No whole-document implementation audit is claimed."
       ]
     },
@@ -54,42 +54,42 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "d2f9e45a2f9994bf8c5992a1152c20f2ebd326c26cdded5ae51d1d617f915f52",
-      "sourceCommit": "4c25acb166e57e389b2920d72a4bcabe8f420d93",
-      "generatedAt": "2026-12-04T18:31:44Z",
+      "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
+      "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
+      "generatedAt": "2026-12-04T19:07:19Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. Three focused literal-reference regressions fail at source4c25acb because dynamic imports and import types are categorically refused. The four changed scenarios retain DRIFTED fidelity against that baseline.",
+        "No whole-document implementation audit is claimed. Four focused group regressions fail at sourcebb0e043 because helpers and mutual recursion are refused and dependency reports are absent. The four new scenarios retain DRIFTED fidelity against that baseline.",
         "Existing Fidelity metadata and historical receipts remain source-qualified. Focused regression execution of the forthcoming correction is separate delivery evidence, not a whole-product audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 316,
+    "totalScenarios": 320,
     "byDelivery": {
-      "V1": 316,
+      "V1": 320,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 316,
+      "DECIDED": 320,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 211,
+      "P1": 215,
       "P2": 101,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 211,
+        "P1": 215,
         "P2": 101,
         "P3": 0
       },
@@ -114,15 +114,15 @@
     },
     "byFidelity": {
       "VERIFIED": 127,
-      "DRIFTED": 6,
+      "DRIFTED": 10,
       "MISSING": 183,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 316,
+        "eligible": 320,
         "verified": 127,
-        "percentage": 40.2
+        "percentage": 39.7
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -163,7 +163,7 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 218,
+      "linesBeforeFirstScenario": 220,
       "percentageBeforeFirstScenario": 6.2,
       "warning": false,
       "disposition": null
@@ -172,11 +172,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 211,
-        "total": 316,
-        "percentage": 66.8,
+        "count": 215,
+        "total": 320,
+        "percentage": 67.2,
         "warning": true,
-        "disposition": "Accepted baseline priorities remain unchanged. Preserving module identity and lazy/type-only evaluation is P1; precise unsupported-construct diagnostics are P2. Product risk determines priority."
+        "disposition": "Accepted baseline priorities remain unchanged. Explicit closure, atomic movement, reviewed source access and group refusal are P1 because they prevent unintended movement and exposure. Product risk determines priority."
       }
     ]
   },

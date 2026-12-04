@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { hasModifier } from "./ast-utils.ts";
+import { blockScopedDeclarationKind, hasModifier } from "./ast-utils.ts";
 import {
 	identifierAt,
 	identifierSymbol,
@@ -14,8 +14,10 @@ import { detachText } from "./text-changes.ts";
 export interface DeclarationMoveSelection {
 	name: string;
 	namePosition: number;
-	kind: "function" | "type" | "interface";
+	kind: "function" | "type" | "interface" | "constant";
+	typeOnly: boolean;
 	exported: boolean;
+	exportAtDestination: boolean;
 	start: number;
 	end: number;
 	declarationStart: number;
@@ -39,7 +41,8 @@ export interface DeclarationModuleReference {
 type MovableDeclaration =
 	| ts.FunctionDeclaration
 	| ts.TypeAliasDeclaration
-	| ts.InterfaceDeclaration;
+	| ts.InterfaceDeclaration
+	| ts.VariableDeclaration;
 const FILE_CONTEXT_NAMES = new Set([
 	"__dirname",
 	"__filename",
@@ -50,7 +53,8 @@ const FILE_CONTEXT_NAMES = new Set([
 
 function selectedDeclaration(
 	source: ts.SourceFile,
-	position: number
+	position: number,
+	allowConstant = false
 ): MovableDeclaration | RenameRefusal {
 	const identifier = identifierAt(source, position);
 	if (!identifier) {
@@ -60,6 +64,30 @@ function selectedDeclaration(
 		};
 	}
 	const declaration = parentOf(identifier);
+	if (declaration && ts.isVariableDeclaration(declaration) && allowConstant) {
+		const list = parentOf(declaration);
+		const statement = list && parentOf(list);
+		if (
+			!(
+				list &&
+				ts.isVariableDeclarationList(list) &&
+				statement &&
+				ts.isVariableStatement(statement) &&
+				parentOf(statement) === source &&
+				declaration.name === identifier &&
+				list.declarations.length === 1 &&
+				blockScopedDeclarationKind(list) === "const" &&
+				declaration.initializer &&
+				!hasModifier(statement, ts.SyntaxKind.DeclareKeyword)
+			)
+		) {
+			return {
+				code: "UnsupportedTarget",
+				message: `Group member ${identifier.text} must be one initialized, non-ambient const binding in its own top-level statement.`,
+			};
+		}
+		return declaration;
+	}
 	if (
 		!(
 			declaration &&
@@ -87,6 +115,12 @@ function selectedDeclaration(
 		};
 	}
 	return declaration;
+}
+
+function declarationStatement(declaration: MovableDeclaration): ts.Node {
+	return ts.isVariableDeclaration(declaration)
+		? declaration.parent.parent
+		: declaration;
 }
 
 function attachedStart(source: ts.SourceFile, declaration: ts.Node): number {
@@ -270,7 +304,8 @@ export function analyzeDeclarationMove(
 	file: string,
 	content: string,
 	position: number,
-	options: ts.CompilerOptions
+	options: ts.CompilerOptions,
+	groupPositions?: readonly number[]
 ): { selection?: DeclarationMoveSelection; error?: RenameRefusal } {
 	if (
 		!Number.isInteger(position) ||
@@ -307,12 +342,33 @@ export function analyzeDeclarationMove(
 				},
 			};
 		}
-		const declaration = selectedDeclaration(source, position);
+		const declaration = selectedDeclaration(
+			source,
+			position,
+			groupPositions !== undefined
+		);
 		if ("code" in declaration) {
 			return { error: declaration };
 		}
+		const statement = declarationStatement(declaration);
+		const members = new Set<MovableDeclaration>([declaration]);
+		for (const selectedPosition of groupPositions ?? []) {
+			const member = selectedDeclaration(source, selectedPosition, true);
+			if ("code" in member) {
+				return { error: member };
+			}
+			members.add(member);
+		}
+		const selectedSpans = [...members].map((member) => {
+			const selected = declarationStatement(member);
+			return { start: selected.getStart(source), end: selected.getEnd() };
+		});
+		const memberBindings = new Set<ts.Declaration>(members);
+		const memberStatements = new Set([...members].map(declarationStatement));
+		const insideSelection = (offset: number) =>
+			selectedSpans.some((span) => offset >= span.start && offset < span.end);
 		const name = declaration.name;
-		if (!name) {
+		if (!(name && ts.isIdentifier(name))) {
 			return {
 				error: {
 					code: "UnsupportedTarget",
@@ -339,7 +395,9 @@ export function analyzeDeclarationMove(
 				},
 			};
 		}
-		const typeOnly = !ts.isFunctionDeclaration(declaration);
+		const typeOnly =
+			ts.isTypeAliasDeclaration(declaration) ||
+			ts.isInterfaceDeclaration(declaration);
 		const imports = new Map<number, Set<string>>();
 		const globals = new Set<string>();
 		const moduleReferences: DeclarationModuleReference[] = [];
@@ -407,6 +465,9 @@ export function analyzeDeclarationMove(
 						}
 					} else if (declarations.length === 1 && declarations[0]) {
 						const binding = declarations[0];
+						if (memberBindings.has(binding)) {
+							return;
+						}
 						const statement = importDeclaration(binding);
 						if (
 							!statement ||
@@ -440,9 +501,7 @@ export function analyzeDeclarationMove(
 				?.flatMap((entry) => entry.references) ?? [];
 		const outside = references.filter(
 			(entry) =>
-				entry.fileName === file &&
-				(entry.textSpan.start < declaration.getStart(source) ||
-					entry.textSpan.start >= declaration.getEnd())
+				entry.fileName === file && !insideSelection(entry.textSpan.start)
 		);
 		for (const entry of outside) {
 			if (isLexicalWriteReference(source, entry)) {
@@ -459,7 +518,7 @@ export function analyzeDeclarationMove(
 		}
 		if (typeOnly) {
 			const checkUnresolved = (node: ts.Node): void => {
-				if (node === declaration) {
+				if (memberStatements.has(node)) {
 					return;
 				}
 				if (
@@ -497,9 +556,7 @@ export function analyzeDeclarationMove(
 											reference.fileName === file &&
 											(reference.textSpan.start < statement.getStart(source) ||
 												reference.textSpan.start >= statement.getEnd()) &&
-											(reference.textSpan.start <
-												declaration.getStart(source) ||
-												reference.textSpan.start >= declaration.getEnd())
+											!insideSelection(reference.textSpan.start)
 									)
 								)
 						) {
@@ -510,23 +567,27 @@ export function analyzeDeclarationMove(
 				return { start: statementStart, locals: [...locals], retained };
 			})
 			.sort((left, right) => left.start - right.start);
-		const start = attachedStart(source, declaration);
+		const start = attachedStart(source, statement);
 		let kind: DeclarationMoveSelection["kind"] = "interface";
 		if (ts.isFunctionDeclaration(declaration)) {
 			kind = "function";
 		} else if (ts.isTypeAliasDeclaration(declaration)) {
 			kind = "type";
+		} else if (ts.isVariableDeclaration(declaration)) {
+			kind = "constant";
 		}
 		return {
 			selection: {
 				name: detachText(name.text),
 				namePosition: name.getStart(source),
 				kind,
-				exported: hasModifier(declaration, ts.SyntaxKind.ExportKeyword),
+				typeOnly,
+				exported: hasModifier(statement, ts.SyntaxKind.ExportKeyword),
+				exportAtDestination: true,
 				start,
-				end: declaration.getEnd(),
-				declarationStart: declaration.getStart(source),
-				text: detachText(content.slice(start, declaration.getEnd())),
+				end: statement.getEnd(),
+				declarationStart: statement.getStart(source),
+				text: detachText(content.slice(start, statement.getEnd())),
 				sourceReferences: outside.length > 0,
 				imports: importedDependencies,
 				globals: [...globals],

@@ -47,6 +47,24 @@ export const MOVE_DECLARATION_OPTIONS = [
 			applyNumericConstraints: true,
 		},
 	},
+	{
+		name: "with-position",
+		key: "additionalPositions",
+		type: "number",
+		multiple: true,
+		integer: true,
+		min: 0,
+		cliHelp: {
+			description:
+				"Repeat to explicitly include another top-level declaration by UTF-16 name offset",
+		},
+		mcp: {
+			description:
+				"Additional source declaration-name offsets to move atomically with the primary declaration; all local dependencies must be explicitly selected",
+			cardinality: "array",
+			applyNumericConstraints: true,
+		},
+	},
 	...MODULE_MUTATION_OPTIONS,
 	{
 		name: "workspace",

@@ -142,8 +142,10 @@ function validateDestinationCapture(
 		const originalBindings =
 			environment.inventory.sources.get(target)?.declarations ?? [];
 		if (
-			selection.globals.some((name) =>
-				originalBindings.some((binding) => binding.name === name)
+			(environment.selections ?? [selection]).some((member) =>
+				member.globals.some((name) =>
+					originalBindings.some((binding) => binding.name === name)
+				)
 			)
 		) {
 			return {
@@ -195,6 +197,7 @@ export function populateDeclarationDestination(
 	environment: DeclarationMoveEnvironment
 ): { content: string; error?: RenameRefusal } {
 	const { selection, target, inventory } = environment;
+	const selections = environment.selections ?? [selection];
 	const fail = (message: string) => ({
 		content: original,
 		error: { code: "NameConflict" as const, message },
@@ -216,56 +219,57 @@ export function populateDeclarationDestination(
 		}
 	}
 	const originalBindings = inventory.sources.get(target)?.declarations ?? [];
-	const incomingRoot = (
-		inventory.consumers.get(environment.source) ?? []
-	).filter(
-		(usage) =>
-			usage.file === target &&
-			usage.bindings.some((binding) => binding.imported === selection.name)
-	);
-	const replacesImport = incomingRoot.some(
-		(usage) =>
-			usage.type === "import-named" &&
-			usage.bindings.some(
-				(binding) =>
-					binding.imported === selection.name &&
-					binding.local === selection.name
-			)
-	);
-	if (
-		originalBindings.some(
-			(binding) =>
-				binding.name === selection.name && !(binding.imported && replacesImport)
-		)
-	) {
-		return fail(`Destination already declares "${selection.name}".`);
-	}
-	const conflictingExport = inventory.sources
-		.get(target)
-		?.exports.some(
-			(entry) =>
-				entry.name === selection.name &&
-				!(
-					entry.kind === "reexport" &&
-					incomingRoot.some(
-						(usage) =>
-							usage.type === "export-from" &&
-							usage.bindings.some(
-								(binding) =>
-									binding.imported === selection.name &&
-									binding.local === selection.name
-							)
-					)
+	for (const root of selections) {
+		const incomingRoot = (
+			inventory.consumers.get(environment.source) ?? []
+		).filter(
+			(usage) =>
+				usage.file === target &&
+				usage.bindings.some((binding) => binding.imported === root.name)
+		);
+		const replacesImport = incomingRoot.some(
+			(usage) =>
+				usage.type === "import-named" &&
+				usage.bindings.some(
+					(binding) =>
+						binding.imported === root.name && binding.local === root.name
 				)
 		);
-	if (conflictingExport) {
-		return fail(`Destination already exports "${selection.name}".`);
+		if (
+			originalBindings.some(
+				(binding) =>
+					binding.name === root.name && !(binding.imported && replacesImport)
+			)
+		) {
+			return fail(`Destination already declares "${root.name}".`);
+		}
+		const conflictingExport = inventory.sources
+			.get(target)
+			?.exports.some(
+				(entry) =>
+					entry.name === root.name &&
+					!(
+						entry.kind === "reexport" &&
+						incomingRoot.some(
+							(usage) =>
+								usage.type === "export-from" &&
+								usage.bindings.some(
+									(binding) =>
+										binding.imported === root.name &&
+										binding.local === root.name
+								)
+						)
+					)
+			);
+		if (conflictingExport) {
+			return fail(`Destination already exports "${root.name}".`);
+		}
 	}
 	const pending: DependencyImport[] = [];
 	const available: DependencyImport[] = [...existing];
 	const transferredComments: string[] = [];
 	const knownComments = new Set(sourceComments(content));
-	const names = new Set<string>([selection.name]);
+	const names = new Set(selections.map((entry) => entry.name));
 	for (const dependency of dependencies) {
 		const parsed = createSourceFileFromText(target, dependency.text);
 		const statement = parsed.statements[0];
@@ -393,16 +397,21 @@ export function populateDeclarationDestination(
 		});
 	}
 	let updated = applyTextChanges(content, changes);
-	const declaration = selection.exported
-		? selection.text
-		: applyTextChanges(selection.text, [
-				{
-					start: selection.declarationStart - selection.start,
-					end: selection.declarationStart - selection.start,
-					newText: "export ",
-				},
-			]);
-	updated +=
-		(updated && !updated.endsWith("\n") ? newline : "") + declaration + newline;
+	for (const member of selections) {
+		const declaration =
+			member.exported || !member.exportAtDestination
+				? member.text
+				: applyTextChanges(member.text, [
+						{
+							start: member.declarationStart - member.start,
+							end: member.declarationStart - member.start,
+							newText: "export ",
+						},
+					]);
+		updated +=
+			(updated && !updated.endsWith("\n") ? newline : "") +
+			declaration +
+			newline;
+	}
 	return { content: updated };
 }

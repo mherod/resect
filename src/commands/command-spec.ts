@@ -730,15 +730,16 @@ Examples:
 	{
 		name: "move-declaration",
 		usage: "<file> <target> --position <offset>",
-		summary: "Move one top-level function or type between modules",
+		summary: "Move selected top-level declarations between modules",
 		options: MOVE_DECLARATION_OPTIONS,
 		positionals: MOVE_DECLARATION_POSITIONALS,
 		cliHelp: `
 Usage: ${CLI_NAME} move-declaration <file> <target> --position <offset> [options]
 
-Move one top-level function, type alias or interface to a new or existing module.
+Move a top-level function, type alias or interface to a new or existing module.
 Select its name with a zero-based UTF-16 offset. The destination must belong to
 the same TypeScript project and package. CLI and library calls apply by default.
+Repeat --with-position for every helper or type to move in the same atomic group.
 
 Arguments:
   file       Source module in one configured project
@@ -754,15 +755,22 @@ Preserves:
   Embedded relative module paths and emitted extensions keep resolved identity.
   Remaining source references through an import from the destination.
   Preview reports exact edits and creates no files, directories or history.
+  Group previews identify required declarations, imports, import-backs and exports.
+  Groups preserve source order, comments, mutual recursion and shared value identity.
 
 Safety limits:
   Supports private or directly named-exported functions with bodies and types.
+  Groups also support one initialized const helper per statement with inert values.
+  Every source-local dependency must be explicitly selected; none move implicitly.
+  Additional private helpers stay private unless remaining source references need
+  an export and import-back, both shown in the preview.
   Types require explicit type-only dependencies and affected consumers.
-  Function moves require inert initialization throughout both eager runtime closures.
+  Value moves require inert initialization throughout both eager runtime closures.
   Supports literal JSON import options and import-type resolution-mode attributes.
   Computed module references, unknown attributes and unproven identities refuse.
-  Refuses local captures, new cycles, conflicts, unsupported consumers, incomplete
-  coverage, unsafe destinations and stale inputs, including with --force.
+  Refuses unselected captures, mutable/eager helpers, new cycles, conflicts,
+  unsupported consumers, incomplete coverage, unsafe destinations and stale inputs,
+  including with --force.
   Default/export-list roots, overloads, merged declarations, classes, members,
   JavaScript, ambient declarations and workspace expansion are unsupported.
   Applied changes are verified by default. --journal records all changed files;
@@ -771,9 +779,10 @@ Safety limits:
 Examples:
   ${CLI_NAME} move-declaration src/math.ts src/numbers.ts --position 16 --dry-run --json
   ${CLI_NAME} move-declaration src/types.ts src/model.ts --position 17 --journal
+  ${CLI_NAME} move-declaration src/cart.ts src/price.ts --position 120 --with-position 6 --dry-run --json
 `,
 		mcpDescription:
-			"Move one top-level TypeScript function with a body, type alias or interface to a new or existing module in the same project and package. Position is a required zero-based UTF-16 offset inside the declaration name. Supports private or directly named-exported roots; preserves declaration text, documentation, generics, recursion, required imports, consumer aliases and explicit barrel APIs, adding a source import when needed. Preserves literal dynamic imports lazily and inline import types without runtime loads, including output extensions, literal JSON options and import-type resolution-mode attributes. Types require explicit type-only edges. Function source/destination eager runtime closures must have inert initialization. Refuses computed references, unknown attributes, unproven identities, local captures, new cycles, conflicts, unsafe paths, unsupported roots/consumers and incomplete or stale coverage even with force. Workspace expansion is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Preview creates no files/directories/history. Returns movedDeclaration, createdDestination, exact edits, references, structured refusals, recovery status and diagnostic delta. Undo restores prior contents and removes a newly created destination.",
+			"Move a top-level TypeScript function with a body, type alias or interface to a new or existing module in the same project and package. Position is a required zero-based UTF-16 declaration-name offset. Optional additionalPositions explicitly selects other source declarations for one atomic group, including initialized single-binding const helpers with inert values. Every source-local dependency must be selected; missing members return their exact positions without edits. dependencyGroup reports selected/required declarations, dependencies, remaining source references, imports, import-backs and export effects. Additional private helpers remain private unless remaining source references require an export and import-back. Preserves source order, comments, generics, mutual recursion, shared value identity, imported aliases and public consumers. Literal dynamic imports stay lazy and inline import types remain type-only, including proven JSON options and resolution-mode attributes. Types require explicit type-only edges; value source/destination eager closures require inert initialization. Refuses mutable/eager helpers, computed references, unknown attributes, unproven identities, unselected captures, new cycles, conflicts, unsafe paths, unsupported roots/consumers and incomplete or stale coverage even with force. Workspace expansion is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Preview creates no files/directories/history. Returns movedDeclaration, createdDestination, exact edits, references, structured refusals, recovery status and diagnostic delta. Undo restores the entire group and removes a newly created destination.",
 	},
 	{
 		name: "extract-function",

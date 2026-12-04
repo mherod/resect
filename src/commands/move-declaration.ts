@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { DeclarationMoveSelection } from "../core/declaration-move-analysis.ts";
+import type { DeclarationDependencyGroup } from "../core/declaration-move-group.ts";
 import type { ModuleMutationRefusal } from "../core/module-mutation-inventory.ts";
 import type { StructuredEdit } from "../core/text-changes.ts";
 import type { UpdatedReference } from "../types/move.ts";
@@ -22,6 +23,7 @@ export interface MoveDeclarationOptions extends MutatingCommandOptions {
 	file: string;
 	target: string;
 	position: number;
+	additionalPositions?: readonly number[];
 	json?: boolean;
 	verify?: boolean;
 }
@@ -36,6 +38,7 @@ export interface MoveDeclarationResult {
 		kind?: DeclarationMoveSelection["kind"];
 	};
 	createdDestination: boolean;
+	dependencyGroup?: DeclarationDependencyGroup;
 	edits: StructuredEdit[];
 	updatedReferences: UpdatedReference[];
 	errors: ModuleMutationRefusal[];
@@ -58,6 +61,7 @@ export const executeMoveDeclaration = createModuleMutationExecutor<
 			target,
 			options.position,
 			project,
+			options.additionalPositions,
 		];
 		return {
 			file,
@@ -75,6 +79,9 @@ export const executeMoveDeclaration = createModuleMutationExecutor<
 				file: path.relative(project.rootDir, file),
 				target: path.relative(project.rootDir, target),
 				position: options.position,
+				...(options.additionalPositions
+					? { additionalPositions: [...options.additionalPositions] }
+					: {}),
 			},
 		};
 	},

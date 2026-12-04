@@ -92,6 +92,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-056 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/299 | Selected public class contract extraction with type and runtime preservation |
 | SRC-057 | Repository owner request | 2026-12-04 | https://github.com/mherod/resect/issues/303 | Read-only previews on dirty worktrees without weakening apply safeguards |
 | SRC-058 | Repository owner issue | 2026-12-04 acceptance | https://github.com/mherod/resect/issues/304 | Literal dynamic imports and inline import types in declaration movement |
+| SRC-059 | Repository owner issue | 2026-12-04 acceptance | https://github.com/mherod/resect/issues/305 | Explicit declaration dependency groups with atomic movement and reviewed exposure |
 
 ## Delivery and Decision Register
 
@@ -114,7 +115,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-015 | Select one lexical binding by position; preserve public keys and reject capture. | DECIDED | V1 | SRC-043 | The owner expands rename target or propagation scope. |
 | DR-016 | Propagate within one selected project; preserve explicit aliases and refuse incomplete coverage. | DECIDED | V1 | SRC-044 | The owner expands propagation scope or alias policy. |
 | DR-017 | [Details](docs/requirements-details.md#dr-017) | DECIDED | V1 | SRC-045 | The owner expands conversion syntax, scope or naming policy. |
-| DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046, SRC-058 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
+| DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046, SRC-058, SRC-059 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
 | DR-019 | [Details](docs/requirements-details.md#dr-019) | DECIDED | V1 | SRC-047 | The owner expands extraction data flow or execution context with equivalent safety proof. |
 | DR-020 | [Details](docs/requirements-details.md#dr-020) | DECIDED | V1 | SRC-048 | The owner expands parameter syntax, call coverage or expression evaluation with equivalent safety proof. |
 | DR-021 | [Details](docs/requirements-details.md#dr-021) | DECIDED | V1 | SRC-049 | The owner expands expression evaluation, contextual typing or call coverage with equivalent safety proof. |
@@ -177,6 +178,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Conversion refusal and recovery | EXPC-006, EXPC-007, EXPC-010, JOUR-001, UNDO-001, ROLL-001, ROLL-002 | Unsafe or stale plans refuse; history and enabled recovery keep their policies. |
 | Declaration movement | MDEC-001, MDEC-002, MDEC-003, MDEC-004, MDEC-005, MDEC-011, MDEC-012 | Selection, exact preview and application preserve declaration and consumer identity. |
 | Embedded module references | MDEC-017, MDEC-018, MDEC-019, MDEC-013 | Literal references preserve module identity, lazy execution and type-only meaning; unsupported or stale proof refuses. |
+| Explicit declaration groups | MDEC-020, MDEC-021, MDEC-022, MDEC-023 | Exact closure, explicit selection, reviewed exposure and atomic movement preserve source access and runtime behavior. |
 | Movement refusal and recovery | [Details](docs/requirements-details.md#movement-lifecycle) | Scoped refusal, freshness, history, guarded undo and enabled restoration retain existing policies. |
 | LIFE-NA-004 — Concurrency winner and loser outcomes | N/A — batch application is sequential and the journal is not a cross-process transaction log | Decision: DR-004, DR-006 |
 | Selected source scope | NAM-009, FIND-001 | Explicit MCP inputs retain the same scope through planning and execution. |
@@ -1614,6 +1616,53 @@ operation history, and verification boundaries but has no account, tenant, or re
 **And** existing files and operation history remain unchanged
 
 > **Fidelity note — DRIFTED:** Expected: locate the unsupported construct. Observed: selection reports generic dynamic context. Gap: precise evidence. Evidence: issue304 baseline at 4c25acb.
+
+### MDEC-020 — Refactor Consumer — Inspect the exact declaration dependency group
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-059
+
+**Given** a selected declaration references source-local helpers or types
+**When** a Refactor Consumer previews its movement with an explicit group selection
+**Then** the report identifies selected and required unselected declarations by binding identity and source name position
+**And** it distinguishes dependencies, remaining source references, transferred imports and proposed export or import-back effects
+**And** no unselected declaration moves and an incomplete selection returns no edits
+
+> **Fidelity note — DRIFTED:** Expected: explicit dependency closure. Observed: local captures refuse without a group report. Gap: closure preview. Evidence: issue305 regressions at bb0e043.
+
+### MDEC-021 — Refactor Consumer — Move an explicitly selected declaration group atomically
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-059
+
+**Given** an explicit group contains every source-local dependency and satisfies the supported declaration and initialization forms in DR-018
+**When** a Refactor Consumer moves the group to a new or compatible existing module
+**Then** one plan moves exactly the selected declarations in original source order with their attached comments and recursive references intact
+**And** required imports, mixed type and value bindings, public consumer aliases and observable behavior remain equivalent
+**And** the shared preview, stale-input, verification, recovery and journal contracts apply to the whole group
+
+> **Fidelity note — DRIFTED:** Expected: one atomic group plan. Observed: helper and mutual-recursion selections refuse. Gap: group movement. Evidence: issue305 regressions at bb0e043.
+
+### MDEC-022 — Refactor Consumer — Preserve access from declarations left at the source
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-059
+
+**Given** a selected group includes a private helper or type referenced by a declaration that remains at the source
+**When** a Refactor Consumer moves the group
+**Then** the preview identifies any added destination export and source import needed to retain that reference
+**And** type-only source references retain type-only imports and shared runtime values retain their identity
+**And** unshared private helpers remain private and unrelated declarations are neither moved nor exposed
+
+> **Fidelity note — DRIFTED:** Expected: reviewed shared-helper access. Observed: helper groups refuse. Gap: group import-back and export planning. Evidence: issue305 regressions at bb0e043.
+
+### MDEC-023 — Refactor Consumer — Refuse an unproven declaration group without partial changes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-059
+
+**Given** a group has missing dependencies, invalid or ambiguous selections, mutable or eager initializers, collisions or another unproven safety boundary under DR-018
+**When** a Refactor Consumer requests the group movement, including with force
+**Then** a structured refusal identifies the blocking selection or safety proof before any group member is written
+**And** source, destination, consumers, unrelated files and operation history remain unchanged
+
+> **Fidelity note — DRIFTED:** Expected: group-level refusal proof. Observed: only single-declaration capture refusal exists. Gap: atomic group validation. Evidence: issue305 regressions at bb0e043.
 
 ## Feature: Selected Statement Extraction
 

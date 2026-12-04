@@ -228,14 +228,31 @@ exports, new destinations admitted by the selected configuration, and compatible
 existing destinations. Preserve attached documentation, generic parameters and recursion.
 An unreferenced private declaration remains a valid selection.
 
+An optional explicit group adds declaration-name positions from the same source;
+SRC-059. Report the exact transitive source-local dependency closure by binding
+identity, including required unselected members and remaining source references.
+Every required member must be explicitly selected. A group may additionally include
+initialized const helpers with one identifier binding per statement and inert
+initializers. Mutable, ambient, destructured and multi-binding declarations refuse.
+Preserve original source order, attached comments, mutual recursion and mixed types
+and values in one plan and transaction. Never infer authorization to move a helper.
+
+Retain original direct exports and the primary declaration's destination export.
+An additional private member remains private unless remaining source references
+require its destination export and import-back. Show those effects before apply,
+keep type-only references type-only, and preserve shared runtime value identity.
+Transfer required imported aliases once and retain imports still used at the source.
+Apply the same consumer coverage, stale-input, verification, recovery and journal
+contracts to the complete group; an unsafe member refuses the entire operation.
+
 Refuse default roots, separately aliased root export lists, overloads, declaration
 merging, ambient declarations, JavaScript/Vue roots, classes, members and arbitrary
 ranges. Consumer and barrel aliases are supported. Do not create a compatibility
-re-export at the source, expose unrelated declarations or move dependency clusters.
+re-export at the source, expose unrelated declarations or move unselected dependencies.
 
 Dependencies may be static imported bindings, literal dynamic imports or inline import
 types with proven module identity, unchanged globals or references local to the selected
-declaration. Refuse other source-local captures, writes to the moved
+declaration or explicitly selected group. Refuse unselected source-local captures, writes to the moved
 function binding outside its body, direct eval, computed module loads and dependencies
 on the original module location or module context. Examples include import.meta,
 __dirname, __filename, module, exports and require. New destination bindings must not

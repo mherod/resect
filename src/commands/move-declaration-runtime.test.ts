@@ -50,6 +50,56 @@ const compilerOptions = {
 	outDir: "dist",
 };
 
+test("[BDD:MDEC-017,MDEC-018,MDEC-021,MDEC-022] emitted groups preserve shared identity, private helpers and lazy module references", async () => {
+	const source = [
+		"const shared = { value: 7 };",
+		'type Result = import("./types.js").Result;',
+		'async function helper(): Promise<Result> { await import("./lazy.js"); return shared; }',
+		"export async function selected(): Promise<Result> { return helper(); }",
+		"export function remaining() { return shared; }",
+	].join("\n");
+	const fixture = await makeProject({
+		name: "declaration-group-runtime",
+		outsideRepo: true,
+		files: {
+			"package.json": '{"type":"module"}',
+			"source.ts": source,
+			"types.ts": "export interface Result { value: number }",
+			"lazy.ts": 'console.log("lazy-init"); export {};',
+			"consumer.ts":
+				'import { selected, remaining } from "./source.js"; export async function run() { const value = await selected(); return [value.value, value === remaining()]; }',
+		},
+		tsconfig: { compilerOptions, include: ["**/*.ts"] },
+	});
+	const config = fixture.path("tsconfig.json");
+	const entry = fixture.path("dist/consumer.js");
+	const script =
+		'const module = await import(process.argv[1]); console.log("before-call"); console.log(JSON.stringify(await module.run()));';
+	const before = await emitAndExecute(config, entry, script);
+	expect(before).toBe("before-call\nlazy-init\n[7,true]\n");
+	const outcome = await executeMoveDeclaration(
+		{
+			file: fixture.path("source.ts"),
+			target: fixture.path("nested/target.ts"),
+			position: source.indexOf("selected"),
+			additionalPositions: [
+				source.indexOf("shared"),
+				source.indexOf("Result"),
+				source.indexOf("helper"),
+			],
+			verify: true,
+		},
+		loadProjectDirect(config)
+	);
+	expect(outcome.result?.errors).toEqual([]);
+	expect(outcome.success, JSON.stringify(outcome.delta)).toBe(true);
+	expect(await emitAndExecute(config, entry, script)).toBe(before);
+	const target = await Bun.file(fixture.path("nested/target.ts")).text();
+	expect(target).toContain('import("../types.js").Result');
+	expect(target).toContain('import("../lazy.js")');
+	expect(target).not.toContain("export async function helper");
+});
+
 test("[BDD:MDEC-017] emitted JSON import options retain their attributes and runtime value", async () => {
 	const source =
 		'export async function selected() { return (await import("./data.json", { with: { type: "json" } })).default.value; }';

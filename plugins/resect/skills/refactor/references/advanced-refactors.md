@@ -120,7 +120,7 @@ identity cannot be proven. `force` cannot override these semantic refusals.
 Use the shared preview, verification and recovery workflow; `journal: true`
 records every changed path after a successful apply with a clean tracked baseline.
 
-## One selected declaration
+## Selected declarations and dependency groups
 
 `move-declaration` takes `file`, `target` and a zero-based UTF-16 `position`
 inside one top-level declaration's name. It supports a private or directly
@@ -149,6 +149,37 @@ source uses import the declaration back; direct imports and explicit re-exports
 follow the destination without changing downstream public aliases. Unrelated
 declarations remain in place, and no compatibility re-export is added.
 
+For a declaration that uses source-local helpers or types, use `additionalPositions`
+(repeatable CLI `--with-position`) to select the complete group explicitly. A missing
+dependency returns its declaration-name position in `dependencyGroup.declarations`
+with `selected: false`. Review that closure and select only the intended members;
+Resect never silently moves additional declarations. Use the actual group operation
+for preview and application instead of moving the declarations with reads/writes.
+
+```json mcp-call
+{
+  "name": "move-declaration",
+  "arguments": {
+    "file": "/repo/src/cart.ts",
+    "target": "/repo/src/format-price.ts",
+    "position": 120,
+    "additionalPositions": [6, 42],
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+Offsets above are placeholders; compute them from the current source. Groups also
+support initialized `const` helpers with one identifier binding per statement and
+inert initializers. They preserve source order, comments, mutual recursion, imported
+aliases and shared runtime values. Review `dependencyGroup` for dependencies,
+remaining source references, transferred/retained imports and export/import-back
+effects. Additional private helpers stay private unless source references require
+an export and import-back. Unrelated declarations remain untouched. One plan,
+verification transaction and optional journal entry cover the entire group.
+
 Literal dynamic imports and inline `import("module").Type` / `typeof import("module")`
 references move with their exact resolved identities. Relative paths are rebased;
 lazy imports remain inside the declaration and type references introduce no runtime
@@ -158,10 +189,10 @@ specifiers/options, unknown attributes and unproven targets identify the exact
 source location and refuse. Use this operation for those supported references
 instead of manually moving the declaration or rewriting its module strings.
 
-Functions require inert source/destination eager runtime dependency closures. Active
+Value moves require inert source/destination eager runtime dependency closures. Active
 initialization and external eager runtime dependencies refuse the move independently
 of typechecking. Type declarations require explicit type-only dependencies and
-consumers. Local captures, default/merged/overloaded/ambient roots, file-context
+consumers. Unselected local captures, mutable/eager helpers, default/merged/overloaded/ambient roots, file-context
 dependencies, conflicts, new cycles and incomplete consumer coverage refuse
 before writes. Affected namespace/star/dynamic/require/import-type/JSDoc consumer edges
 are unsupported; `force` cannot broaden these forms. Workspace expansion and

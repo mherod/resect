@@ -1130,6 +1130,57 @@ test("[BDD:MDEC-006,MDEC-012] registered declaration movement requires a valid p
 	);
 });
 
+test("[BDD:MDEC-012,MDEC-020,MDEC-023] registered declaration groups validate repeated offsets and report their closure", async () => {
+	const schema = z.object(registeredSchema("move-declaration"));
+	const source =
+		"const helper = 7; export function selected() { return helper; }";
+	const fixture = await makeProject({
+		name: "registered-declaration-group",
+		files: { "source.ts": source },
+		tsconfig: "bundler",
+		outsideRepo: true,
+	});
+	const request = {
+		file: fixture.path("source.ts"),
+		target: fixture.path("target.ts"),
+		position: source.indexOf("selected"),
+		additionalPositions: [source.indexOf("helper")],
+	};
+	for (const additionalPositions of [
+		1,
+		"1",
+		[-1],
+		[1.5],
+		[Number.NaN],
+		[Number.POSITIVE_INFINITY],
+		["1"],
+	]) {
+		expect(schema.safeParse({ ...request, additionalPositions }).success).toBe(
+			false
+		);
+	}
+	expect(
+		schema.safeParse({ ...request, additionalPositions: [] }).success
+	).toBe(true);
+	const handler = REGISTERED_HANDLERS.get("move-declaration");
+	if (!handler) {
+		throw new Error("Missing move-declaration handler");
+	}
+	const report = parseMcpTextPayload<{
+		success: boolean;
+		dryRun: boolean;
+		dependencyGroup: { declarations: { name: string; selected: boolean }[] };
+	}>(await handler(schema.parse(request)));
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(report.dependencyGroup.declarations).toMatchObject([
+		{ name: "helper", selected: true },
+		{ name: "selected", selected: true },
+	]);
+	expect(await Bun.file(request.file).text()).toBe(source);
+	expect(await Bun.file(request.target).exists()).toBe(false);
+});
+
 test("[BDD:EXPC-009] registered export conversion validates its inputs and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("convert-export"));
 	const required = { file: "source.ts", oldName: "Foo", newName: "default" };
@@ -1275,6 +1326,7 @@ describe("MCP inputSchema ↔ CLI options parity (#129)", () => {
 		"no-verify": "verify",
 		"rename-specifier": "renameSpecifiers",
 		"fix-category": "fixCategories",
+		"with-position": "additionalPositions",
 	};
 	for (const command of COMMANDS) {
 		test(`${command.name} exposes every non-presentation CLI capability through MCP`, () => {

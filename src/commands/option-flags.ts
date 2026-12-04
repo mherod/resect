@@ -23,6 +23,7 @@ export const OPTION_FLAGS = {
 	"dry-run": { type: "boolean", short: "n" },
 	project: { type: "string", short: "p" },
 	position: { type: "string" },
+	"with-position": { type: "string", multiple: true },
 	start: { type: "string" },
 	end: { type: "string" },
 	parameters: { type: "string" },
