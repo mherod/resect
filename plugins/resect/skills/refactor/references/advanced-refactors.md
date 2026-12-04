@@ -440,6 +440,33 @@ rewritten. An unforced conflicted plan refuses writes; `force` does not make
 unsupported forms supported. Report skipped consumers or partial completion.
 Use a separate `unused` assessment before any requested barrel deletion.
 
+## Local constant inlining
+
+Use `inline-constant` with a UTF-16 position inside one local const declaration
+or its sole read. The initial form requires a closed primitive initializer and
+an adjacent pure return or single const/let initializer in the same function
+block. Review `inlinedConstant` and exact edits before applying.
+
+```json mcp-call
+{
+  "name": "inline-constant",
+  "arguments": {
+    "file": "/workspace/app/src/total.ts",
+    "position": 32,
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+Refuse dependency reads, calls, allocations, effects, multiple or type/documentation
+references, writes, exports, module-level constants, destructuring, declaration
+lists, loops, closures, conditional evaluation and intervening statements.
+Comments, precedence and inferred expression/binding/function types must remain
+unchanged. Force and optional verification settings never disable semantic proof.
+Use optional journal/guarded undo for successful changes. The barrel `inline`
+command keeps its separate arguments and behavior.
+
 ## CLI and library integration
 
 Use MCP for connected agent work and CLI help for shell/CI automation. CLI

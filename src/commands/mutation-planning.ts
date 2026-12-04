@@ -36,6 +36,10 @@ import type {
 } from "./extract-function-plan.ts";
 import type { ExtractTypePlan, planExtractType } from "./extract-type-plan.ts";
 import type {
+	InlineConstantPlan,
+	planInlineConstant,
+} from "./inline-constant-plan.ts";
+import type {
 	IntroduceParameterPlan,
 	planIntroduceParameter,
 } from "./introduce-parameter-plan.ts";
@@ -61,6 +65,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "inline-constant";
+			args: Parameters<typeof planInlineConstant>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "move-directory";
 			args: Parameters<typeof planMoveDirectory>;
@@ -147,6 +157,7 @@ export interface PlanningLog {
 
 export interface MutationPlanningReply {
 	plan:
+		| InlineConstantPlan
 		| MoveDirectoryPlan
 		| MoveModulePlan
 		| RenamePlan
@@ -237,6 +248,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "inline-constant" }>
+): Promise<InlineConstantPlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "move-directory" }>
 ): Promise<MoveDirectoryPlan>;
 export function runMutationPlanning(
@@ -275,6 +289,7 @@ export function runMutationPlanning(
 export async function runMutationPlanning(
 	job: MutationPlanningJob
 ): Promise<
+	| InlineConstantPlan
 	| MoveDirectoryPlan
 	| MoveModulePlan
 	| RenamePlan
@@ -313,6 +328,7 @@ export async function loadMutationPlanningGraphs(
 	job: MutationPlanningJob
 ): Promise<DependencyGraph[]> {
 	if (
+		job.kind === "inline-constant" ||
 		job.kind === "move-directory" ||
 		job.kind === "rename-binding" ||
 		job.kind === "change-signature" ||

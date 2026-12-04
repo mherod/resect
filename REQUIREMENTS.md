@@ -23,7 +23,8 @@ covers exported-subpath move routing, test exclusion from automatic barrel publi
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
-inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation and position-selected private member rename. Other
+inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation, position-selected private member rename and
+selected local constant inlining. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -87,6 +88,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-052 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/294 | Explicit private declaration deletion with reference and entrypoint protection |
 | SRC-053 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/295 | Source-only recursive directory relocation as one validated operation |
 | SRC-054 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/297 | Position-selected private class member rename with complete symbol identity proof |
+| SRC-055 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/298 | Single-read local constant inlining with evaluation and type preservation |
 
 ## Delivery and Decision Register
 
@@ -118,6 +120,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-024 | [Details](docs/requirements-details.md#dr-024) | DECIDED | V1 | SRC-052 | The owner expands deletion forms or coverage with equivalent safety proof. |
 | DR-025 | [Details](docs/requirements-details.md#dr-025) | DECIDED | V1 | SRC-053 | The owner expands directory contents or ownership boundaries with equivalent path and recovery proof. |
 | DR-026 | [Details](docs/requirements-details.md#dr-026) | DECIDED | V1 | SRC-054 | The owner expands member forms or reference boundaries with equivalent identity proof. |
+| DR-027 | [Details](docs/requirements-details.md#dr-027) | DECIDED | V1 | SRC-055 | The owner expands values or evaluation boundaries with equivalent semantic proof. |
 
 ## User Roles
 
@@ -181,6 +184,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Declaration deletion | [Details](docs/requirements-details.md#declaration-deletion-lifecycle) | Explicit selection, preview, apply, refusal and recovery retain existing policies. |
 | Directory relocation | [Details](docs/requirements-details.md#directory-relocation-lifecycle) | Complete tree planning, preview, apply, refusal, recovery and undo form one operation. |
 | Private member rename | [Details](docs/requirements-details.md#private-member-rename-lifecycle) | Position selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
+| Local constant inlining | [Details](docs/requirements-details.md#local-constant-inlining-lifecycle) | Selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -2982,12 +2986,223 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
 
+## Feature: Local Constant Inlining
+
+### LINL-001 — Refactor Consumer — Select one local constant by identity
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** a Refactor Consumer selects a local constant declaration or its sole resolved read by position
+**When** the Refactor Consumer previews local constant inlining
+**Then** the response identifies the selected declaration and replacement
+**And** unrelated same-spelled bindings remain outside the plan
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-002 — Refactor Consumer — Inline a closed primitive expression
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** one eligible local constant has a closed primitive initializer and an adjacent supported pure consumer
+**When** the Refactor Consumer applies local constant inlining
+**Then** the initializer replaces its single resolved read
+**And** only the selected declaration is removed
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-003 — Refactor Consumer — Preserve precedence and type inference
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** an eligible constant read occurs inside a supported consuming expression
+**When** the Refactor Consumer applies local constant inlining
+**Then** the replacement preserves operator precedence and inferred types
+**And** an unprovable type change refuses before writes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-004 — Refactor Consumer — Preserve unrelated names
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** other scopes contain bindings with the selected constant spelling
+**When** the Refactor Consumer applies local constant inlining
+**Then** only the resolved selected read is replaced
+**And** unrelated declarations, references and file contents remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-005 — Refactor Consumer — Preserve declaration comments
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** an eligible declaration has surrounding comments or initializer comments
+**When** the Refactor Consumer applies local constant inlining
+**Then** the source retains those comments exactly once
+**And** other declarations and adjacent statement behavior remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-006 — Refactor Consumer — Refuse ambiguous or reused constants
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the selection has writes, multiple reads, type references, destructuring or multiple declarators
+**When** the Refactor Consumer requests local constant inlining
+**Then** the whole operation refuses before writes
+**And** the response explains the unsupported selection
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-007 — Refactor Consumer — Refuse unsafe initializer values
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the initializer has dependency reads, effects, calls, allocation or identity-sensitive values
+**When** the Refactor Consumer requests local constant inlining
+**Then** the whole operation refuses before writes
+**And** force and disabling additional verification do not permit guessed equivalence
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-008 — Refactor Consumer — Refuse changed evaluation boundaries
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the read crosses declaration order, intervening evaluation, a closure, loop or conditional boundary
+**When** the Refactor Consumer requests local constant inlining
+**Then** the operation refuses instead of changing evaluation timing
+**And** the selected declaration and consumer remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-009 — Refactor Consumer — Require complete typed proof
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the selected source has incomplete or suppressed typing or an unsupported declaration context
+**When** the Refactor Consumer requests local constant inlining
+**Then** the entire operation refuses before mutation
+**And** optional verification settings do not bypass mandatory semantic proof
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-010 — Refactor Consumer — Preview exact constant inlining edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the Refactor Consumer selects an eligible local constant
+**When** the Refactor Consumer requests dry-run
+**Then** the response contains the exact edits that application would make
+**And** source files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-011 — Refactor Consumer — Refuse stale constant inlining inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** source membership, contents, configuration, physical paths or compiler inputs changed after planning
+**When** the prepared constant inlining operation reaches application
+**Then** the operation refuses before its first write
+**And** newer user contents remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-012 — Refactor Consumer — Preserve the constant inlining worktree guard
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the worktree contains uncommitted changes and force is absent
+**When** the Refactor Consumer applies local constant inlining
+**Then** the operation refuses before mutation
+**And** dry-run remains available
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-013 — Refactor Consumer — Recover failed constant inlining
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** constant inlining application or closing verification fails while rollback is enabled
+**When** the operation completes recovery
+**Then** all operation source edits are restored and unrelated edits are preserved
+**And** the result reports failure and the actual recovery outcome
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-014 — Refactor Consumer — Preserve forced dirty inlining recovery
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** a forced dirty-worktree constant inlining operation fails after writing
+**When** the operation completes failure handling
+**Then** the established disabled-rollback policy retains the applied changes
+**And** the result reports failure without claiming rollback or discarding unrelated work
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-015 — Refactor Consumer — Journal successful constant inlining
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** the Refactor Consumer enables journaling for eligible local constant inlining
+**When** the changed operation succeeds
+**Then** one history entry records every modified source path
+**And** omitting journaling creates no entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-016 — Refactor Consumer — Avoid history for unapplied constant inlining
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** constant inlining is previewed, refused or fully rolled back
+**When** the operation finishes
+**Then** no applied history entry is created
+**And** existing history remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-017 — Refactor Consumer — Undo local constant inlining
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** recorded constant inlining satisfies the established undo worktree and output guards
+**When** the Refactor Consumer applies undo
+**Then** the original declaration and read are restored
+**And** unrelated user contents remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-018 — Refactor Consumer — Refuse conflicting constant inlining undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** a recorded constant inlining output changed after application
+**When** the Refactor Consumer requests undo without the established explicit override
+**Then** undo refuses the conflicting restoration
+**And** newer contents and active history remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
+### LINL-019 — Refactor Consumer — Use matching constant inlining surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-055
+
+**Given** equivalent selected-constant options are supplied through CLI, MCP or library
+**When** the Refactor Consumer requests local constant inlining
+**Then** all surfaces expose matching exact edits and structured outcomes
+**And** MCP defaults to preview and existing barrel inlining remains compatible
+
+> **Fidelity note — MISSING:** Search performed: src/commands/inline.ts and src/commands/registry.ts@a8c80dd. No evidence found: local constant inlining.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-017 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-017 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-018 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-018 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

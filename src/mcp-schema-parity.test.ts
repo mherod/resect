@@ -24,6 +24,10 @@ import {
 } from "./commands/delete-declaration-test-helpers.ts";
 import { makeConstantExtractionFixture } from "./commands/extract-constant-test-helpers.ts";
 import { makeFunctionExtractionFixture } from "./commands/extract-function-test-helpers.ts";
+import {
+	INLINING_SOURCE,
+	makeInliningFixture,
+} from "./commands/inline-constant-test-helpers.ts";
 import { makeParameterIntroductionFixture } from "./commands/introduce-parameter-test-helpers.ts";
 import { MCP_DESCRIPTIONS } from "./commands/mcp-descriptions.ts";
 import {
@@ -837,6 +841,34 @@ const MCP_PARITY_GAPS = {
 	},
 	uncovered: ["inline", "organise", "test-relocation", "mock-cleanup"],
 };
+
+test("[BDD:LINL-001,LINL-010,LINL-019] registered constant inlining validates position and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("inline-constant"));
+	const { fixture, options } = await makeInliningFixture();
+	for (const position of [
+		undefined,
+		-1,
+		0.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		"16",
+	]) {
+		expect(schema.safeParse({ ...options, position }).success).toBe(false);
+	}
+	const handler = REGISTERED_HANDLERS.get("inline-constant");
+	if (!handler) {
+		throw new Error("Missing inline-constant handler");
+	}
+	const report = parseMcpTextPayload<{ success: boolean; dryRun: boolean }>(
+		await handler(schema.parse({ ...options, journal: true }))
+	);
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(await Bun.file(options.file).text()).toBe(INLINING_SOURCE);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
 
 test("[BDD:DDEL-007,DDEL-008] registered deletion requires a numeric position and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("delete-declaration"));

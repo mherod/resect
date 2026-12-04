@@ -90,9 +90,10 @@ unused/de-export advice or let force bypass reference/protection proof.
 
 `range-mutation-execution.ts` owns range-command preparation, semantic refusal,
 worker selection and journal arguments. `typed-source-mutation-plan.ts` composes
-function/type extraction with the shared inventory, compiler proof and compact
-writes. Keep command-specific metadata and semantic analysis in their adapters;
-do not copy either mutation sequence when adding another range operation.
+typed selections with shared inventory, compiler proof and compact writes; its
+range wrapper preserves existing extraction call shapes. Local constant inlining
+uses the same owner with a position input. Keep metadata and semantic analysis in
+adapters; do not copy the mutation sequence for another selection form.
 
 `src/core/mutation-pipeline.ts` owns the whole sequence: worktree guard ->
 journal prepare -> apply (under the typecheck guard) -> rollback or journal

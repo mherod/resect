@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { symlink, unlink } from "node:fs/promises";
-import { loadProjectDirect } from "../core/project.ts";
+import { link, symlink, unlink } from "node:fs/promises";
 import { bunRuntime, setRuntime } from "../runtime/index.ts";
-import { makeProject } from "./__test-helpers.ts";
+import { makeCompilerInputFixture } from "./compiler-input-test-helpers.ts";
 import { applyModuleMutationPlan } from "./module-mutation-execution.ts";
 import {
 	RANGE_EXTRACTION_CASES,
@@ -28,6 +27,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			"membership",
 			"unreadable",
 			"symlink",
+			"hardlink",
 		] as const) {
 			test(`[BDD:EFUN-009,ETYP-009,LCON-009] stale ${change} refuses the entire extraction before writing`, async () => {
 				const { fixture, project, options } = await makeExtractionFixture();
@@ -55,6 +55,9 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 					await Bun.write(fixture.path("stored.txt"), source);
 					await unlink(options.file);
 					await symlink(fixture.path("stored.txt"), options.file);
+				}
+				if (change === "hardlink") {
+					await link(options.file, fixture.path("alias.txt"));
 				}
 				let writes = 0;
 				setRuntime({
@@ -86,48 +89,18 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			test(`[BDD:EFUN-009,ETYP-009,LCON-009] a changed compiler ${change} invalidates inferred types before writes`, async () => {
 				const statement = extraction.contextSelection;
 				const source = extraction.contextSource;
-				const fixture = await makeProject({
-					name: "extraction-type-context",
-					outsideRepo: true,
-					tsconfig: "bundler",
-					files: {
-						"source.ts": source,
-						"node_modules/external/package.json": '{"types":"./index.d.ts"}',
-						"node_modules/external/index.d.ts":
-							"export interface Value { value: number }",
-						"node_modules/external/other.d.ts":
-							"export interface Value { value: number }",
-					},
-				});
-				const file = fixture.path("source.ts");
+				const fixture = await makeCompilerInputFixture(source);
+				const { file, project } = fixture;
 				const start = source.indexOf(statement);
 				const plan = await planExtraction(
 					file,
 					"extractValue",
 					start,
 					start + statement.length,
-					loadProjectDirect(fixture.path("tsconfig.json"))
+					project
 				);
 				expect(plan.result.success).toBe(true);
-				if (change === "declaration") {
-					await Bun.write(
-						fixture.path("node_modules/external/index.d.ts"),
-						"export interface Value { value: string }"
-					);
-				}
-				if (change === "package") {
-					await Bun.write(
-						fixture.path("node_modules/external/package.json"),
-						'{"types":"./other.d.ts"}'
-					);
-				}
-				if (change === "candidate") {
-					// This previously absent file takes precedence over package metadata.
-					await Bun.write(
-						fixture.path("node_modules/external.ts"),
-						"export interface Value { value: string }"
-					);
-				}
+				await fixture.change(change);
 				await applyModuleMutationPlan<RangeExtractionResult>(plan);
 				expect(plan.result.success).toBe(false);
 				expect(plan.result.errors[0]?.code).toBe("StaleSource");

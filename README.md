@@ -44,7 +44,7 @@ The sections below describe the development checkout. For the commands and optio
 
 ### Dry-run diffs and structured edits
 
-`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this schema. A dry run leaves project sources in place. An explicit `tidy --out <path>` still writes the requested report.
 
@@ -75,7 +75,7 @@ For `move-directory`, relocate the reported `movedDirectory` first, preserving
 its relative tree, then apply the edits at their final paths. `movedFiles` lists
 every file, including files whose contents do not change.
 
-The MCP `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `alias`, and `tidy` tools return the identical
+The MCP `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Why resect?
@@ -84,7 +84,7 @@ A move can change more than the import path in the nearest caller. Resect uses t
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -234,7 +234,7 @@ An explicit CLI flag or MCP argument takes priority over a command-specific defa
 
 ## Commands
 
-Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-directory`, `move-declaration`, `delete-declaration`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, and `introduce-parameter`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
+Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-directory`, `move-declaration`, `delete-declaration`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, and `introduce-parameter`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
 
 ### `move <source> <target>`
 
@@ -787,6 +787,34 @@ public option/result types expose the same outcomes. Applied operations use the
 shared worktree, freshness, verification/recovery and opt-in journal/undo policy.
 No bulk deletion is inferred from `unused` or `tidy` results.
 
+### `inline-constant <file> --position <offset>`
+
+Replace one local constant's sole resolved read with its exact initializer and
+remove that declaration. Select either identifier using a zero-based UTF-16
+position. For `export function total() { const value = 2 + 3; return value * 4; }`,
+select `value` to produce `return (2 + 3) * 4;` with the same result and types.
+
+```bash
+resect inline-constant src/total.ts --position 32 --dry-run --json
+resect inline-constant src/total.ts --position 32 --journal
+```
+
+The first slice accepts closed primitive literals/arithmetic and an immediately
+adjacent pure return expression or single const/let initializer in the same
+function-owned block. It preserves exact initializer text, comments, precedence,
+unrelated bindings and inferred expression, binding and function types.
+Dependency reads, calls, allocations, effects, multiple or type/documentation
+references, writes, exports, module-level values, destructuring, declaration lists,
+loops, closures, conditional evaluation and intervening statements refuse.
+Recompute positions from current source before applying.
+
+CLI/library apply by default; MCP previews. `executeInlineConstant`,
+`inlineConstantCommand`, their option/result/context types and
+`serializeInlineConstantOutcome` expose matching reports with `inlinedConstant`
+and exact edits. Mandatory semantic and freshness proofs remain enabled with
+`--force` or `--no-verify`. Worktree guards, recovery, opt-in history and guarded
+undo use the shared mutation policy. Existing barrel `inline` is unchanged.
+
 ### `extract-constant <file> <name> --start <offset> --end <offset>`
 
 Name one whole expression with a local constant in its original block. Select
@@ -1089,7 +1117,7 @@ The `resect-mcp` executable serves Resect's tools over stdio for Claude Code, Co
 | Workflow | Tools in this checkout |
 | --- | --- |
 | Inspect a project | `find`, `analyze`, `analyze-impact`, `affected`, `discover`, `workspace`, `package-audit`, `audit`, `barrel`, `unused`, `similar`, `organise` |
-| Preview a refactor | `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `undo` |
+| Preview a refactor | `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `inline-constant`, `change-signature`, `introduce-parameter`, `undo` |
 | Report or repair | `deps`, `naming`, `test-relocation`, `mock-cleanup`, `tidy` |
 
 Refactoring tools default to `dryRun: true`. Pass `dryRun: false` to apply the reviewed plan. The tools with a `fix` option distinguish reporting from planning repairs. For example, `naming` needs `fix: true` to plan renames, and `tidy` needs `experimental: true`. See the [cleanup modes](plugins/resect/skills/cleanup/references/cleanup-modes.md) and [workspace policies](plugins/resect/skills/workspace/references/package-policies.md) for each tool's controls.

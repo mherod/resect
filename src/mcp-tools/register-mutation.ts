@@ -38,6 +38,10 @@ import {
 	EXTRACT_TYPE_POSITIONALS,
 } from "../commands/extract-type-descriptors.ts";
 import {
+	INLINE_CONSTANT_OPTIONS,
+	INLINE_CONSTANT_POSITIONALS,
+} from "../commands/inline-constant-descriptors.ts";
+import {
 	INTRODUCE_PARAMETER_OPTIONS,
 	INTRODUCE_PARAMETER_POSITIONALS,
 } from "../commands/introduce-parameter-descriptors.ts";
@@ -69,6 +73,7 @@ import {
 	extractConstantTool,
 	extractFunctionTool,
 	extractTypeTool,
+	inlineConstantTool,
 	inlineTool,
 	introduceParameterTool,
 	moveBatchTool,
@@ -434,6 +439,29 @@ export function registerMutationTools(server: McpServer): void {
 					verify: verify ?? defaults.verify ?? true,
 					verbose: verbose ?? false,
 					workspace,
+				});
+			})
+	);
+
+	server.registerTool(
+		"inline-constant",
+		{
+			description: mcpDescription("inline-constant"),
+			inputSchema: {
+				...toZodShape(INLINE_CONSTANT_POSITIONALS),
+				...toZodShape(INLINE_CONSTANT_OPTIONS),
+			},
+		},
+		async (args) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("inline-constant");
+				return inlineConstantTool({
+					...args,
+					dryRun: args.dryRun ?? true,
+					force: args.force ?? false,
+					journal: args.journal ?? false,
+					verify: args.verify ?? defaults.verify ?? true,
+					verbose: args.verbose ?? false,
 				});
 			})
 	);

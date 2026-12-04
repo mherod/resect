@@ -28,12 +28,12 @@ export type ModuleMutationSerializer<Result extends ModuleMutationResult> = (
 	root: string
 ) => unknown;
 
-/** CLI JSON and MCP use the same outcome and relative-path edit contract. */
-export function serializeModuleMutationOutcome<
-	Result extends ModuleMutationResult,
->(result: Result, outcome: MutationOutcome<Result>, root: string) {
+function serializeMutationFields<Result extends ModuleMutationResult>(
+	result: Result,
+	outcome: MutationOutcome<Result>,
+	root: string
+) {
 	return {
-		...result,
 		success: outcome.success,
 		dryRun: outcome.dryRun,
 		worktreeDirty: outcome.dirty,
@@ -53,6 +53,19 @@ export function serializeModuleMutationOutcome<
 		typecheck: outcome.delta,
 		journalEntryId: outcome.journalEntry?.id,
 	};
+}
+
+type SerializedMutationFields = ReturnType<typeof serializeMutationFields>;
+
+/** Retain JSON field order while replacing raw edit types in the public result. */
+export function serializeModuleMutationOutcome<
+	Result extends ModuleMutationResult,
+>(
+	result: Result,
+	outcome: MutationOutcome<Result>,
+	root: string
+): Omit<Result, keyof SerializedMutationFields> & SerializedMutationFields {
+	return { ...result, ...serializeMutationFields(result, outcome, root) };
 }
 
 /** Share outcome normalization while each operation describes its selected paths. */

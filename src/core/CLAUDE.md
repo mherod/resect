@@ -141,6 +141,12 @@ subexpressions that cross unselected evaluation, suspended/assignment effects,
 anonymous naming changes or incomplete type/declaration proofs. Keep every
 compiler read and resolution probe in the resulting freshness proof.
 
+`primitive-constant.ts` owns bounded non-executing primitive evaluation for
+parameter introduction and constant inlining. Inline resolves only the selected
+constant in its pure adjacent consumer; never execute source or infer effects.
+`constant-inlining-selection.ts` proves one declaration/read and unchanged
+evaluation boundaries. Preserve comments once and refuse inferred-type drift.
+
 Import these from `constants.ts`:
 
 - `TSC_ERROR_PATTERN` for `": error TS"` diagnostics.
@@ -378,8 +384,8 @@ calls. Preserve argument effects and initialization failures, including unary
 plus on bigint and reads from later parameter initializers. Virtual type proof
 uses `languageServiceErrors()` and the recorded snapshot overlays: do not inherit
 `noCheck` or accept comments that suppress required diagnostics.
-`parameter-introduction.ts` selects one exact function-body expression and
-interprets only bounded closed primitive AST nodes. Never execute selected
+`parameter-introduction.ts` selects one exact function-body expression and uses
+the shared bounded primitive interpreter. Never execute selected
 source. Reuse signature call coverage and transformation, replace the selected
 node before capture-proof renaming, and preserve internal comments inside a
 parenthesized replacement so return statements cannot acquire an ASI boundary.

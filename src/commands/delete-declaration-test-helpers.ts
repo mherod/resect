@@ -1,5 +1,4 @@
-import { loadProjectDirect } from "../core/project.ts";
-import { makeProject } from "./__test-helpers.ts";
+import { createPositionMutationFixture } from "./position-mutation-test-helpers.ts";
 
 export const DELETION_SOURCE =
 	"// 😀 Keep heading.\nimport { fee } from './fees';\n/** Remove selected docs. */\nfunction selected(value: number): number { return value + fee; } // Keep trailing.\nexport const retained = fee + 3;\n";
@@ -12,30 +11,10 @@ export const DELETION_FILES = {
 	"package.json": '{"name":"deletion-fixture","private":true,"type":"module"}',
 };
 
-export async function makeDeletionFixture(git = false) {
-	const fixture = await makeProject({
-		name: "delete-declaration",
-		outsideRepo: true,
-		git,
-		tsconfig: "bundler",
-		files: DELETION_FILES,
-	});
-	const options = {
-		file: fixture.path("source.ts"),
+export const makeDeletionFixture = createPositionMutationFixture({
+	command: "delete-declaration",
+	files: DELETION_FILES,
+	input: () => ({
 		position: DELETION_SOURCE.indexOf("selected(value"),
-		verify: false,
-	};
-	return {
-		fixture,
-		options,
-		project: loadProjectDirect(fixture.path("tsconfig.json")),
-		args: [
-			"delete-declaration",
-			options.file,
-			"--position",
-			String(options.position),
-			"--no-verify",
-			"--json",
-		],
-	};
-}
+	}),
+});

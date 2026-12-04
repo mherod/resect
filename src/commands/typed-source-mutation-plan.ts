@@ -1,6 +1,7 @@
 import path from "node:path";
 import type ts from "typescript";
 import {
+	assertSingleLinkSource,
 	createFileSystemObserver,
 	inspectSourcePathAncestry,
 } from "../core/filesystem-proof.ts";
@@ -43,32 +44,43 @@ interface TypedSourceAdapter<Selection, Details extends object> {
 	) => Details;
 }
 
-/** Statement and type extraction share source coverage, physical/compiler input
- * proofs and compact write composition. The adapter owns only its selected AST. */
-export function createTypedSourceMutationPlanner<
+interface TypedSelectionAdapter<Input, Selection, Details extends object> {
+	operation: string;
+	oldName: string;
+	newName: (input: Input) => string;
+	emptyMessage: string;
+	analyze: (
+		file: string,
+		content: string,
+		input: Input,
+		options: ts.CompilerOptions,
+		root: string
+	) => TypedSourcePlan<Selection>;
+	details: (file: string, input: Input, selection?: Selection) => Details;
+}
+
+/** Typed selections share inventory, physical/compiler proof and compact writes. */
+export function createTypedSelectionMutationPlanner<
+	Input,
 	Selection,
 	Details extends object,
->(adapter: TypedSourceAdapter<Selection, Details>) {
+>(adapter: TypedSelectionAdapter<Input, Selection, Details>) {
 	type Result = Details &
 		ModuleMutationResult & { errors: ModuleMutationRefusal[] };
 	const refuse = (
 		file: string,
-		name: string,
-		start: number,
-		end: number,
+		input: Input,
 		errors: ModuleMutationRefusal[]
 	): ModuleMutationPlan<Result> =>
-		refuseModuleMutation(adapter.details(file, name, start, end), errors);
+		refuseModuleMutation(adapter.details(file, input), errors);
 	const plan = async (
 		file: string,
-		name: string,
-		start: number,
-		end: number,
+		input: Input,
 		project: ProjectConfig
 	): Promise<ModuleMutationPlan<Result>> => {
 		const source = normalizePath(path.resolve(file));
 		const failed = (errors: ModuleMutationRefusal[]) =>
-			refuse(source, name, start, end, errors);
+			refuse(source, input, errors);
 		if (
 			!/\.(?:[cm]?ts|tsx)$/u.test(source) ||
 			/\.d\.[cm]?ts$/u.test(source) ||
@@ -90,6 +102,7 @@ export function createTypedSourceMutationPlanner<
 				project.rootDir,
 				observer.observe
 			);
+			await assertSingleLinkSource(source);
 			const inventory = await buildModuleMutationInventory(
 				project,
 				adapter.operation
@@ -110,9 +123,7 @@ export function createTypedSourceMutationPlanner<
 			const extracted = adapter.analyze(
 				source,
 				content,
-				start,
-				end,
-				name,
+				input,
 				project.compilerOptions,
 				project.rootDir
 			);
@@ -129,7 +140,7 @@ export function createTypedSourceMutationPlanner<
 			}
 			const result: Result = {
 				success: true,
-				...adapter.details(source, name, start, end, extracted.selection),
+				...adapter.details(source, input, extracted.selection),
 				edits: [],
 				updatedReferences: [],
 				errors: [],
@@ -141,13 +152,16 @@ export function createTypedSourceMutationPlanner<
 				[source],
 				{
 					oldName: adapter.oldName,
-					newName: name,
+					newName: adapter.newName(input),
 					operation: adapter.operation,
 				},
 				() => ({ changes: extracted.changes }),
 				{
 					scope: {
-						filesystem: { observations: [...observer.observations.values()] },
+						filesystem: {
+							observations: [...observer.observations.values()],
+							singleLinkFiles: [source],
+						},
 					},
 				}
 			);
@@ -176,4 +190,47 @@ export function createTypedSourceMutationPlanner<
 		}
 	};
 	return { plan, refuse };
+}
+
+/** Preserve the established range-call shape over the shared selection owner. */
+export function createTypedSourceMutationPlanner<
+	Selection,
+	Details extends object,
+>(adapter: TypedSourceAdapter<Selection, Details>) {
+	const planner = createTypedSelectionMutationPlanner<
+		{ name: string; start: number; end: number },
+		Selection,
+		Details
+	>({
+		...adapter,
+		newName: (input) => input.name,
+		analyze: (file, content, input, options, root) =>
+			adapter.analyze(
+				file,
+				content,
+				input.start,
+				input.end,
+				input.name,
+				options,
+				root
+			),
+		details: (file, input, selection) =>
+			adapter.details(file, input.name, input.start, input.end, selection),
+	});
+	return {
+		plan: async (
+			file: string,
+			name: string,
+			start: number,
+			end: number,
+			project: ProjectConfig
+		) => planner.plan(file, { name, start, end }, project),
+		refuse: (
+			file: string,
+			name: string,
+			start: number,
+			end: number,
+			errors: ModuleMutationRefusal[]
+		) => planner.refuse(file, { name, start, end }, errors),
+	};
 }

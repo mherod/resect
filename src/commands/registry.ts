@@ -35,6 +35,8 @@ import { extractTypeCommand } from "./extract-type.ts";
 import { EXTRACT_TYPE_OPTIONS } from "./extract-type-descriptors.ts";
 import { findCommand } from "./find.ts";
 import { inlineCommand } from "./inline.ts";
+import { inlineConstantCommand } from "./inline-constant.ts";
+import { INLINE_CONSTANT_OPTIONS } from "./inline-constant-descriptors.ts";
 import { introduceParameterCommand } from "./introduce-parameter.ts";
 import { INTRODUCE_PARAMETER_OPTIONS } from "./introduce-parameter-descriptors.ts";
 import { mockCleanupCommand } from "./mock-cleanup.ts";
@@ -174,6 +176,19 @@ function rangeMutationCommand(
 }
 
 export const COMMANDS: CommandDef[] = [
+	{
+		name: "inline-constant",
+		helpText: cliHelp("inline-constant"),
+		options: INLINE_CONSTANT_OPTIONS.map((option) => option.name),
+		run: async ([file], values) => {
+			requireArg("inline-constant", "<file>", file);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				INLINE_CONSTANT_OPTIONS,
+				values
+			);
+			await inlineConstantCommand({ ...options, file, verify: !noVerify });
+		},
+	},
 	{
 		name: "move",
 		helpText: cliHelp("move"),

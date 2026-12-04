@@ -56,6 +56,10 @@ import {
 } from "../commands/extract-type.ts";
 import { inlineBarrel, isInlinePlanBlocked } from "../commands/inline.ts";
 import {
+	executeInlineConstant,
+	serializeInlineConstantOutcome,
+} from "../commands/inline-constant.ts";
+import {
 	executeIntroduceParameter,
 	serializeIntroduceParameterOutcome,
 } from "../commands/introduce-parameter.ts";
@@ -442,6 +446,11 @@ export const extractTypeTool = createModuleMutationTool(
 export const extractConstantTool = createModuleMutationTool(
 	executeExtractConstant,
 	serializeExtractConstantOutcome
+);
+
+export const inlineConstantTool = createModuleMutationTool(
+	executeInlineConstant,
+	serializeInlineConstantOutcome
 );
 
 export const changeSignatureTool = createModuleMutationTool(

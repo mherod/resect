@@ -215,6 +215,16 @@ export type {
 } from "./commands/inline.ts";
 export { inlineBarrel, inlineCommand } from "./commands/inline.ts";
 export type {
+	InlineConstantExecutionContext,
+	InlineConstantOptions,
+	InlineConstantResult,
+} from "./commands/inline-constant.ts";
+export {
+	executeInlineConstant,
+	inlineConstantCommand,
+	serializeInlineConstantOutcome,
+} from "./commands/inline-constant.ts";
+export type {
 	IntroduceParameterExecutionContext,
 	IntroduceParameterOptions,
 	IntroduceParameterResult,
@@ -355,6 +365,7 @@ export {
 export type { WorkspaceOptions } from "./commands/workspace.ts";
 export { workspaceCommand } from "./commands/workspace.ts";
 export type { ConstantExtractionSelection } from "./core/constant-extraction.ts";
+export type { ConstantInliningSelection } from "./core/constant-inlining.ts";
 export type {
 	DeclarationDeletionReference,
 	DeclarationDeletionSelection,

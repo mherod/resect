@@ -10,6 +10,7 @@ import { planDeleteDeclaration } from "./delete-declaration-plan.ts";
 import { planExtractConstant } from "./extract-constant-plan.ts";
 import { planExtractFunction } from "./extract-function-plan.ts";
 import { planExtractType } from "./extract-type-plan.ts";
+import { planInlineConstant } from "./inline-constant-plan.ts";
 import { planIntroduceParameter } from "./introduce-parameter-plan.ts";
 import { planMoveDeclaration } from "./move-declaration-plan.ts";
 import { planMoveDirectory } from "./move-directory-plan.ts";
@@ -124,6 +125,8 @@ async function createJobPlan(job: MutationWorkerJob) {
 			return planExtractFunction(...job.args);
 		case "extract-type":
 			return planExtractType(...job.args);
+		case "inline-constant":
+			return planInlineConstant(...job.args);
 		case "extract-constant":
 			return planExtractConstant(...job.args);
 		case "move-declaration":

@@ -73,6 +73,10 @@ import {
 	EXTRACT_TYPE_POSITIONALS,
 } from "./extract-type-descriptors.ts";
 import {
+	INLINE_CONSTANT_OPTIONS,
+	INLINE_CONSTANT_POSITIONALS,
+} from "./inline-constant-descriptors.ts";
+import {
 	INTRODUCE_PARAMETER_OPTIONS,
 	INTRODUCE_PARAMETER_POSITIONALS,
 } from "./introduce-parameter-descriptors.ts";
@@ -802,6 +806,45 @@ Example:
 `,
 		mcpDescription:
 			"Extract exactly one selected inline TypeScript object, union, intersection or function type into one caller-named private alias in the same file. Requires file, available name and zero-based UTF-16 start/exclusive-end offsets. Preserves original type text/comments, optional/readonly modifiers, signatures, imports and safely captured generic identities/constraints. Refuses partial ranges, existing references, unavailable names, inaccessible or changed bindings, invalid type/declaration contexts, ambient/namespace/this-type and emitDecoratorMetadata contexts, workspace expansion and stale inputs even with force or additional verification disabled. Reports extractedType, captured typeParameters, exact edits, structured refusals, diagnostics and recovery. MCP defaults dryRun:true and verify:true; CLI/library apply. Journal and guarded undo are opt-in.",
+	},
+	{
+		name: "inline-constant",
+		usage: "<file> --position <offset>",
+		summary: "Inline one local constant into its sole resolved read",
+		options: INLINE_CONSTANT_OPTIONS,
+		positionals: INLINE_CONSTANT_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} inline-constant <file> --position <offset> [options]
+
+Replace one local const's sole read with its exact primitive initializer and
+remove that declaration. Select its declaration or read identifier by position.
+
+Options:
+  --position <offset>  Required zero-based UTF-16 identifier offset
+  --dry-run        Preview exact edits without writes or history
+  --force          Allow a dirty worktree; semantic refusals still apply
+  --journal        Record a successful apply for guarded undo
+  --verify         Enable before/after project verification (default)
+  --no-verify      Disable additional project verification
+  --json           Return the structured result
+  -p, --project    Select a project directory or tsconfig
+  --verbose        Show detailed progress
+  --workspace      Unsupported; requires one selected project
+
+Supports closed primitive literals/arithmetic and an adjacent pure return or
+single const/let initializer in the same function-owned block. Preserves exact
+initializer text, comments, precedence and inferred expression/binding/function
+types. Refuses dependency reads, calls, allocations, effects, multiple uses,
+writes, type/documentation references, exports, destructuring, declaration lists,
+loops, closures, conditional evaluation and intervening statements.
+CLI/library apply; MCP previews. Force and --no-verify cannot bypass semantic
+proof. Existing barrel inline behavior is unchanged. Journal/undo are opt-in.
+
+Example:
+  ${CLI_NAME} inline-constant src/total.ts --position 36 --dry-run --json
+`,
+		mcpDescription:
+			"Inline one explicitly selected local const into its sole resolved runtime read and remove only that declaration. Requires file and a zero-based UTF-16 position inside its declaration or read identifier. Supports closed primitive literals/arithmetic and an immediately adjacent pure return or single const/let initializer in the same function-owned block. Preserves exact initializer text, comments, precedence, unrelated symbols and inferred types. Refuses effects, dependency reads, calls, allocations, multiple or type/documentation references, writes, exported/module-level values, destructuring, declaration lists, loops, closures, conditional evaluation, incomplete typing and stale inputs. Mandatory semantic proof remains enabled with force or optional verification disabled. Returns inlinedConstant, exact edits, structured refusals, diagnostics and recovery. MCP defaults dryRun:true and verify:true; CLI/library apply. Journal and guarded undo are opt-in; barrel inline remains compatible.",
 	},
 	{
 		name: "extract-constant",

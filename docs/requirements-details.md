@@ -742,6 +742,59 @@ service, account, publication or new cross-process lock.
 | Concurrent input change | PMEM-010 | Recheck source/configuration/compiler inputs before writes; no lock is promised. |
 | Time-driven transition | N/A — no scheduled transition | Decision: DR-026 |
 
+## DR-027
+
+Source: SRC-055. Add bounded single-read local constant inlining.
+
+Expose a distinct `inline-constant <file> --position <offset>` operation, leaving
+all barrel-inline positional arguments and effects unchanged. Resolve either a
+local const declaration identifier or its sole runtime read to one compiler symbol.
+Require a single identifier declaration with an initializer inside a function-owned
+block in an executable TypeScript module. Refuse exported or module-level values,
+destructuring, multiple declarators, writes, extra runtime or type/documentation
+references, and unsupported or suppressed compiler contexts.
+
+The first slice supports closed primitive literals and bounded primitive arithmetic,
+string addition and unary expressions, without dependency reads, calls, allocation,
+property access, object coercion, await/yield or effects. The consuming statement must
+immediately follow the declaration in the same block and be a whole return expression
+or single const/let initializer. A selected read may occur inside pure arithmetic;
+all sibling expressions must also be closed primitives. Refuse short-circuit,
+conditional, loop, closure and intervening-statement timing boundaries. Retain the
+source text; never execute it or replace it with an evaluated result.
+
+Use parentheses to preserve syntax and precedence. Remove only the selected
+declaration statement while retaining its surrounding and internal comments once.
+Rebind the proposed source and require equivalent consumer, binding and function
+type state. Refuse inference or diagnostics changes rather than add annotations or
+an any fallback. Preserve unrelated same-spelled bindings and all unrelated bytes.
+
+Reuse selected-project inventory, compiler/configuration/physical input freshness,
+the shared mutation executor, one worktree guard, one closing verification, exact
+preview edits and existing exception recovery. Force and optional verification flags
+do not disable mandatory semantic proof. Preserve the established forced-dirty
+disabled-rollback behavior. Journal a successful changed application only when
+requested, and preserve guarded undo and later-edit conflict rules.
+
+CLI/library apply by default; MCP previews. All surfaces share selection, options,
+structured outcomes and exact edits. No function inlining, multi-use substitution,
+exported constants, destructuring, barrel deletion, new dependency, service, account,
+publication or cross-process lock is included.
+
+
+## Local constant inlining lifecycle
+
+| Phase | Scenarios | Boundary |
+|---|---|---|
+| Entry and successful apply | LINL-001–005 | One selected declaration and its resolved read change together. |
+| Passive preview and alternatives | LINL-010, LINL-019 | Exact edits are observable without mutation; barrel inlining stays compatible. |
+| Invalid or illegal attempt | LINL-006–009, LINL-012 | Unsupported values, evaluation boundaries, incomplete typing and unsafe worktrees refuse. |
+| Failure and interruption | LINL-011, LINL-013, LINL-014 | Freshness and recovery preserve established user-work boundaries. |
+| Recorded side effect and re-entry | LINL-015, LINL-016 | One successful changed operation is journaled when opted in. |
+| Reversibility and later-edit conflict | LINL-017, LINL-018 | Guarded undo restores original contents or preserves later changes. |
+| Concurrent input change | LINL-011 | Recheck source/configuration/compiler inputs before writes; no lock is promised. |
+| Time-driven transition | N/A — no scheduled transition | Decision: DR-027 |
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -837,6 +890,7 @@ ETYP-005 and DR-022.
 Constant extraction refuses empty/partial ranges, unsupported statement owners and unavailable names;
 LCON-005, LCON-006 and DR-023.
 Declaration deletion refuses absent/ambiguous positions and unsupported targets; DDEL-005 and DR-024.
+Local constant inlining refuses missing or ambiguous selections, unsafe values, changed evaluation and incomplete typing; LINL-006–009 and DR-027.
 Private member rename refuses absent/mismatched selections, unsupported declarations and incomplete references; PMEM-005–008 and DR-026.
 Directory relocation refuses unsafe paths, unsupported tree contents and incomplete coverage; DIRM-003–006, DIRM-019 and DR-025.
 

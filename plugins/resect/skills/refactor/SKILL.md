@@ -2,7 +2,7 @@
 name: refactor
 description: Move or rename TypeScript and JavaScript modules and exports, change named function signatures, introduce parameters, relocate or safely delete explicit declarations, convert exports, inline barrels, or extract constants, types, statements, shared code and JSX components with Resect. Use for requested structural code changes.
 metadata:
-  resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant
+  resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant
 ---
 
 # Refactor with Resect
@@ -30,6 +30,7 @@ and destination resolution before choosing a target.
 | Rename a private class member | `rename`: `file`, exact `oldName`/`newName` and UTF-16 `position`; retain `#` for hash-private members |
 | Convert a named/default export | `convert-export`: `file`, `oldName`, `newName`; exactly one name must be `default` |
 | Bypass a re-export-only barrel in consumers | `inline`: `barrelFile`; leaves the barrel in place |
+| Inline one local constant | `inline-constant`: `file` and UTF-16 declaration/read `position`; one closed primitive initializer and one adjacent pure consumer |
 | Consolidate duplicate implementations | `extract-common`: select the reviewed group/canonical destination using the schema |
 | Extract JSX into a component | `extract-component`: `file`, `selector`, `newFile` |
 | Extract statements into a typed helper | `extract-function`: `file`, `name`, and UTF-16 half-open `start`/`end` offsets |

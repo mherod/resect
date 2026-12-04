@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+  "requirementsSha256": "9cc7ed9f9a5590a652d5e54e50cea57c24904f032ee0be2b58707e71dffa86e9",
   "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-  "generatedAt": "2026-12-04T06:33:46Z",
+  "generatedAt": "2026-12-04T08:43:00Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,43 +14,41 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-017",
+      "receiptId": "STRUCT-20261204-018",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+      "requirementsSha256": "9cc7ed9f9a5590a652d5e54e50cea57c24904f032ee0be2b58707e71dffa86e9",
       "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-      "generatedAt": "2026-12-04T06:33:46Z",
+      "generatedAt": "2026-12-04T08:43:00Z",
       "counts": {
-        "checked": 272,
+        "checked": 291,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 and the canonical classifier validate 272 scenarios and 1068 clauses; paired status validation is repeated after generation.",
-        "All 254 baseline scenario blocks are byte-identical, including DIRM-001 through DIRM-020. PMEM-001 through PMEM-018, SRC-054 and DR-026 add only owner issue 297 behavior. The four-scenario critical path and existing source locators are preserved.",
-        "The integrated baseline is a8c80dd, containing the directory relocation contract. The original private-rename decision was registered against dd051eb before implementation; its source-qualified absence evidence is preserved rather than recast as a new audit."
+        "Installed validate-bdd 2.0.0 and canonical classification validate 291 scenarios and 1144 clauses; paired status validation follows generation.",
+        "All 272 baseline scenario blocks, including PMEM-001 through PMEM-018, are byte-identical. LINL-001 through LINL-019, SRC-055 and DR-027 add only owner issue 298 behavior; four critical IDs and prior source locators remain unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-017",
+      "receiptId": "QUALITY-20261204-018",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+      "requirementsSha256": "9cc7ed9f9a5590a652d5e54e50cea57c24904f032ee0be2b58707e71dffa86e9",
       "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-      "generatedAt": "2026-12-04T06:33:46Z",
+      "generatedAt": "2026-12-04T08:43:00Z",
       "counts": {
-        "checked": 272,
+        "checked": 291,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Owner issue 297's complete body and zero comments, completed prerequisite 285 and the owner's instruction to finish the backlog ground this bounded private field/method extension.",
-        "Independent targeted review confirms one observable action per scenario, exact Refactor Consumer membership and complete selection, identity, syntax, collision, unsupported/decorated/dynamic access, preview, freshness, worktree, recovery, history, undo and public-surface coverage.",
-        "All eighteen additions contain four clauses within one observation or transaction boundary. Existing actors, permission boundaries, scenarios, critical path and prior quality evidence remain unchanged; prior evidence is reused only for unchanged text.",
-        "DR-026 documents instance/static fields and implemented methods, private-name syntax, distinct class identities and conservative unsupported/reflection/hierarchy boundaries. Public/protected structural rename and reflective string rewriting remain outside scope.",
-        "The lifecycle and cross-cutting register additions map empty/invalid inputs, failure, interruption, re-entry, concurrent freshness and reversible history. Existing forced-dirty behavior, optional journaling and later-edit guards are preserved.",
-        "No dependency, account, database, remote service, publication, telemetry or cross-process lock is introduced. The priority-skew warning is explicitly accepted; this quality review does not claim a whole-document implementation audit."
+        "Live owner issue 298, its eleven unchanged criteria and zero comments, and the owner's explicit completion instruction ground the bounded local-constant slice. The authenticated issue account is the repository owner; no open pull request exists.",
+        "Independent targeted review confirms one observable action and four clauses per addition, exact Refactor Consumer membership, selection and identity, primitive value and evaluation boundaries, typing, comments, preview, freshness, worktree, recovery, journal, undo and surface coverage.",
+        "DR-027 documents the closed primitive initializer and adjacent pure consumer boundary. Unsupported dependency reads, effects, identities, multiple uses, closure/conditional/loop/order changes and incomplete typing refuse. Existing barrel inlining remains compatible.",
+        "Lifecycle and cross-cutting rows cover entry, empty/invalid input, failure, interruption, re-entry, concurrent freshness, reversible history and later-edit conflict. No account, dependency, service, publication, telemetry or cross-process lock is introduced.",
+        "Prior quality evidence is reused only for byte-identical baseline scenarios. The priority-skew warning is accepted; this review does not claim a fresh whole-document implementation audit."
       ]
     },
     "implementation": {
@@ -58,44 +56,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+      "requirementsSha256": "9cc7ed9f9a5590a652d5e54e50cea57c24904f032ee0be2b58707e71dffa86e9",
       "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-      "generatedAt": "2026-12-04T06:33:46Z",
+      "generatedAt": "2026-12-04T08:43:00Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. Baseline dd051eb has the position-based lexical planner but rejects hash-private replacement names and TypeScript private property targets with no edits; the eighteen new PMEM scenarios remain MISSING at this audited source revision.",
-        "Existing Fidelity metadata remains historical and source-qualified. Future delivery tests cannot substitute for a clause-level implementation audit or silently update historical source evidence.",
-        "Historical migration and prior focused audits retain their original revisions and hashes. Coverage metrics summarize canonical metadata, not a fresh whole-product implementation review."
+        "No whole-document implementation audit is claimed. Baseline a8c80dd has barrel inlining only: the inline-constant invocation exits 1 as unknown, and command/library/MCP searches show no local constant inlining operation. All nineteen LINL scenarios remain MISSING at this audited source.",
+        "Existing Fidelity metadata remains historical and source-qualified. Future delivery tests do not substitute for a clause-level implementation audit or rewrite historical evidence.",
+        "Historical receipts retain original revisions and hashes. Coverage metrics summarize canonical metadata, not a new whole-product implementation review."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 272,
+    "totalScenarios": 291,
     "byDelivery": {
-      "V1": 272,
+      "V1": 291,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 272,
+      "DECIDED": 291,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 182,
-      "P2": 86,
+      "P1": 195,
+      "P2": 92,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 182,
-        "P2": 86,
+        "P1": 195,
+        "P2": 92,
         "P3": 0
       },
       "V2": {
@@ -120,14 +118,14 @@
     "byFidelity": {
       "VERIFIED": 127,
       "DRIFTED": 0,
-      "MISSING": 145,
+      "MISSING": 164,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 272,
+        "eligible": 291,
         "verified": 127,
-        "percentage": 46.7
+        "percentage": 43.6
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -168,8 +166,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 206,
-      "percentageBeforeFirstScenario": 6.9,
+      "linesBeforeFirstScenario": 210,
+      "percentageBeforeFirstScenario": 6.5,
       "warning": false,
       "disposition": null
     },
@@ -177,11 +175,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 182,
-        "total": 272,
-        "percentage": 66.9,
+        "count": 195,
+        "total": 291,
+        "percentage": 67,
         "warning": true,
-        "disposition": "Existing accepted priorities remain unchanged. Private member rename adds P2 capabilities and P1 identity, coverage, transaction and recovery safeguards; lowering these safety contracts solely to balance the distribution would misstate product risk."
+        "disposition": "Accepted baseline priorities remain unchanged. Constant inlining adds P2 capabilities and P1 semantic, freshness and recovery safeguards; lowering safety priorities solely to balance the distribution would misstate product risk."
       }
     ]
   },

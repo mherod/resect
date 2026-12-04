@@ -25,6 +25,13 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Local constant inlining**: `inline-constant <file> --position <offset>`
+  substitutes one closed primitive initializer into its sole resolved read and
+  removes its local declaration. Preserves comments, precedence and inferred
+  types; refuses effects, dependency reads and changed evaluation boundaries.
+  CLI, MCP and library share exact previews, recovery and opt-in journal/undo.
+  Existing barrel inlining remains unchanged. (#298)
+
 - **Whole-directory relocation**: `move-directory <source> <target>` validates
   one complete source-only tree and final reference map inside one project and
   package. Preserves nested paths and empty directories, supports case-only
