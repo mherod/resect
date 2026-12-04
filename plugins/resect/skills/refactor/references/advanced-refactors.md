@@ -290,6 +290,38 @@ with force. The signature command's mandatory type proof and shared mutation,
 verification/recovery and optional history policies apply. MCP previews by
 default; CLI and library apply by default.
 
+## Extract one inline type
+
+`extract-type` takes `file`, an available alias `name`, and exact UTF-16 half-open
+`start`/`end` offsets. Select one complete object, union, intersection or function
+type. Review `extractedType`, its captured type-parameter names, exact insertion
+and replacement, and any refusal before applying.
+
+```json mcp-call
+{
+  "name": "extract-type",
+  "arguments": {
+    "file": "/repo/src/state.ts",
+    "name": "State",
+    "start": 18,
+    "end": 50,
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+These offsets select the object type in
+`export let state: { id: string; active?: boolean };`. Recompute them from current
+source. The private alias stays in the same file before the enclosing statement;
+other occurrences and runtime code remain unchanged. Supported generic bindings,
+constraints/defaults, comments and line endings survive. Inaccessible or captured
+constraints, partial types, existing references, unsupported ambient/namespace/
+this-dependent scopes and decorator metadata refuse. Do not bypass a refusal
+with force or disabled verification. MCP previews by default; CLI and library
+apply by default with the shared recovery and optional journal/undo policies.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to

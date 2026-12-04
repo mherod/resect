@@ -26,6 +26,7 @@ import type {
 	ExtractFunctionPlan,
 	planExtractFunction,
 } from "./extract-function-plan.ts";
+import type { ExtractTypePlan, planExtractType } from "./extract-type-plan.ts";
 import type {
 	IntroduceParameterPlan,
 	planIntroduceParameter,
@@ -48,6 +49,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "extract-type";
+			args: Parameters<typeof planExtractType>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "introduce-parameter";
 			args: Parameters<typeof planIntroduceParameter>;
@@ -115,6 +122,7 @@ export interface MutationPlanningReply {
 		| ConvertExportPlan
 		| MoveDeclarationPlan
 		| ExtractFunctionPlan
+		| ExtractTypePlan
 		| ChangeSignaturePlan
 		| IntroduceParameterPlan;
 	logs: PlanningLog[];
@@ -196,6 +204,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "extract-type" }>
+): Promise<ExtractTypePlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "introduce-parameter" }>
 ): Promise<IntroduceParameterPlan>;
 export function runMutationPlanning(
@@ -227,6 +238,7 @@ export async function runMutationPlanning(
 	| ConvertExportPlan
 	| MoveDeclarationPlan
 	| ExtractFunctionPlan
+	| ExtractTypePlan
 	| ChangeSignaturePlan
 	| IntroduceParameterPlan
 > {
@@ -261,6 +273,7 @@ export async function loadMutationPlanningGraphs(
 		job.kind === "introduce-parameter" ||
 		job.kind === "rename-propagation" ||
 		job.kind === "extract-function" ||
+		job.kind === "extract-type" ||
 		job.kind === "move-declaration" ||
 		job.kind === "convert-export"
 	) {

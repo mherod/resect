@@ -26,6 +26,10 @@ import {
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "../commands/extract-function-descriptors.ts";
 import {
+	EXTRACT_TYPE_OPTIONS,
+	EXTRACT_TYPE_POSITIONALS,
+} from "../commands/extract-type-descriptors.ts";
+import {
 	INTRODUCE_PARAMETER_OPTIONS,
 	INTRODUCE_PARAMETER_POSITIONALS,
 } from "../commands/introduce-parameter-descriptors.ts";
@@ -50,6 +54,7 @@ import {
 	convertExportTool,
 	extractCommonTool,
 	extractFunctionTool,
+	extractTypeTool,
 	inlineTool,
 	introduceParameterTool,
 	moveBatchTool,
@@ -75,6 +80,62 @@ const extractionJournalSchema = z
 	.describe(
 		"Record successful extraction for undo (default false); requires a clean Git baseline covering every changed file"
 	);
+
+function registerRangeMutationTool(
+	server: McpServer,
+	definition: {
+		name: "extract-function" | "extract-type" | "introduce-parameter";
+		positionals:
+			| typeof EXTRACT_FUNCTION_POSITIONALS
+			| typeof EXTRACT_TYPE_POSITIONALS
+			| typeof INTRODUCE_PARAMETER_POSITIONALS;
+		options:
+			| typeof EXTRACT_FUNCTION_OPTIONS
+			| typeof EXTRACT_TYPE_OPTIONS
+			| typeof INTRODUCE_PARAMETER_OPTIONS;
+		handler: typeof extractFunctionTool;
+	}
+): void {
+	server.registerTool(
+		definition.name,
+		{
+			description: mcpDescription(definition.name),
+			inputSchema: {
+				...toZodShape(definition.positionals),
+				...toZodShape(definition.options),
+			},
+		},
+		async ({
+			file,
+			name,
+			start,
+			end,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig(definition.name);
+				return definition.handler({
+					file,
+					name,
+					start,
+					end,
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+				});
+			})
+	);
+}
 
 /** Register every mutation tool on the server. */
 export function registerMutationTools(server: McpServer): void {
@@ -394,45 +455,18 @@ export function registerMutationTools(server: McpServer): void {
 			})
 	);
 
-	server.registerTool(
-		"extract-function",
-		{
-			description: mcpDescription("extract-function"),
-			inputSchema: {
-				...toZodShape(EXTRACT_FUNCTION_POSITIONALS),
-				...toZodShape(EXTRACT_FUNCTION_OPTIONS),
-			},
-		},
-		async ({
-			file,
-			name,
-			start,
-			end,
-			project,
-			dryRun,
-			force,
-			journal,
-			verify,
-			verbose,
-			workspace,
-		}) =>
-			withErrorHandling(async () => {
-				const defaults = await mcpConfig("extract-function");
-				return extractFunctionTool({
-					file,
-					name,
-					start,
-					end,
-					project,
-					workspace,
-					dryRun: dryRun ?? true,
-					force: force ?? false,
-					journal: journal ?? false,
-					verify: verify ?? defaults.verify ?? true,
-					verbose: verbose ?? false,
-				});
-			})
-	);
+	registerRangeMutationTool(server, {
+		name: "extract-type",
+		positionals: EXTRACT_TYPE_POSITIONALS,
+		options: EXTRACT_TYPE_OPTIONS,
+		handler: extractTypeTool,
+	});
+	registerRangeMutationTool(server, {
+		name: "extract-function",
+		positionals: EXTRACT_FUNCTION_POSITIONALS,
+		options: EXTRACT_FUNCTION_OPTIONS,
+		handler: extractFunctionTool,
+	});
 
 	server.registerTool(
 		"change-signature",
@@ -495,45 +529,12 @@ export function registerMutationTools(server: McpServer): void {
 			})
 	);
 
-	server.registerTool(
-		"introduce-parameter",
-		{
-			description: mcpDescription("introduce-parameter"),
-			inputSchema: {
-				...toZodShape(INTRODUCE_PARAMETER_POSITIONALS),
-				...toZodShape(INTRODUCE_PARAMETER_OPTIONS),
-			},
-		},
-		async ({
-			file,
-			name,
-			start,
-			end,
-			project,
-			dryRun,
-			force,
-			journal,
-			verify,
-			verbose,
-			workspace,
-		}) =>
-			withErrorHandling(async () => {
-				const defaults = await mcpConfig("introduce-parameter");
-				return introduceParameterTool({
-					file,
-					name,
-					start,
-					end,
-					project,
-					workspace,
-					dryRun: dryRun ?? true,
-					force: force ?? false,
-					journal: journal ?? false,
-					verify: verify ?? defaults.verify ?? true,
-					verbose: verbose ?? false,
-				});
-			})
-	);
+	registerRangeMutationTool(server, {
+		name: "introduce-parameter",
+		positionals: INTRODUCE_PARAMETER_POSITIONALS,
+		options: INTRODUCE_PARAMETER_OPTIONS,
+		handler: introduceParameterTool,
+	});
 
 	server.registerTool(
 		"undo",

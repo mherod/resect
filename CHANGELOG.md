@@ -25,6 +25,14 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Inline type extraction**: `extract-type <file> <name> --start <offset>
+  --end <offset>` replaces one complete object, union, intersection or function
+  type with a private alias in the same file. Preserves exact selected text,
+  imported bindings and supported generic constraints. Binding capture,
+  incomplete type/declaration context and unsupported scopes refuse before
+  writes. CLI, MCP and library share exact previews, stale-input checks,
+  verification/recovery and opt-in journal/undo. (#293)
+
 - **Parameter introduction**: `introduce-parameter <file> <name> --start
   <offset> --end <offset>` turns one selected constant expression into a typed
   required parameter and supplies its original value at every resolved direct

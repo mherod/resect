@@ -320,6 +320,15 @@ physical paths for the shared stale-input guard, then dispose the service.
 Use `isLexicalWriteReference()` for binding writes: object shorthand reads the
 binding even when TypeScript marks the property as a write.
 
+`type-extraction.ts` accepts one exact inline type and a private same-file alias.
+Preserve the selected text and copied generic declarations byte for byte.
+`type-extraction-bindings.ts` proves moved references, constraints and local type
+binders retain their declaration identities; ordinary diagnostics alone miss
+constraint capture. Reuse `lexicalIdentifierIndex()` for that proof. Require
+valid unsuppressed type context and relevant declaration diagnostics, and refuse
+ambient, namespace, this-dependent and decorator-metadata contexts. Dispose the
+typed service before returning plain edits and compiler-input observations.
+
 `module-statement-partition.ts` owns exact import/re-export splitting, including
 aliases, comments, type flags and attributes; reuse it from updater and declaration
 movement. Keep whole-file move's all-type split promotion explicit through

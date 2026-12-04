@@ -163,6 +163,16 @@ export {
 	extractFunctionCommand,
 	serializeExtractFunctionOutcome,
 } from "./commands/extract-function.ts";
+export type {
+	ExtractTypeExecutionContext,
+	ExtractTypeOptions,
+	ExtractTypeResult,
+} from "./commands/extract-type.ts";
+export {
+	executeExtractType,
+	extractTypeCommand,
+	serializeExtractTypeOutcome,
+} from "./commands/extract-type.ts";
 // ── Commands: find ──────────────────────────────────────────────────
 export type {
 	ExportMatch,
@@ -410,6 +420,7 @@ export {
 	analyzeTurboDependencyContracts,
 	planTurboDependencyEdits,
 } from "./core/turbo-deps.ts";
+export type { TypeExtractionSelection } from "./core/type-extraction.ts";
 // ── Core: verification ──────────────────────────────────────────────
 export {
 	canTypeCheck,

@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "7ddedf48278a7b524a3d3593c489d3660ff05c5221fa41b331df7914433060a9",
-  "sourceCommit": "5c4080244a5c6c7583c2613d0cf3cf12903351a8",
-  "generatedAt": "2026-12-04T01:08:35Z",
+  "requirementsSha256": "7a9ff7ccdbe0aee92c24bcc88973211f13d480f179ec40bcad116dc94d04858b",
+  "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
+  "generatedAt": "2026-12-04T02:02:48Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,41 +14,41 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-012",
+      "receiptId": "STRUCT-20261204-013",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "7ddedf48278a7b524a3d3593c489d3660ff05c5221fa41b331df7914433060a9",
-      "sourceCommit": "5c4080244a5c6c7583c2613d0cf3cf12903351a8",
-      "generatedAt": "2026-12-04T01:08:35Z",
+      "requirementsSha256": "7a9ff7ccdbe0aee92c24bcc88973211f13d480f179ec40bcad116dc94d04858b",
+      "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
+      "generatedAt": "2026-12-04T02:02:48Z",
       "counts": {
-        "checked": 190,
+        "checked": 204,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 and canonical assertion validate 190 scenarios and 740 clauses; paired status validation is repeated after generation.",
-        "All 175 pre-existing scenario blocks are byte-identical. IPAR-001 through IPAR-015, SRC-049 and DR-021 add only the selected issue 291 contract; the four-scenario critical path is unchanged.",
+        "Installed validate-bdd 2.0.0 and canonical assertion validate 204 scenarios and 796 clauses; paired status validation is repeated after generation.",
+        "All 190 pre-existing scenario blocks are byte-identical. ETYP-001 through ETYP-014, SRC-050 and DR-022 add only the selected issue 293 contract; the four-scenario critical path is unchanged.",
         "The human-readable receipt table is synchronized with the new structural and document-quality receipt identities. Historical migration and focused implementation audit artifacts are unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-012",
+      "receiptId": "QUALITY-20261204-013",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "7ddedf48278a7b524a3d3593c489d3660ff05c5221fa41b331df7914433060a9",
-      "sourceCommit": "5c4080244a5c6c7583c2613d0cf3cf12903351a8",
-      "generatedAt": "2026-12-04T01:08:35Z",
+      "requirementsSha256": "7a9ff7ccdbe0aee92c24bcc88973211f13d480f179ec40bcad116dc94d04858b",
+      "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
+      "generatedAt": "2026-12-04T02:02:48Z",
       "counts": {
-        "checked": 190,
+        "checked": 204,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Issue 291's complete 3603-character body and empty discussion, parent priority order and owner instruction ground this bounded expression-to-parameter slice. The accepted source specifies one exact selection, a typed parameter, complete direct-call coverage, evaluation safety and the established transaction contract.",
-        "Manual review confirms one observable outcome per scenario, exact Refactor Consumer membership, preserved source locators and metadata ordering, and explicit invalid/empty input, unsafe expression, direct-attempt, preview, surface, freshness, worktree, recovery, journal and undo coverage.",
-        "The detailed decision records a closed primitive constant evaluator, original call identities, selection-only replacement and capture-proof naming without adding a remote product surface, dependency, privilege, workflow service, telemetry or cross-process transaction promise. Existing clauses and unrelated decisions remain unchanged.",
-        "All fifteen new scenarios contain four clauses. No atomicity waiver, retirement or critical-path change is introduced. Lifecycle and actor references include the new boundaries; the accepted priority-skew warning is recorded separately.",
+        "Issue 293's complete body and empty discussion, parent priority order and owner instruction ground this bounded inline-type extraction slice. The accepted source specifies one named alias, one selected replacement, preserved generic/import bindings and assignability, and the established transaction contract.",
+        "Manual review confirms one observable outcome per scenario, exact Refactor Consumer membership, preserved source locators and metadata ordering, and explicit invalid/empty input, inaccessible type scope, direct-attempt, preview, surface, freshness, worktree, recovery, journal and undo coverage.",
+        "The detailed decision requires exact type text and binding/constraint preservation, legal same-file insertion and capture-proof naming. Compiler refactor availability alone is not accepted as semantic proof. No remote surface, dependency, privilege, workflow service, telemetry or cross-process transaction promise is added. Existing clauses and unrelated decisions remain unchanged.",
+        "All fourteen new scenarios contain four clauses. No atomicity waiver, retirement or critical-path change is introduced. Lifecycle and actor references include the new boundaries; the accepted priority-skew warning is recorded separately.",
         "Existing manual quality evidence is reused only for unchanged text. This targeted contract review is separate from automated structural validation and is not an implementation audit."
       ]
     },
@@ -57,44 +57,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "7ddedf48278a7b524a3d3593c489d3660ff05c5221fa41b331df7914433060a9",
-      "sourceCommit": "5c4080244a5c6c7583c2613d0cf3cf12903351a8",
-      "generatedAt": "2026-12-04T01:08:35Z",
+      "requirementsSha256": "7a9ff7ccdbe0aee92c24bcc88973211f13d480f179ec40bcad116dc94d04858b",
+      "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
+      "generatedAt": "2026-12-04T02:02:48Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. The source baseline has no introduce-parameter command or public introduction handler. All new IPAR scenarios remain MISSING until implementation evidence is audited.",
+        "No whole-document implementation audit is claimed. The source baseline has no extract-type command or public inline-type extraction handler. All new ETYP scenarios remain MISSING until implementation evidence is audited.",
         "Existing Fidelity metadata remains historical and source-qualified. Passing code delivery and CI are not silently substituted for clause-level implementation audits.",
         "All prior migration, lexical, propagation and conversion evidence objects retain their original source revisions and artifact hashes. Coverage metrics summarize metadata, not a fresh full audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 190,
+    "totalScenarios": 204,
     "byDelivery": {
-      "V1": 190,
+      "V1": 204,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 190,
+      "DECIDED": 204,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 127,
-      "P2": 59,
+      "P1": 135,
+      "P2": 65,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 127,
-        "P2": 59,
+        "P1": 135,
+        "P2": 65,
         "P3": 0
       },
       "V2": {
@@ -119,14 +119,14 @@
     "byFidelity": {
       "VERIFIED": 127,
       "DRIFTED": 0,
-      "MISSING": 63,
+      "MISSING": 77,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 190,
+        "eligible": 204,
         "verified": 127,
-        "percentage": 66.8
+        "percentage": 62.3
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -167,8 +167,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 190,
-      "percentageBeforeFirstScenario": 9.2,
+      "linesBeforeFirstScenario": 194,
+      "percentageBeforeFirstScenario": 8.7,
       "warning": false,
       "disposition": null
     },
@@ -176,11 +176,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 127,
-        "total": 190,
-        "percentage": 66.8,
+        "count": 135,
+        "total": 204,
+        "percentage": 66.2,
         "warning": true,
-        "disposition": "Accepted existing priorities remain unchanged. Parameter introduction adds P2 functionality and P1 semantic/mutation safety; lowering those safety contracts merely to balance the distribution would misstate product risk."
+        "disposition": "Accepted existing priorities remain unchanged. Type extraction adds P2 functionality and P1 assignability, binding and mutation safety; lowering those safety contracts merely to balance the distribution would misstate product risk."
       }
     ]
   },

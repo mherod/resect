@@ -73,10 +73,17 @@ bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
 bun src/cli.ts extract-function <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts change-signature <file> --position <offset> --parameters <json> [--dry-run]
 bun src/cli.ts introduce-parameter <file> <name> --start <offset> --end <offset> [--dry-run]
+bun src/cli.ts extract-type <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 
 ## Mutation safety
+
+`range-mutation-execution.ts` owns range-command preparation, semantic refusal,
+worker selection and journal arguments. `typed-source-mutation-plan.ts` composes
+function/type extraction with the shared inventory, compiler proof and compact
+writes. Keep command-specific metadata and semantic analysis in their adapters;
+do not copy either mutation sequence when adding another range operation.
 
 `src/core/mutation-pipeline.ts` owns the whole sequence: worktree guard ->
 journal prepare -> apply (under the typecheck guard) -> rollback or journal

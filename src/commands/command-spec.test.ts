@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readRegistrationSource } from "../mcp-tools/registration-test-helpers.ts";
+import { recordRegisteredTools } from "../mcp-tools/registration-test-helpers.ts";
 import {
 	COMMAND_NAMES,
 	COMMAND_SPECS,
@@ -8,6 +8,8 @@ import {
 } from "./command-spec.ts";
 import { OPTION_FLAGS } from "./option-flags.ts";
 import { COMMANDS } from "./registry.ts";
+
+const registeredTools = recordRegisteredTools();
 
 /**
  * Roster parity guard (#112).
@@ -28,18 +30,8 @@ describe("command roster parity", () => {
 		expect(registryNames).toEqual(new Set(COMMAND_NAMES));
 	});
 
-	test("MCP tools and roster declare the same command set", async () => {
-		// Read the registration modules as text and extract the registerTool
-		// names rather than importing them, so this assertion stays independent
-		// of the modules' tool-registration side effects. Split per domain in
-		// #187 — the server entry no longer registers anything itself.
-		const source = await readRegistrationSource();
-		const mcpNames = new Set(
-			[...source.matchAll(/registerTool\(\s*"([^"]+)"/g)].map(
-				(match) => match[1]
-			)
-		);
-		expect(mcpNames).toEqual(new Set(COMMAND_NAMES));
+	test("MCP tools and roster declare the same command set", () => {
+		expect(new Set(registeredTools.keys())).toEqual(new Set(COMMAND_NAMES));
 	});
 
 	test("global help list includes every command, including the once-missing ones", () => {
@@ -102,16 +94,9 @@ describe("command prose derivation", () => {
 		}
 	});
 
-	test("every MCP tool derives its description from the spec", async () => {
-		// Assert against the registration source text, not the imported modules.
-		// The registrations were split out of mcp-server.ts per domain in #187,
-		// so the server entry no longer contains any tool description.
-		const source = await readRegistrationSource();
-		// No inline description string literals survive the consolidation.
-		expect(source).not.toMatch(/description:\s*\n\s*["'`]/);
-		// Every command's tool references mcpDescription("<name>").
-		for (const { name } of COMMAND_SPECS) {
-			expect(source).toContain(`description: mcpDescription("${name}")`);
+	test("every MCP tool derives its description from the spec", () => {
+		for (const { name, mcpDescription } of COMMAND_SPECS) {
+			expect(registeredTools.get(name)?.description).toBe(mcpDescription);
 		}
 	});
 });

@@ -1,5 +1,4 @@
-import { loadProjectDirect } from "../core/project.ts";
-import { makeProject } from "./__test-helpers.ts";
+import { createRangeMutationFixture } from "./range-mutation-test-helpers.ts";
 
 export const INTRODUCTION_SOURCE =
 	"// 😀 precise expression selection.\nexport function discount(price: number) { return price * 0.9; }\n";
@@ -11,36 +10,9 @@ export const INTRODUCTION_FILES = {
 	"keep.txt": "unrelated\n",
 };
 
-export async function makeParameterIntroductionFixture(git = false) {
-	const fixture = await makeProject({
-		name: "introduce-parameter",
-		outsideRepo: true,
-		git,
-		tsconfig: "bundler",
-		files: INTRODUCTION_FILES,
-	});
-	const start = INTRODUCTION_SOURCE.indexOf("0.9");
-	const options = {
-		file: fixture.path("source.ts"),
-		name: "rate",
-		start,
-		end: start + 3,
-		verify: false,
-	};
-	return {
-		fixture,
-		options,
-		project: loadProjectDirect(fixture.path("tsconfig.json")),
-		args: [
-			"introduce-parameter",
-			options.file,
-			options.name,
-			"--start",
-			String(options.start),
-			"--end",
-			String(options.end),
-			"--no-verify",
-			"--json",
-		],
-	};
-}
+export const makeParameterIntroductionFixture = createRangeMutationFixture({
+	command: "introduce-parameter",
+	name: "rate",
+	selection: "0.9",
+	files: INTRODUCTION_FILES,
+});

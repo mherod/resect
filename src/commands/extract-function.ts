@@ -8,15 +8,13 @@ import {
 	planExtractFunction,
 	refusedFunctionExtraction,
 } from "./extract-function-plan.ts";
-import {
-	createModuleMutationExecutor,
-	type ModuleMutationExecutionContext,
-} from "./module-mutation-execution.ts";
+import type { ModuleMutationExecutionContext } from "./module-mutation-execution.ts";
 import {
 	createModuleMutationSerializer,
 	runModuleMutationCommand,
 } from "./module-mutation-presentation.ts";
 import { runMutationPlanning } from "./mutation-planning.ts";
+import { createRangeMutationExecutor } from "./range-mutation-execution.ts";
 
 export interface ExtractFunctionOptions extends MutatingCommandOptions {
 	file: string;
@@ -44,48 +42,22 @@ export interface ExtractFunctionResult {
 
 export type ExtractFunctionExecutionContext = ModuleMutationExecutionContext;
 
-export const executeExtractFunction = createModuleMutationExecutor<
-	ExtractFunctionOptions,
-	ExtractFunctionResult
+export const executeExtractFunction = createRangeMutationExecutor<
+	ExtractFunctionResult,
+	ExtractFunctionOptions
 >({
 	operation: "extract-function",
 	scopeMessage:
 		"Statement extraction selects one project and cannot expand to workspace scope.",
-	prepare(options, project) {
-		const file = path.resolve(options.file);
-		const args: Parameters<typeof planExtractFunction> = [
-			file,
-			options.name,
-			options.start,
-			options.end,
-			project,
-		];
-		return {
-			file,
-			localPlan: async () => planExtractFunction(...args),
-			workerPlan: async (previewOnly) =>
-				runMutationPlanning({
-					kind: "extract-function",
-					args,
-					previewOnly,
-					compactWrites: true,
-				}),
-			refuse: (errors) =>
-				refusedFunctionExtraction(
-					file,
-					options.name,
-					options.start,
-					options.end,
-					errors
-				),
-			journalArgs: {
-				file: path.relative(project.rootDir, file),
-				name: options.name,
-				start: options.start,
-				end: options.end,
-			},
-		};
-	},
+	plan: planExtractFunction,
+	refuse: refusedFunctionExtraction,
+	workerPlan: async (args, previewOnly) =>
+		runMutationPlanning({
+			kind: "extract-function",
+			args,
+			previewOnly,
+			compactWrites: true,
+		}),
 });
 
 export const serializeExtractFunctionOutcome = createModuleMutationSerializer(

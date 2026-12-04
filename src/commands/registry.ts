@@ -27,6 +27,8 @@ import { extractCommonCommand } from "./extract-common.ts";
 import { extractComponentCommand } from "./extract-component.ts";
 import { extractFunctionCommand } from "./extract-function.ts";
 import { EXTRACT_FUNCTION_OPTIONS } from "./extract-function-descriptors.ts";
+import { extractTypeCommand } from "./extract-type.ts";
+import { EXTRACT_TYPE_OPTIONS } from "./extract-type-descriptors.ts";
 import { findCommand } from "./find.ts";
 import { inlineCommand } from "./inline.ts";
 import { introduceParameterCommand } from "./introduce-parameter.ts";
@@ -48,6 +50,7 @@ import {
 	PREFER_STRATEGIES,
 } from "./option-domains.ts";
 import type { CliValues, OptionName } from "./option-flags.ts";
+import type { RangeMutationOptions } from "./range-mutation-execution.ts";
 
 export type { CliValues } from "./option-flags.ts";
 
@@ -133,6 +136,30 @@ interface CommandDef {
 	helpText: string;
 	options: readonly OptionName[];
 	run: (args: string[], values: CliValues) => Promise<void> | void;
+}
+
+function rangeMutationCommand(
+	name: "extract-function" | "extract-type" | "introduce-parameter",
+	descriptors:
+		| typeof EXTRACT_FUNCTION_OPTIONS
+		| typeof EXTRACT_TYPE_OPTIONS
+		| typeof INTRODUCE_PARAMETER_OPTIONS,
+	handler: (options: RangeMutationOptions) => Promise<void>
+): CommandDef {
+	return {
+		name,
+		helpText: cliHelp(name),
+		options: descriptors.map((option) => option.name),
+		run: async ([file, alias], values) => {
+			requireArg(name, "<file>", file);
+			requireArg(name, "<name>", alias);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				descriptors,
+				values
+			);
+			await handler({ ...options, file, name: alias, verify: !noVerify });
+		},
+	};
 }
 
 export const COMMANDS: CommandDef[] = [
@@ -264,25 +291,16 @@ export const COMMANDS: CommandDef[] = [
 			});
 		},
 	},
-	{
-		name: "extract-function",
-		helpText: cliHelp("extract-function"),
-		options: EXTRACT_FUNCTION_OPTIONS.map((option) => option.name),
-		run: async ([file, name], values) => {
-			requireArg("extract-function", "<file>", file);
-			requireArg("extract-function", "<name>", name);
-			const { noVerify, ...options } = parseDeclaredOptions(
-				EXTRACT_FUNCTION_OPTIONS,
-				values
-			);
-			await extractFunctionCommand({
-				...options,
-				file,
-				name,
-				verify: !noVerify,
-			});
-		},
-	},
+	rangeMutationCommand(
+		"extract-type",
+		EXTRACT_TYPE_OPTIONS,
+		extractTypeCommand
+	),
+	rangeMutationCommand(
+		"extract-function",
+		EXTRACT_FUNCTION_OPTIONS,
+		extractFunctionCommand
+	),
 	{
 		name: "change-signature",
 		helpText: cliHelp("change-signature"),
@@ -296,25 +314,11 @@ export const COMMANDS: CommandDef[] = [
 			await changeSignatureCommand({ ...options, file, verify: !noVerify });
 		},
 	},
-	{
-		name: "introduce-parameter",
-		helpText: cliHelp("introduce-parameter"),
-		options: INTRODUCE_PARAMETER_OPTIONS.map((option) => option.name),
-		run: async ([file, name], values) => {
-			requireArg("introduce-parameter", "<file>", file);
-			requireArg("introduce-parameter", "<name>", name);
-			const { noVerify, ...options } = parseDeclaredOptions(
-				INTRODUCE_PARAMETER_OPTIONS,
-				values
-			);
-			await introduceParameterCommand({
-				...options,
-				file,
-				name,
-				verify: !noVerify,
-			});
-		},
-	},
+	rangeMutationCommand(
+		"introduce-parameter",
+		INTRODUCE_PARAMETER_OPTIONS,
+		introduceParameterCommand
+	),
 	{
 		name: "undo",
 		helpText: cliHelp("undo"),

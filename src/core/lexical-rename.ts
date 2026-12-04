@@ -4,6 +4,7 @@ import {
 	identifierAt,
 	identifierSymbol,
 	isLexicalIdentifier,
+	lexicalIdentifierIndex,
 } from "./lexical-identifiers.ts";
 import { createFileScopeLanguageService, parentOf } from "./source-file.ts";
 import {
@@ -318,20 +319,6 @@ function snapshotIdentifiers(
 	};
 	visit(source);
 	return identities;
-}
-
-function lexicalIdentifierIndex(
-	source: ts.SourceFile
-): Map<number, ts.Identifier> {
-	const identifiers = new Map<number, ts.Identifier>();
-	const visit = (node: ts.Node) => {
-		if (ts.isIdentifier(node) && isLexicalIdentifier(node)) {
-			identifiers.set(node.getStart(source), node);
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(source);
-	return identifiers;
 }
 
 function positionMapping(changes: RenameChange[]) {

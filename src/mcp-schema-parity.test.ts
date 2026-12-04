@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
 	cleanup,
@@ -28,12 +26,8 @@ import {
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "./commands/move-descriptors.ts";
 import { COMMANDS } from "./commands/registry.ts";
-import { registerAnalysisTools } from "./mcp-tools/register-analysis.ts";
-import { registerHygieneTools } from "./mcp-tools/register-hygiene.ts";
-import {
-	registerMutationTools,
-	renameSpecifierInputSchema,
-} from "./mcp-tools/register-mutation.ts";
+import { renameSpecifierInputSchema } from "./mcp-tools/register-mutation.ts";
+import { recordRegisteredTools } from "./mcp-tools/registration-test-helpers.ts";
 
 /**
  * MCP inputSchema ↔ CLI options parity guard (#129).
@@ -41,39 +35,13 @@ import {
  * schemas. Descriptor projections and explicit gaps account for the whole roster.
  * json/format remain CLI-only where MCP already returns structured JSON.
  */
-interface SchemaRecorder {
-	registerTool(
-		name: string,
-		config: { inputSchema?: z.ZodRawShape },
-		handler: RecordedHandler
-	): void;
-}
-
-type RecordedHandler = (
-	args: Record<string, unknown>
-) => Promise<CallToolResult>;
-const REGISTERED_HANDLERS = new Map<string, RecordedHandler>();
-
-function recordInputSchemas(): Map<string, z.ZodRawShape> {
-	const schemas = new Map<string, z.ZodRawShape>();
-	const recorder: SchemaRecorder = {
-		registerTool(name, config, handler) {
-			if (!config.inputSchema || schemas.has(name)) {
-				throw new Error(`Missing or duplicate schema for tool "${name}"`);
-			}
-			schemas.set(name, config.inputSchema);
-			REGISTERED_HANDLERS.set(name, handler);
-		},
-	};
-	// Recording does not execute handlers or start transports.
-	const server = recorder as unknown as McpServer;
-	registerAnalysisTools(server);
-	registerHygieneTools(server);
-	registerMutationTools(server);
-	return schemas;
-}
-
-const REGISTERED_SCHEMAS = recordInputSchemas();
+const registeredTools = recordRegisteredTools();
+const REGISTERED_HANDLERS = new Map(
+	[...registeredTools].map(([name, tool]) => [name, tool.handler])
+);
+const REGISTERED_SCHEMAS = new Map(
+	[...registeredTools].map(([name, tool]) => [name, tool.inputSchema])
+);
 
 // Frozen from the pre-migration registrations at 3e4bf3d. These compatibility
 // receipts cover full schema descriptions/types/optionality and exact help bytes,
@@ -922,9 +890,10 @@ test("[BDD:SIG-006,SIG-010] registered signature schema rejects malformed nested
 
 for (const [command, makeRangeFixture] of [
 	["extract-function", makeFunctionExtractionFixture],
+	["extract-type", makeTypeExtractionFixture],
 	["introduce-parameter", makeParameterIntroductionFixture],
 ] as const) {
-	test(`[BDD:EFUN-005,EFUN-008,IPAR-006,IPAR-009] registered ${command} requires numeric bounds and defaults to preview`, async () => {
+	test(`[BDD:EFUN-005,EFUN-008,IPAR-006,IPAR-009,ETYP-005,ETYP-008] registered ${command} requires numeric bounds and defaults to preview`, async () => {
 		const schema = z.object(registeredSchema(command));
 		const { fixture, options } = await makeRangeFixture();
 		const before = await Bun.file(options.file).text();
@@ -1291,3 +1260,5 @@ test("shared describe catalogue retains every shipped variant", () => {
 		MCP_DESCRIPTIONS.includeIgnored.analysis
 	);
 });
+
+import { makeTypeExtractionFixture } from "./commands/extract-type-test-helpers.ts";

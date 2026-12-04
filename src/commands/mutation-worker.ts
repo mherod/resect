@@ -7,6 +7,7 @@ import { getRuntime } from "../runtime/index.ts";
 import { planChangeSignature } from "./change-signature-plan.ts";
 import { planConvertExport } from "./convert-export-plan.ts";
 import { planExtractFunction } from "./extract-function-plan.ts";
+import { planExtractType } from "./extract-type-plan.ts";
 import { planIntroduceParameter } from "./introduce-parameter-plan.ts";
 import { planMoveDeclaration } from "./move-declaration-plan.ts";
 import { planMoveModule } from "./move-module-plan.ts";
@@ -110,6 +111,8 @@ async function createJobPlan(job: MutationWorkerJob) {
 			return planIntroduceParameter(...job.args);
 		case "extract-function":
 			return planExtractFunction(...job.args);
+		case "extract-type":
+			return planExtractType(...job.args);
 		case "move-declaration":
 			return planMoveDeclaration(...job.args);
 		case "move":

@@ -6,14 +6,8 @@ import {
 	type FunctionExtractionRange,
 } from "./function-extraction-selection.ts";
 import { identifierAt } from "./lexical-identifiers.ts";
+import { type LexicalRenamePlan, planLexicalRename } from "./lexical-rename.ts";
 import {
-	type LexicalRenamePlan,
-	planLexicalRename,
-	type RenameRefusal,
-} from "./lexical-rename.ts";
-import type { ModuleMutationInput } from "./module-mutation-inventory.ts";
-import {
-	type CompilerContextProof,
 	changedCompilerContext,
 	createSourceFileFromText,
 	createTypeAwareLanguageService,
@@ -27,6 +21,7 @@ import {
 	refuseTextChanges,
 	type TextChange,
 } from "./text-changes.ts";
+import type { TypedSourcePlan } from "./typed-source-plan.ts";
 
 export interface FunctionExtractionSelection {
 	name: string;
@@ -36,13 +31,8 @@ export interface FunctionExtractionSelection {
 	output?: { name: string; kind: "const" | "let"; type: string };
 }
 
-export interface FunctionExtractionPlan {
-	changes: TextChange[];
-	selection?: FunctionExtractionSelection;
-	inputs?: ModuleMutationInput[];
-	compilerContext?: CompilerContextProof;
-	error?: RenameRefusal;
-}
+export type FunctionExtractionPlan =
+	TypedSourcePlan<FunctionExtractionSelection>;
 
 const refusal = (message: string): FunctionExtractionPlan =>
 	refuseTextChanges("UnsupportedTarget", message);

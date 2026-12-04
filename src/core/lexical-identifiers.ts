@@ -66,6 +66,20 @@ export function identifierSymbol(
 	return checker.getSymbolAtLocation(node);
 }
 
+export function lexicalIdentifierIndex(
+	source: ts.SourceFile
+): Map<number, ts.Identifier> {
+	const identifiers = new Map<number, ts.Identifier>();
+	const visit = (node: ts.Node) => {
+		if (ts.isIdentifier(node) && isLexicalIdentifier(node)) {
+			identifiers.set(node.getStart(source), node);
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return identifiers;
+}
+
 /** ReferenceEntry marks an object shorthand as a property write, although its
  * lexical binding is read. Keep true destructuring assignment targets writable. */
 export function isLexicalWriteReference(

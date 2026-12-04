@@ -5,15 +5,13 @@ import {
 	planIntroduceParameter,
 	refusedParameterIntroduction,
 } from "./introduce-parameter-plan.ts";
-import {
-	createModuleMutationExecutor,
-	type ModuleMutationExecutionContext,
-} from "./module-mutation-execution.ts";
+import type { ModuleMutationExecutionContext } from "./module-mutation-execution.ts";
 import {
 	createModuleMutationSerializer,
 	runModuleMutationCommand,
 } from "./module-mutation-presentation.ts";
 import { runMutationPlanning } from "./mutation-planning.ts";
+import { createRangeMutationExecutor } from "./range-mutation-execution.ts";
 
 export type { IntroduceParameterResult } from "./introduce-parameter-plan.ts";
 export type IntroduceParameterExecutionContext = ModuleMutationExecutionContext;
@@ -27,48 +25,22 @@ export interface IntroduceParameterOptions extends MutatingCommandOptions {
 	verify?: boolean;
 }
 
-export const executeIntroduceParameter = createModuleMutationExecutor<
-	IntroduceParameterOptions,
-	IntroduceParameterResult
+export const executeIntroduceParameter = createRangeMutationExecutor<
+	IntroduceParameterResult,
+	IntroduceParameterOptions
 >({
 	operation: "introduce-parameter",
 	scopeMessage:
 		"Parameter introduction selects one project and cannot expand to workspace scope.",
-	prepare(options, project) {
-		const file = path.resolve(options.file);
-		const args: Parameters<typeof planIntroduceParameter> = [
-			file,
-			options.name,
-			options.start,
-			options.end,
-			project,
-		];
-		return {
-			file,
-			localPlan: async () => planIntroduceParameter(...args),
-			workerPlan: async (previewOnly) =>
-				runMutationPlanning({
-					kind: "introduce-parameter",
-					args,
-					previewOnly,
-					compactWrites: true,
-				}),
-			refuse: (errors) =>
-				refusedParameterIntroduction(
-					file,
-					options.name,
-					options.start,
-					options.end,
-					errors
-				),
-			journalArgs: {
-				file: path.relative(project.rootDir, file),
-				name: options.name,
-				start: options.start,
-				end: options.end,
-			},
-		};
-	},
+	plan: planIntroduceParameter,
+	refuse: refusedParameterIntroduction,
+	workerPlan: async (args, previewOnly) =>
+		runMutationPlanning({
+			kind: "introduce-parameter",
+			args,
+			previewOnly,
+			compactWrites: true,
+		}),
 });
 
 export const serializeIntroduceParameterOutcome =

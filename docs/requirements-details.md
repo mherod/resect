@@ -164,6 +164,7 @@ Export conversion previews identify the selected export and every exact edit; EX
 Statement extraction exposes the complete helper and replacement; EFUN-007, EFUN-008.
 Signature changes expose the complete parameter and resolved-call mapping; SIG-005, SIG-009, SIG-010.
 Parameter introduction exposes one selected expression and every affected call; IPAR-003, IPAR-008, IPAR-009.
+Type extraction exposes one alias insertion and one selected replacement; ETYP-004, ETYP-007, ETYP-008.
 
 ## API Consumer
 
@@ -187,6 +188,8 @@ Signature changes share mapping, semantic, coverage, freshness and recovery boun
 SIG-006, SIG-007, SIG-008, SIG-011, SIG-013, SIG-014.
 Parameter introduction retains unsafe-selection, coverage, freshness and recovery boundaries;
 IPAR-005, IPAR-006, IPAR-007, IPAR-010, IPAR-012, IPAR-013.
+Type extraction retains invalid-scope, binding, freshness and recovery refusals;
+ETYP-005, ETYP-006, ETYP-009, ETYP-011, ETYP-012.
 
 **Passive perspective**
 
@@ -447,6 +450,60 @@ unsupported coverage, capture and stale inputs refuse before writes. Opt-in succ
 history, guarded undo and the existing clean/forced-dirty recovery policies remain
 explicit; DR-021.
 
+## DR-022
+
+**Decision**
+
+Extract exactly one inline TypeScript object, union, intersection or function
+type into one caller-named private type alias in the same file and a legal
+enclosing lexical or module scope. Accept zero-based UTF-16 half-open start/end
+offsets; parentheses around a supported type may remain part of the selection.
+Replace only the selected occurrence and preserve its exact type text, comments,
+optional/readonly modifiers, signatures and surrounding source.
+
+Use the installed compiler's type extraction action for legal placement and
+generic shape, then validate its proposed edits. Compiler availability alone is
+not acceptance. Require one alias insertion and an exact selected replacement,
+with no runtime statement changes or additional source files. Preserve imported
+and generic binding identities and constraints. Parameterize safely captured
+type parameters; refuse inaccessible or ambiguous generic/inferred/conditional
+bindings rather than guess names or widen a type. An existing type reference is
+outside the inline-type selection and refuses without creating another alias.
+
+Require original and transformed type contexts to be valid, including the
+existing noCheck and diagnostic-suppression policy. Keep the new alias private,
+reject name capture, and validate assignability with positive and negative
+fixtures. Do not introduce any, remove constraints or change runtime values.
+Unsupported declaration or decorator-metadata contexts refuse explicitly.
+No project-wide type deduplication, interface/class extraction, cross-module
+movement or automatic replacement of duplicate types is included.
+
+CLI and library apply by default; MCP previews by default. Exact previews create
+no source writes or applied history. Recheck selected source, compiler inputs,
+configuration, membership, resolution and physical paths before the first write.
+Preserve shared worktree, diagnostics, exception recovery, opt-in journal and
+guarded undo policies. Enabled recovery restores changed sources; forced dirty
+failures retain edits and report disabled rollback truthfully. No dependency,
+remote service, telemetry, workspace expansion or package release is introduced.
+
+**Source**
+
+SRC-050 — https://github.com/mherod/resect/issues/293
+
+## Type extraction lifecycle
+
+**Scenario IDs**
+
+ETYP-001, ETYP-002, ETYP-003, ETYP-004, ETYP-005, ETYP-006, ETYP-007,
+ETYP-008, ETYP-009, ETYP-010, ETYP-011, ETYP-012, ETYP-013, ETYP-014
+
+**Reason or decision**
+
+Exact inline selection and typed preview precede one alias insertion and one
+replacement. Invalid selection, inaccessible types, capture and stale inputs
+refuse before writes. Opt-in history, guarded undo and clean/forced-dirty
+recovery remain explicit; DR-022.
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -537,6 +594,8 @@ Signature changes permit a safe empty final parameter list and identity mappings
 SIG-003, SIG-006 and DR-020.
 Parameter introduction rejects empty ranges and can update a supported function with no calls;
 IPAR-003, IPAR-006 and DR-021.
+Type extraction refuses empty/partial ranges and existing references without creating another alias;
+ETYP-005 and DR-022.
 
 ## concern-10
 
@@ -564,6 +623,8 @@ Signature changes preserve complete-coverage, evaluation and recovery boundaries
 SIG-006, SIG-007, SIG-008, SIG-013, SIG-014.
 Parameter introduction preserves the same refusal and recovery boundaries;
 IPAR-005, IPAR-006, IPAR-007, IPAR-012, IPAR-013.
+Type extraction preserves complete refusal and enabled/forced-dirty recovery boundaries;
+ETYP-005, ETYP-006, ETYP-011, ETYP-012.
 
 ## concern-11
 
@@ -599,3 +660,4 @@ Declaration movement also rechecks destination absence, ancestry and package sco
 Signature changes recheck source, type, configuration, membership, resolution and
 affected physical paths before their first write; SIG-011.
 Parameter introduction rechecks the selected expression and the same complete input proof; IPAR-010.
+Type extraction rechecks source, compiler inputs, membership, resolution and physical paths; ETYP-009.

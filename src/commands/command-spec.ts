@@ -61,6 +61,10 @@ import {
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "./extract-function-descriptors.ts";
 import {
+	EXTRACT_TYPE_OPTIONS,
+	EXTRACT_TYPE_POSITIONALS,
+} from "./extract-type-descriptors.ts";
+import {
 	INTRODUCE_PARAMETER_OPTIONS,
 	INTRODUCE_PARAMETER_POSITIONALS,
 } from "./introduce-parameter-descriptors.ts";
@@ -671,6 +675,45 @@ Examples:
 `,
 		mcpDescription:
 			"Extract complete contiguous const/let declarations and expression statements inside an ordinary synchronous function in a TypeScript module into one non-exported same-file helper. Requires an available name and zero-based UTF-16 start/exclusive-end offsets. Preserves stable typed local inputs, representable generics, shadowing, evaluation order and live module access; returns zero or one escaping binding while preserving const/let. The selected file needs a complete valid type context. Refuses invalid ranges/names, outer writes, multiple outputs, reassigned inputs, unsafe closures, dynamic scope, control flow, var/using, nested functions/classes, async/generators, methods, this/super/arguments, JavaScript, scripts, workspace expansion and stale inputs, even with force. Defaults to dryRun:true and verify:true; journal is opt-in. Returns extractedFunction, exact edits, references, structured refusals, diagnostic delta and recovery status. Undo protects later edits.",
+	},
+	{
+		name: "extract-type",
+		usage: "<file> <name> --start <offset> --end <offset>",
+		summary: "Name one selected inline type with a private same-file alias",
+		options: EXTRACT_TYPE_OPTIONS,
+		positionals: EXTRACT_TYPE_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} extract-type <file> <name> --start <offset> --end <offset> [options]
+
+Extract exactly one inline object, union, intersection or function type into a
+private alias before its enclosing statement. Replace only the selected occurrence.
+
+Options:
+  --start <offset>  Zero-based UTF-16 start of the complete inline type
+  --end <offset>    Exclusive UTF-16 end of the complete inline type
+  --dry-run        Preview exact edits without writes or applied history
+  --force          Allow a dirty worktree; semantic refusals still apply
+  --journal        Record a successful apply for guarded undo
+  --verify         Enable before/after project verification (default)
+  --no-verify      Disable additional project verification
+  --json           Return the structured result
+  -p, --project    Select a project directory or tsconfig
+  --verbose        Show detailed progress
+  --workspace      Unsupported; requires one selected project
+
+Preserves exact type text, comments, optional/readonly members, imported bindings
+and representable generic constraints. Captured parameters are explicit.
+Refuses partial ranges, existing type references, unavailable names, changed
+binding identity, invalid typing, ambient/namespace/this-type contexts and
+emitDecoratorMetadata projects. Force and --no-verify do not bypass typed proofs.
+CLI/library apply by default; MCP previews. Recovery and opt-in undo preserve
+the existing worktree policy and protect later edits.
+
+Example:
+  ${CLI_NAME} extract-type src/state.ts UserState --start 24 --end 61 --dry-run --json
+`,
+		mcpDescription:
+			"Extract exactly one selected inline TypeScript object, union, intersection or function type into one caller-named private alias in the same file. Requires file, available name and zero-based UTF-16 start/exclusive-end offsets. Preserves original type text/comments, optional/readonly modifiers, signatures, imports and safely captured generic identities/constraints. Refuses partial ranges, existing references, unavailable names, inaccessible or changed bindings, invalid type/declaration contexts, ambient/namespace/this-type and emitDecoratorMetadata contexts, workspace expansion and stale inputs even with force or additional verification disabled. Reports extractedType, captured typeParameters, exact edits, structured refusals, diagnostics and recovery. MCP defaults dryRun:true and verify:true; CLI/library apply. Journal and guarded undo are opt-in.",
 	},
 	{
 		name: "change-signature",
