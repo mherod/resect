@@ -38,20 +38,19 @@ function isTypeOnlyModuleEdge(statement: ts.Statement): boolean {
 	);
 }
 
-function reachesComponentCaller(
-	barrel: ts.SourceFile,
-	source: string,
+function reachesRuntimeDependency(
+	entrypoints: ts.SourceFile[],
+	targets: ReadonlySet<string>,
 	checker: ts.TypeChecker
 ): boolean {
-	const caller = realpathSync(source);
-	const pending = [barrel];
+	const pending = [...entrypoints];
 	const visited = new Set<ts.SourceFile>();
 	for (const file of pending) {
 		if (visited.has(file)) {
 			continue;
 		}
 		visited.add(file);
-		if (realpathSync(file.fileName) === caller) {
+		if (targets.has(realpathSync(file.fileName))) {
 			return true;
 		}
 		for (const statement of file.statements) {
@@ -76,9 +75,13 @@ function reachesComponentCaller(
 function checkComponentBarrel(
 	context: PackageExtraction,
 	componentName: string,
-	source: string
+	source: string,
+	runtimeImports: string[]
 ): void {
-	const program = createProgram(context.project, [context.barrel]);
+	const program = createProgram(context.project, [
+		context.barrel,
+		...runtimeImports,
+	]);
 	const barrel = program.getSourceFile(context.barrel);
 	if (!barrel) {
 		throw new Error(`Cannot inspect destination barrel ${context.barrel}.`);
@@ -91,9 +94,24 @@ function checkComponentBarrel(
 			`Destination barrel ${context.importSpecifier} already exports ${componentName}.`
 		);
 	}
-	if (reachesComponentCaller(barrel, source, checker)) {
+	const caller = realpathSync(source);
+	if (reachesRuntimeDependency([barrel], new Set([caller]), checker)) {
 		throw new Error(
 			`Importing ${context.importSpecifier} from ${source} would introduce a dependency cycle: the barrel already depends on the caller.`
+		);
+	}
+	const importedModules = runtimeImports.flatMap(
+		(file) => program.getSourceFile(file) ?? []
+	);
+	if (
+		reachesRuntimeDependency(
+			importedModules,
+			new Set([caller, realpathSync(context.barrel)]),
+			checker
+		)
+	) {
+		throw new Error(
+			`Publishing ${componentName} would introduce a dependency cycle: a generated import depends on the caller or ${context.importSpecifier}.`
 		);
 	}
 }
@@ -193,20 +211,20 @@ export function resolveComponentPackage(
 	};
 }
 
-export function planComponentPackageExport(
+function resolveGeneratedRuntimeImports(
 	context: PackageExtraction,
 	target: string,
 	codegen: ComponentCodegenResult,
 	source: string,
 	sourceProject: ProjectConfig
-): ExtractComponentWrite {
-	checkComponentBarrel(context, codegen.componentName, source);
+): string[] {
 	const generated = ts.createSourceFile(
 		target,
 		codegen.moduleText,
 		ts.ScriptTarget.Latest,
 		true
 	);
+	const runtimeImports: string[] = [];
 	for (const statement of generated.statements) {
 		if (
 			!(
@@ -253,7 +271,28 @@ export function planComponentPackageExport(
 				);
 			}
 		}
+		if (!isTypeOnlyModuleEdge(statement)) {
+			runtimeImports.push(resolved.resolvedFileName);
+		}
 	}
+	return runtimeImports;
+}
+
+export function planComponentPackageExport(
+	context: PackageExtraction,
+	target: string,
+	codegen: ComponentCodegenResult,
+	source: string,
+	sourceProject: ProjectConfig
+): ExtractComponentWrite {
+	const runtimeImports = resolveGeneratedRuntimeImports(
+		context,
+		target,
+		codegen,
+		source,
+		sourceProject
+	);
+	checkComponentBarrel(context, codegen.componentName, source, runtimeImports);
 	const original = readFileSync(context.barrel, "utf8");
 	const specifier = calculateRelativeSpecifier(context.barrel, target);
 	const separator = original.length > 0 && !original.endsWith("\n") ? "\n" : "";

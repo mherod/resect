@@ -166,11 +166,26 @@ const unsafeExports = [
 		file: "bridge.ts",
 		reason: "dependency cycle",
 	},
+	{
+		name: "generated dependency cycle back to barrel",
+		barrel: "export const existingMolecule = 10;\n",
+		dependency: `import { existingMolecule } from "${ENTRY}";
+export function Progress({ value }: { value: number }) {
+	return <meter value={value + existingMolecule} />;
+}
+`,
+		file: "../../../../packages/shared-progress/progress.tsx",
+		source: TASK_PROGRESS,
+		selector: "section",
+		reason: "dependency cycle",
+	},
 ];
 
 for (const fixture of unsafeExports) {
 	test(`cross-package component extraction refuses ${fixture.name} before writing`, async () => {
-		const source = `${BULK_ACTIONS}\nexport const callerConfig = "configured";\n`;
+		const source =
+			fixture.source ??
+			`${BULK_ACTIONS}\nexport const callerConfig = "configured";\n`;
 		const directory = path.dirname(BARREL);
 		const dependency = path.join(directory, fixture.file);
 		const root = await makePackageFixture(fixture.name, {
@@ -181,7 +196,7 @@ for (const fixture of unsafeExports) {
 		try {
 			const options = {
 				file: path.join(root, CALLER),
-				selector: "button",
+				selector: fixture.selector ?? "button",
 				newFile: path.join(root, directory, "BulkActionControls.tsx"),
 			};
 			const preview = previewExtractComponent(options);
