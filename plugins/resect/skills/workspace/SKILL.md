@@ -22,7 +22,13 @@ where supported. Report missing prerequisites instead of installing implicitly.
 Start with `discover` for compiler/configuration scope and `workspace` for
 package scope. These are different maps: an alias is not necessarily a published
 package entrypoint. Check public `exports`, dependency edges, and the destination
-tsconfig before a cross-package refactor.
+tsconfig before a cross-package refactor. Trace the entrypoint the consumer
+actually uses, including `main`, `module`, and `types`. When it resolves to
+generated JavaScript or declarations, identify the build script for each affected
+package. After applying the refactor, rebuild in dependency order and check the
+public import from a consumer. For example, in a pnpm workspace, run
+`pnpm --filter @example/shared run build` for the changed provider before
+building or testing the app that imports it.
 
 Read [package policies and defaults](references/package-policies.md) when
 interpreting or changing dependency contracts, checking export conditions,

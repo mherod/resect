@@ -60,6 +60,7 @@ import {
 	EXTRACT_FUNCTION_OPTIONS,
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "./extract-function-descriptors.ts";
+import { withWorkspaceRebuildGuidance } from "./mcp-descriptions.ts";
 import {
 	MOVE_DECLARATION_OPTIONS,
 	MOVE_DECLARATION_POSITIONALS,
@@ -218,8 +219,9 @@ Output includes:
 Examples:
   ${CLI_NAME} analyze-impact src/utils/foo.ts packages/shared/src/foo.ts
 `,
-		mcpDescription:
-			"Scout the blast radius of a proposed move/rename BEFORE you mutate anything. Given a source file and a proposed target path, returns the impact radius — impactedFilesCount + impactedFiles (direct + indirect/barrel-chain importers), boundaryCrossedCount with source/target package (workspace boundaries crossed), missingDependencies (external imports of the source absent from the target package, for cross-package moves), and breakingRisk ('low'|'medium'|'high'). Call this speculatively instead of running move/rename and reading the fallout. Strictly read-only — no writes, no worktree gating. NOTE: breakingRisk is not yet scored (always 'low') until #116 lands.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Scout the blast radius of a proposed move/rename BEFORE you mutate anything. Given a source file and a proposed target path, returns the impact radius — impactedFilesCount + impactedFiles (direct + indirect/barrel-chain importers), boundaryCrossedCount with source/target package (workspace boundaries crossed), missingDependencies (external imports of the source absent from the target package, for cross-package moves), and breakingRisk ('low'|'medium'|'high'). Call this speculatively instead of running move/rename and reading the fallout. Strictly read-only — no writes, no worktree gating. NOTE: breakingRisk is not yet scored (always 'low') until #116 lands."
+		),
 	},
 	{
 		name: "affected",
@@ -304,8 +306,9 @@ Examples:
   ${CLI_NAME} workspace . --json
   ${CLI_NAME} workspace . --verbose
 `,
-		mcpDescription:
-			"Enumerate the packages in a pnpm/yarn/npm monorepo and how each is wired. Reads pnpm-workspace.yaml or the package.json 'workspaces' field, then reports per package: name, main/module/types entrypoints, the 'exports' map, dependencies, detected barrel (index) files, and tsconfig path. Use this in a monorepo to see what packages exist and their public surface before a cross-package move or import. For tsconfig/path-alias topology (including single-package repos) use `discover` instead. Returns an error if the directory is not a workspace root. Read-only.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Enumerate the packages in a pnpm/yarn/npm monorepo and how each is wired. Reads pnpm-workspace.yaml or the package.json 'workspaces' field, then reports per package: name, main/module/types entrypoints, the 'exports' map, dependencies, detected barrel (index) files, and tsconfig path. Use this in a monorepo to see what packages exist and their public surface before a cross-package move or import. For tsconfig/path-alias topology (including single-package repos) use `discover` instead. Returns an error if the directory is not a workspace root. Read-only."
+		),
 	},
 	{
 		name: "deps",
@@ -407,8 +410,9 @@ Examples:
   ${CLI_NAME} alias src --prefer=alias --no-verify
   ${CLI_NAME} alias src --rename-specifier="@utils/Foo=@utils/foo"
 `,
-		mcpDescription:
-			"Normalize import specifiers across a file or directory to a chosen style, or redirect a module's importers with `renameSpecifiers`. Strategies: `alias` rewrites relative paths to tsconfig `paths` aliases where available; `relative` rewrites alias paths to `./…` relative paths; `shortest` picks whichever resulting specifier is shorter per import. `renameSpecifiers` accepts repeated `<from>=<to>` strings: it rewrites every exact `<from>` match AND, when `<to>` is a non-relative specifier, every other importer that resolves to the same module (e.g. a sibling's relative `./error` when redirecting `@scope/error`), so a module redirect completes in one pass. Importers reaching the module via a different specifier that cannot be rewritten (relative `<to>`) are reported in `missedEquivalents` rather than silently skipped. Defaults to `dryRun: true`; when `dryRun: false` and `verify: true` (both default) runs `tsc --noEmit` before AND after and returns the diagnostic delta. A dirty worktree is returned as an error unless `force: true`. Returns the strategy used, files processed, import count updated, conflicts, missedEquivalents, the per-change list, and (when verified) the typecheck delta.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Normalize import specifiers across a file or directory to a chosen style, or redirect a module's importers with `renameSpecifiers`. Strategies: `alias` rewrites relative paths to tsconfig `paths` aliases where available; `relative` rewrites alias paths to `./…` relative paths; `shortest` picks whichever resulting specifier is shorter per import. `renameSpecifiers` accepts repeated `<from>=<to>` strings: it rewrites every exact `<from>` match AND, when `<to>` is a non-relative specifier, every other importer that resolves to the same module (e.g. a sibling's relative `./error` when redirecting `@scope/error`), so a module redirect completes in one pass. Importers reaching the module via a different specifier that cannot be rewritten (relative `<to>`) are reported in `missedEquivalents` rather than silently skipped. Defaults to `dryRun: true`; when `dryRun: false` and `verify: true` (both default) runs `tsc --noEmit` before AND after and returns the diagnostic delta. A dirty worktree is returned as an error unless `force: true`. Returns the strategy used, files processed, import count updated, conflicts, missedEquivalents, the per-change list, and (when verified) the typecheck delta."
+		),
 	},
 	{
 		name: "move",
@@ -469,8 +473,9 @@ Examples:
   ${CLI_NAME} move src/config.ts packages/shared/src/config.ts --transform=.resect/transforms.js
   ${CLI_NAME} move --batch moves.json --dry-run
 `,
-		mcpDescription:
-			"Move one TypeScript/JavaScript file, or a batch of source/target pairs, and rewrite every affected import. Batch mode reuses one project graph, checks the worktree once, applies moves sequentially, and runs one before/after typecheck gate. Updates relative and alias specifiers, barrel re-exports, and cross-package imports. Same-package rewrites preserve each importer's existing style unless `prefer` is 'alias', 'relative', or 'shortest'. Defaults to `dryRun: true`. Supply either source+target or batch, never both.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Move one TypeScript/JavaScript file, or a batch of source/target pairs, and rewrite every affected import. Batch mode reuses one project graph, checks the worktree once, applies moves sequentially, and runs one before/after typecheck gate. Updates relative and alias specifiers, barrel re-exports, and cross-package imports. Same-package rewrites preserve each importer's existing style unless `prefer` is 'alias', 'relative', or 'shortest'. Defaults to `dryRun: true`. Supply either source+target or batch, never both."
+		),
 	},
 	{
 		name: "rename",
@@ -532,8 +537,9 @@ Examples:
   ${CLI_NAME} rename src/total.ts count amount --position 22 --dry-run --json
   ${CLI_NAME} rename src/api.ts fetchUser getUser --propagate --dry-run --json
 `,
-		mcpDescription:
-			"Rename an export and its import references. Set propagate=true to rename unaliased consumer bindings, resolved references and named/local re-export chains in one selected project. Explicit aliases, including same-spelling aliases, retain their local/public names; an explicitly aliased root renames only its public name. Propagation refuses incomplete coverage, unsupported namespace/star/dynamic/import-type usage, unresolved or out-of-project local dependencies, captures and collisions even with force. It cannot be combined with position or workspace. Alternatively provide position (zero-based UTF-16 offset) for one local, non-exported binding; it preserves property keys and refuses unsupported targets. Omitting both options retains exported-name behavior, preserving consumer bindings and optional workspace scope. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns exact edits, references, refusal codes, recovery status and diagnostic delta.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Rename an export and its import references. Set propagate=true to rename unaliased consumer bindings, resolved references and named/local re-export chains in one selected project. Explicit aliases, including same-spelling aliases, retain their local/public names; an explicitly aliased root renames only its public name. Propagation refuses incomplete coverage, unsupported namespace/star/dynamic/import-type usage, unresolved or out-of-project local dependencies, captures and collisions even with force. It cannot be combined with position or workspace. Alternatively provide position (zero-based UTF-16 offset) for one local, non-exported binding; it preserves property keys and refuses unsupported targets. Omitting both options retains exported-name behavior, preserving consumer bindings and optional workspace scope. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns exact edits, references, refusal codes, recovery status and diagnostic delta."
+		),
 	},
 	{
 		name: "convert-export",
@@ -825,8 +831,9 @@ Examples:
   ${CLI_NAME} extract-common src --dry-run --json
   ${CLI_NAME} extract-common src --dry-run --strict
 `,
-		mcpDescription:
-			"Consolidate duplicate or near-duplicate top-level functions across a project by extracting one canonical copy and removing the rest. Internally runs `similar` to find groups, picks a canonical per group, removes the others, and rewrites their callers' imports to reference the canonical's location (or a shared `output` file when provided). Defaults to `dryRun: true`; the preview includes complete planned `writes` with file paths, create/modify kinds and final contents. When `dryRun: false` and `verify: true` (verification defaults true), runs `tsc --noEmit` before AND after and returns the diagnostic delta in `typecheck`. A dirty worktree is returned as an error unless `force: true`. Returns success flag, total groups extracted, total duplicates removed, modified file list, per-group plan (canonical + removed + all functions), errors, worktree-dirty flag, and (when verified) the typecheck delta. Set `journal: true` to record successful extraction for undo and return `journalEntryId`; every planned write must be recoverable from the same clean Git baseline. Skips groups that would create circular imports.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Consolidate duplicate or near-duplicate top-level functions across a project by extracting one canonical copy and removing the rest. Internally runs `similar` to find groups, picks a canonical per group, removes the others, and rewrites their callers' imports to reference the canonical's location (or a shared `output` file when provided). Defaults to `dryRun: true`; the preview includes complete planned `writes` with file paths, create/modify kinds and final contents. When `dryRun: false` and `verify: true` (verification defaults true), runs `tsc --noEmit` before AND after and returns the diagnostic delta in `typecheck`. A dirty worktree is returned as an error unless `force: true`. Returns success flag, total groups extracted, total duplicates removed, modified file list, per-group plan (canonical + removed + all functions), errors, worktree-dirty flag, and (when verified) the typecheck delta. Set `journal: true` to record successful extraction for undo and return `journalEntryId`; every planned write must be recoverable from the same clean Git baseline. Skips groups that would create circular imports."
+		),
 	},
 	{
 		name: "extract-component",
@@ -973,8 +980,9 @@ Examples:
   ${CLI_NAME} inline src/utils/barrel.ts --dry-run
   ${CLI_NAME} inline src/api/index.ts --no-verify
 `,
-		mcpDescription:
-			"Inline a pure re-export barrel: rewrite all importers to import directly from the canonical source(s), removing the barrel indirection at call sites. The barrel file itself is left in place. The barrel must be a 'pure re-export barrel' — every top-level statement must be an `export … from '…'` statement. Namespace imports (`import * as x`), dynamic imports, and multi-source barrels (re-exports from >1 canonical source) are skipped with a warning. Defaults to `dryRun: true` so callers preview the change first; when `dryRun: false` and `verify: true` (both default) runs `tsc --noEmit` before AND after and returns the diagnostic delta. A dirty worktree is returned as an error unless `force: true`. Set `journal: true` to record the applied operation for a later resect undo.",
+		mcpDescription: withWorkspaceRebuildGuidance(
+			"Inline a pure re-export barrel: rewrite all importers to import directly from the canonical source(s), removing the barrel indirection at call sites. The barrel file itself is left in place. The barrel must be a 'pure re-export barrel' — every top-level statement must be an `export … from '…'` statement. Namespace imports (`import * as x`), dynamic imports, and multi-source barrels (re-exports from >1 canonical source) are skipped with a warning. Defaults to `dryRun: true` so callers preview the change first; when `dryRun: false` and `verify: true` (both default) runs `tsc --noEmit` before AND after and returns the diagnostic delta. A dirty worktree is returned as an error unless `force: true`. Set `journal: true` to record the applied operation for a later resect undo."
+		),
 	},
 	{
 		name: "unused",

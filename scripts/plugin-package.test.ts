@@ -15,6 +15,7 @@ import compatibilityMcp from "../plugins/resect/.mcp.json";
 import portableMcp from "../plugins/resect/mcp.json";
 import portable from "../plugins/resect/plugin.json";
 import { COMMAND_SPECS } from "../src/commands/command-spec.ts";
+import { WORKSPACE_REBUILD_GUIDANCE } from "../src/commands/mcp-descriptions.ts";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
 const pluginRoot = join(repository, "plugins/resect");
@@ -158,6 +159,21 @@ test.each([
 				version: pkg.version,
 			});
 			const listed = await client.listTools();
+			expect(client.getInstructions()).toContain(WORKSPACE_REBUILD_GUIDANCE);
+			for (const name of [
+				"analyze-impact",
+				"workspace",
+				"alias",
+				"move",
+				"rename",
+				"extract-common",
+				"inline",
+			]) {
+				expect(
+					listed.tools.find((tool) => tool.name === name)?.description,
+					name
+				).toContain(WORKSPACE_REBUILD_GUIDANCE);
+			}
 			expect(listed.tools.map((tool) => tool.name).sort()).toEqual(
 				COMMAND_SPECS.map((command) => command.name).sort()
 			);

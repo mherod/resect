@@ -1,6 +1,6 @@
 {
   "name": "resect",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "description": "Analyze and refactor TypeScript and JavaScript with Resect's AST-aware MCP tools.",
   "author": { "name": "Matthew Herod" },
   "repository": "https://github.com/mherod/resect",

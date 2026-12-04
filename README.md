@@ -188,8 +188,14 @@ import { formatDate } from "@plugg/shared-utils";
 import { makeAuthorUrl } from "@/lib/utils";
 ```
 
-5. **Package rebuilds** — Runs build scripts on affected packages so dist/ stays in sync
+5. **Package rebuilds** — The CLI attempts the source and destination packages' build scripts when available. Check the build log for each package.
 6. **Type verification** — Runs `tsc --noEmit` before and after to catch any issues
+
+After an applied cross-package refactor, use the workspace build scripts to
+refresh packages whose public entrypoints load generated JavaScript or
+declarations. Build providers before dependents, then verify the changed import
+from a consuming package. A single-file MCP move leaves these builds to the
+caller. A successful `tsc --noEmit` check can still read stale output.
 
 ### No more duplicate export errors
 
@@ -1066,7 +1072,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 - **Monorepo-native** — First-class support for pnpm, yarn, and npm workspaces
 - **Cross-package moves** — The hard problem, solved
 - **Import splitting** — Handles mixed imports from barrels correctly
-- **Auto-rebuild** — Keeps dist/ in sync after cross-package moves
+- **CLI move builds** — Attempts available source and destination package builds on cross-package moves
 - **Dry-run mode** — Preview everything before committing
 - **Operation journal and undo** — Opt in to a bounded local history and safely reverse the latest or a named mutation
 - **Unresolvable import detection** — Surfaces broken imports with file, line, and specifier
@@ -1142,7 +1148,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 5. **Calculate changes** — Determine new specifiers, split imports if needed, identify removals
 6. **Apply updates** — Modify source text at precise AST node positions
 7. **Update barrels** — Add exports to destination, remove from source
-8. **Rebuild packages** — Run build scripts on affected packages
+8. **Rebuild packages** — The CLI move attempts the source and destination builds
 9. **Verify types** — Run tsc to ensure no breaking changes
 
 ## Development

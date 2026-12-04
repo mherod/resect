@@ -81,11 +81,11 @@ const REGISTERED_SCHEMAS = recordInputSchemas();
 // receipts cover full schema descriptions/types/optionality and exact help bytes,
 // independently of descriptor derivation.
 const REPORT_BASELINE = {
-	// Move help and prose are unchanged since 2b60d77. The schema includes workspace.
+	// The schema includes workspace. MCP prose includes the post-refactor rebuild guidance.
 	move: {
 		help: "1a5c660e11a325b6b41942650084dc3fe0f86fd186fac7032ee50e5b9878bdeb",
 		schema: "cf05b43859758f3a8fbdcf7f883e1530502dc51db19a9d0bd3899974074c31ca",
-		prose: "d44c3a7a90ba752524910f8d88dd8fec30b3539338133cdca64526bfd09e549a",
+		prose: "b9a20fb9e10c20d86e41810a79a779ce224a8197dc646d9f8123d68e7f4cbce6",
 		flags: [
 			"batch",
 			"dry-run",
@@ -193,7 +193,7 @@ const QUERY_BASELINE = {
 	"analyze-impact": {
 		help: "6897b589dcbe323c22312e2985e3bbb877e014ca87ebe8d61b3f64b413a89840",
 		schema: "6d57ca1f802e97bded7f16860b8773362f7dcfec85b77a34ffdc4b5b6db21c98",
-		prose: "b7cb26d27a7255864fa476d5d0a9eb8ab26e0bc0a80e85d12e93de555158169f",
+		prose: "8ba0d00c45971171d7b519e3127978a375695fc02a99e15b59037195c5d9917d",
 		flags: ["verbose", "project", "workspace", "json"],
 	},
 	affected: {
@@ -215,7 +215,7 @@ const DIRECTORY_BASELINE = {
 	workspace: {
 		help: "644b36a10757c62fbeb730826802a997840e7fdc5033b6dd502ec2c92448ba95",
 		schema: "609a94907dd0e7f957e353bd858cbc3a35929ecbbb02bec9fec54fe6a0b91caa",
-		prose: "c656914aa702c4e4e6ee017b9c054ef8d3821ce7b4bd68441fbbd7007fbb08bd",
+		prose: "321dae219e4998b71bed27c7cc4a7933ef8667da3cf21c02275a4c0e53a9f404",
 		flags: ["verbose", "json"],
 	},
 	deps: {
