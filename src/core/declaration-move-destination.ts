@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { sourceComments } from "./ast-utils.ts";
 import type {
 	DeclarationDependency,
 	DeclarationMoveEnvironment,
@@ -56,29 +57,6 @@ function importIdentity(
 	return resolved.kind === "resolved"
 		? normalizePath(resolved.path)
 		: resolvedModuleIdentity(specifier, target, project, resolution);
-}
-
-function comments(text: string): string[] {
-	const scanner = ts.createScanner(
-		ts.ScriptTarget.Latest,
-		false,
-		ts.LanguageVariant.Standard,
-		text
-	);
-	const result: string[] = [];
-	for (
-		let token = scanner.scan();
-		token !== ts.SyntaxKind.EndOfFileToken;
-		token = scanner.scan()
-	) {
-		if (
-			token === ts.SyntaxKind.SingleLineCommentTrivia ||
-			token === ts.SyntaxKind.MultiLineCommentTrivia
-		) {
-			result.push(scanner.getTokenText());
-		}
-	}
-	return result;
 }
 
 function mergeNamedImports(
@@ -286,7 +264,7 @@ export function populateDeclarationDestination(
 	const pending: DependencyImport[] = [];
 	const available: DependencyImport[] = [...existing];
 	const transferredComments: string[] = [];
-	const knownComments = new Set(comments(content));
+	const knownComments = new Set(sourceComments(content));
 	const names = new Set<string>([selection.name]);
 	for (const dependency of dependencies) {
 		const parsed = createSourceFileFromText(target, dependency.text);
@@ -332,7 +310,7 @@ export function populateDeclarationDestination(
 			statement,
 			(binding) => !reused.has(binding.local)
 		);
-		for (const comment of comments(parts.remaining ?? "")) {
+		for (const comment of sourceComments(parts.remaining ?? "")) {
 			if (!knownComments.has(comment)) {
 				transferredComments.push(comment);
 				knownComments.add(comment);

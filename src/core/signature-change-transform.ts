@@ -2,6 +2,10 @@ import ts from "typescript";
 import { identifierAt } from "./lexical-identifiers.ts";
 import { planLexicalRename } from "./lexical-rename.ts";
 import { commaListParts } from "./module-statement-partition.ts";
+import {
+	type ParameterIntroductionSelection,
+	parameterExpressionReplacement,
+} from "./parameter-introduction.ts";
 import type {
 	SignatureCallPlan,
 	SignatureTarget,
@@ -103,7 +107,8 @@ export function transformSignature(
 	target: SignatureTarget,
 	parameters: SignatureParameter[],
 	callChanges: TextChange[],
-	options: ts.CompilerOptions
+	options: ts.CompilerOptions,
+	introduction?: ParameterIntroductionSelection
 ): string {
 	let content = applyTextChanges(original, callChanges);
 	const position =
@@ -175,6 +180,23 @@ export function transformSignature(
 				end: parts.end,
 				newText: chunks.join(",") + (chunks.length > 0 ? parts.trailing : ""),
 			},
+		]);
+	}
+	if (introduction) {
+		const temporaryName = newNames.get(parameters.length - 1);
+		const current = selectedFunction(file, content, position);
+		if (!(temporaryName && current.declaration.body)) {
+			throw new Error(
+				"The introduced parameter has no temporary binding or function body."
+			);
+		}
+		content = applyTextChanges(content, [
+			parameterExpressionReplacement(
+				current.source,
+				current.declaration.body,
+				introduction,
+				temporaryName
+			),
 		]);
 	}
 	for (const [index, entry] of parameters.entries()) {

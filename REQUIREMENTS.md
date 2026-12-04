@@ -22,7 +22,7 @@ liveness for long file scans without changing machine-readable or non-interactiv
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
-literal re-export provenance, selected-statement function extraction and direct-call signature changes. Other
+literal re-export provenance, selected-statement function extraction, direct-call signature changes and expression-to-parameter introduction. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -80,6 +80,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-046 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/288 | Single-declaration movement with binding, initialization and recovery safety |
 | SRC-047 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/289 | Typed same-file statement extraction with binding, evaluation-order and recovery safety |
 | SRC-048 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/290 | Explicit parameter changes with complete resolved direct-call updates and recovery safety |
+| SRC-049 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/291 | Selected constant expression to typed parameter with complete direct-call updates |
 
 ## Delivery and Decision Register
 
@@ -105,6 +106,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
 | DR-019 | [Details](docs/requirements-details.md#dr-019) | DECIDED | V1 | SRC-047 | The owner expands extraction data flow or execution context with equivalent safety proof. |
 | DR-020 | [Details](docs/requirements-details.md#dr-020) | DECIDED | V1 | SRC-048 | The owner expands parameter syntax, call coverage or expression evaluation with equivalent safety proof. |
+| DR-021 | [Details](docs/requirements-details.md#dr-021) | DECIDED | V1 | SRC-049 | The owner expands expression evaluation, contextual typing or call coverage with equivalent safety proof. |
 
 ## User Roles
 
@@ -162,6 +164,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Literal metadata describes authored re-exports without changing membership. |
 | Statement extraction | [Details](docs/requirements-details.md#statement-extraction-lifecycle) | Selection, preview, apply, refusal and recovery retain existing policies. |
 | Signature changes | [Details](docs/requirements-details.md#signature-change-lifecycle) | Mapping, complete call coverage, preview, apply and recovery retain existing policies. |
+| Parameter introduction | [Details](docs/requirements-details.md#parameter-introduction-lifecycle) | Exact selection, complete calls, preview, apply, refusal and recovery retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -1884,12 +1887,179 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
 
+## Feature: Introduce Parameter
+
+### IPAR-001 — Refactor Consumer — Introduce a parameter from one literal
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** one primitive literal is selected inside a supported named function and the requested parameter name is available
+**When** a Refactor Consumer introduces the parameter
+**Then** the function gains an explicitly typed parameter and the selected literal becomes a reference to it
+**And** every resolved direct call supplies the original literal value
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-002 — Refactor Consumer — Introduce a parameter from a pure constant expression
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** a selected supported constant expression has a total scope-independent primitive value
+**When** a Refactor Consumer introduces a parameter from that expression
+**Then** each resolved direct call supplies an equivalent primitive literal value
+**And** the selected expression becomes the typed parameter without changing observable evaluation
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-003 — Refactor Consumer — Cover nested, recursive and aliased direct calls
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** the selected function has complete supported local, nested, recursive or named-alias call coverage
+**When** a Refactor Consumer plans parameter introduction
+**Then** one complete plan includes the selected function and every resolved original direct call
+**And** existing parameter and argument order remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-004 — Refactor Consumer — Replace only the selected occurrence
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** a supported expression has other textually identical occurrences in the function or project
+**When** a Refactor Consumer introduces a parameter from one explicit expression range
+**Then** only the selected occurrence becomes a parameter reference
+**And** unselected expressions and unrelated same-spelling bindings retain their original meaning
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-005 — Refactor Consumer — Refuse unsafe expressions
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** the selected expression depends on scope, mutable state, effects, allocation identity or unsupported evaluation
+**When** a Refactor Consumer attempts parameter introduction, including with force
+**Then** the operation reports why the original value cannot be moved safely to callers
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-006 — Refactor Consumer — Refuse invalid expression selections and names
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** the selection is empty, malformed, partial or outside the supported function body, or the requested name is invalid
+**When** a Refactor Consumer attempts parameter introduction
+**Then** the operation reports the invalid selection or name without a successful plan
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-007 — Refactor Consumer — Refuse unsupported coverage or binding conflicts
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** a target, reference, caller, type context or name capture prevents a complete safe parameter introduction
+**When** a Refactor Consumer attempts the operation, including with force or additional verification disabled
+**Then** the complete operation refuses with the unsupported boundary identified
+**And** no discovered subset is applied or recorded in history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-008 — Refactor Consumer — Preview the exact parameter introduction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** the selected expression and all required call sites are supported
+**When** a Refactor Consumer requests a dry-run preview
+**Then** the report contains the exact typed parameter, selected replacement and call edits that apply would use
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-009 — Refactor Consumer — Use equivalent public parameter-introduction surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** equivalent inputs select the same parameter introduction through CLI, MCP or library
+**When** a Refactor Consumer requests the same execution mode
+**Then** each surface reports the same normalized plan or refusal
+**And** omitted execution mode defaults to apply for CLI and library and preview for MCP
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-010 — Refactor Consumer — Refuse stale parameter-introduction inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** a selected source, required caller, type input, configuration, membership, resolution or affected physical path changes after planning
+**When** the operation attempts to apply the parameter-introduction plan
+**Then** it refuses before its first source write
+**And** existing edits and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-011 — Refactor Consumer — Preserve the parameter-introduction worktree boundary
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** a supported parameter introduction targets a dirty tracked worktree and force is absent
+**When** a Refactor Consumer attempts to apply it
+**Then** the established worktree guard blocks the operation
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-012 — Refactor Consumer — Recover a failed parameter introduction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** parameter introduction has an enabled recovery checkpoint in a clean worktree or supported non-Git directory
+**When** a write fails or before-and-after verification detects new diagnostics or cannot complete
+**Then** the report records the failure and actual recovery outcome
+**And** successful recovery restores every changed source and creates no applied history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-013 — Refactor Consumer — Preserve forced dirty-worktree edits after failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** force permits parameter introduction on a dirty worktree and the established policy disables rollback
+**When** verification fails after source writes
+**Then** the report explicitly says rollback was disabled and the writes remain applied
+**And** no recovery action discards pre-existing user edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-014 — Refactor Consumer — Record a successful parameter introduction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** a supported parameter introduction has an eligible clean tracked baseline
+**When** a Refactor Consumer applies it with journaling enabled
+**Then** one applied operation records every modified source path
+**And** the recorded content matches the successful parameter, selected replacement and call changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
+### IPAR-015 — Refactor Consumer — Undo a recorded parameter introduction safely
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-049
+
+**Given** an applied parameter introduction is recorded in operation history
+**When** a Refactor Consumer requests undo
+**Then** unchanged recorded output is restored to the original expression, signature and calls
+**And** conflicting later edits cause a refusal that preserves those edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@5c40802. No evidence found: expression-to-parameter introduction.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-011 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-011 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-012 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-012 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

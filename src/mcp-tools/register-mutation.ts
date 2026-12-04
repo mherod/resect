@@ -26,6 +26,10 @@ import {
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "../commands/extract-function-descriptors.ts";
 import {
+	INTRODUCE_PARAMETER_OPTIONS,
+	INTRODUCE_PARAMETER_POSITIONALS,
+} from "../commands/introduce-parameter-descriptors.ts";
+import {
 	MOVE_DECLARATION_OPTIONS,
 	MOVE_DECLARATION_POSITIONALS,
 } from "../commands/move-declaration-descriptors.ts";
@@ -47,6 +51,7 @@ import {
 	extractCommonTool,
 	extractFunctionTool,
 	inlineTool,
+	introduceParameterTool,
 	moveBatchTool,
 	moveDeclarationTool,
 	moveTool,
@@ -479,6 +484,46 @@ export function registerMutationTools(server: McpServer): void {
 					file,
 					position,
 					parameters: parseSignatureParameters(parameters),
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+				});
+			})
+	);
+
+	server.registerTool(
+		"introduce-parameter",
+		{
+			description: mcpDescription("introduce-parameter"),
+			inputSchema: {
+				...toZodShape(INTRODUCE_PARAMETER_POSITIONALS),
+				...toZodShape(INTRODUCE_PARAMETER_OPTIONS),
+			},
+		},
+		async ({
+			file,
+			name,
+			start,
+			end,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("introduce-parameter");
+				return introduceParameterTool({
+					file,
+					name,
+					start,
+					end,
 					project,
 					workspace,
 					dryRun: dryRun ?? true,

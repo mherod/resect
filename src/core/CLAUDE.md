@@ -332,6 +332,12 @@ calls. Preserve argument effects and initialization failures, including unary
 plus on bigint and reads from later parameter initializers. Virtual type proof
 uses `languageServiceErrors()` and the recorded snapshot overlays: do not inherit
 `noCheck` or accept comments that suppress required diagnostics.
+`parameter-introduction.ts` selects one exact function-body expression and
+interprets only bounded closed primitive AST nodes. Never execute selected
+source. Reuse signature call coverage and transformation, replace the selected
+node before capture-proof renaming, and preserve internal comments inside a
+parenthesized replacement so return statements cannot acquire an ASI boundary.
+Reject type, directive, class, enum and tagged-template roles before planning.
 `resolution-overlay.ts` owns virtual source/directory resolution for
 batch moves and created modules. `reachability.ts` owns graph traversal shared
 by export liveness and changed-edge cycle proof. Keep runtime initialization

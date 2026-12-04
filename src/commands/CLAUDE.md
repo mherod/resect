@@ -72,6 +72,7 @@ bun src/cli.ts rename <file> <old> <new> [--dry-run]
 bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
 bun src/cli.ts extract-function <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts change-signature <file> --position <offset> --parameters <json> [--dry-run]
+bun src/cli.ts introduce-parameter <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 
@@ -272,6 +273,13 @@ DO keep typed selection and data-flow proof in core, and compose only the chosen
 source's write through the shared module mutation executor. Include every
 compiler read and resolution probe in pre-apply validation, including dependencies
 outside project source membership. Force cannot override a semantic refusal.
+
+`change-signature` and `introduce-parameter` share `signature-mutation-plan.ts`
+for source membership, physical paths, compiler-read proofs and compact writes.
+Keep exact expression selection and constant evaluation in core; the introduction
+adapter supplies only its metadata and selection. CLI/library apply while MCP
+previews. Both operations retain complete call coverage and mandatory virtual
+typing even when additional project verification is disabled.
 
 `src/commands/rename.ts` extends scanner coverage:
 

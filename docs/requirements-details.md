@@ -163,6 +163,7 @@ Propagated rename previews expose every affected file, symbol and exact edit; RE
 Export conversion previews identify the selected export and every exact edit; EXPC-008.
 Statement extraction exposes the complete helper and replacement; EFUN-007, EFUN-008.
 Signature changes expose the complete parameter and resolved-call mapping; SIG-005, SIG-009, SIG-010.
+Parameter introduction exposes one selected expression and every affected call; IPAR-003, IPAR-008, IPAR-009.
 
 ## API Consumer
 
@@ -184,6 +185,8 @@ Statement extraction shares selection, semantic, freshness and recovery outcomes
 EFUN-005, EFUN-006, EFUN-008, EFUN-009, EFUN-011, EFUN-012.
 Signature changes share mapping, semantic, coverage, freshness and recovery boundaries;
 SIG-006, SIG-007, SIG-008, SIG-011, SIG-013, SIG-014.
+Parameter introduction retains unsafe-selection, coverage, freshness and recovery boundaries;
+IPAR-005, IPAR-006, IPAR-007, IPAR-010, IPAR-012, IPAR-013.
 
 **Passive perspective**
 
@@ -388,6 +391,62 @@ apply. Invalid, unsupported and stale plans produce no source writes or applied
 history. Successful apply may record one reversible operation. Enabled recovery
 restores original sources; forced-dirty failure truthfully retains its writes.
 
+## DR-021
+
+**Decision**
+
+Introduce one explicitly named typed parameter from exactly one selected literal or
+supported pure constant expression inside a named TypeScript function body. Use
+zero-based UTF-16 half-open start/end offsets. Append the parameter after existing
+required parameters, replace only the selected expression by its binding, and supply
+the original primitive value at every resolved original direct call. Preserve existing
+parameter and argument order, lexical identity and observable evaluation.
+
+The first slice covers primitive numeric, string, boolean, null and bigint literals,
+no-substitution templates and parentheses. Operators are numeric unary plus/minus,
+bigint unary minus, primitive logical not, finite numeric arithmetic, string-to-string
+addition, and logical/nullish operators whose operands are both supported constants.
+Binary bigint arithmetic, comparisons, bitwise and conditional operators are refused.
+Limit selections to 65,536 UTF-16 units, 256 evaluated nodes and 64 evaluator levels.
+Evaluate only validated AST constants; never execute supplied source text. Refuse scope-dependent
+identifiers, mutable reads, calls, property access, allocation, assignments, throwing
+or unrepresentable results, contextual typing conflicts and unsupported syntax.
+No default parameter, guessed any type, caller-parameter substitution or automatic
+replacement of duplicate expressions is introduced.
+
+Reuse direct-call signature coverage through static named imports and explicit named
+re-export aliases, including local/nested functions and recursion. Inherit all unsupported
+target/reference and incomplete-coverage refusals. Require an available name with no
+capture of existing bindings or references. Mandatory virtual type proof remains active
+with force or additional project verification disabled; suppressed diagnostics cannot
+authorize the transformation. A refused operation exposes no applicable subset.
+
+CLI and library apply by default; MCP previews by default. Exact previews create no
+source writes or applied history. Recheck selected source, callers, type context,
+configuration, membership, resolution and physical paths before the first write.
+Preserve shared worktree, diagnostics, exception recovery, opt-in journal and guarded
+undo policies. Enabled recovery restores every changed file; forced dirty-worktree
+failures retain edits and report disabled rollback truthfully. No workspace expansion,
+dependency, remote service, telemetry or package release is introduced.
+
+**Source**
+
+SRC-049 — https://github.com/mherod/resect/issues/291
+
+## Parameter introduction lifecycle
+
+**Scenario IDs**
+
+IPAR-001, IPAR-002, IPAR-003, IPAR-004, IPAR-005, IPAR-006, IPAR-007,
+IPAR-008, IPAR-009, IPAR-010, IPAR-011, IPAR-012, IPAR-013, IPAR-014, IPAR-015
+
+**Reason or decision**
+
+Exact selection and typed preview precede complete application. Invalid expressions,
+unsupported coverage, capture and stale inputs refuse before writes. Opt-in successful
+history, guarded undo and the existing clean/forced-dirty recovery policies remain
+explicit; DR-021.
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -476,6 +535,8 @@ Statement extraction rejects an empty range and supports a range with no escapin
 EFUN-001, EFUN-005.
 Signature changes permit a safe empty final parameter list and identity mappings;
 SIG-003, SIG-006 and DR-020.
+Parameter introduction rejects empty ranges and can update a supported function with no calls;
+IPAR-003, IPAR-006 and DR-021.
 
 ## concern-10
 
@@ -501,6 +562,8 @@ Statement extraction refuses unsafe selection or data flow and preserves the est
 enabled-recovery and forced-dirty outcomes; EFUN-005, EFUN-006, EFUN-011, EFUN-012.
 Signature changes preserve complete-coverage, evaluation and recovery boundaries;
 SIG-006, SIG-007, SIG-008, SIG-013, SIG-014.
+Parameter introduction preserves the same refusal and recovery boundaries;
+IPAR-005, IPAR-006, IPAR-007, IPAR-012, IPAR-013.
 
 ## concern-11
 
@@ -535,3 +598,4 @@ EXPC-010.
 Declaration movement also rechecks destination absence, ancestry and package scope; MDEC-013.
 Signature changes recheck source, type, configuration, membership, resolution and
 affected physical paths before their first write; SIG-011.
+Parameter introduction rechecks the selected expression and the same complete input proof; IPAR-010.

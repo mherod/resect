@@ -3,6 +3,7 @@ import type {
 	PositionalDescriptor,
 } from "./command-descriptor.ts";
 import { MODULE_MUTATION_OPTIONS } from "./module-mutation-options.ts";
+import { rangeSelectionOptions } from "./range-selection-options.ts";
 
 export const EXTRACT_FUNCTION_POSITIONALS = [
 	{
@@ -24,47 +25,11 @@ export const EXTRACT_FUNCTION_POSITIONALS = [
 ] as const satisfies readonly PositionalDescriptor[];
 
 export const EXTRACT_FUNCTION_OPTIONS = [
-	{
-		name: "start",
-		key: "start",
-		type: "number",
-		integer: true,
-		min: 0,
-		cliRequired: {
-			message: "Error: extract-function requires --start",
-			usageCommand: "extract-function",
-		},
-		cliHelp: {
-			description:
-				"Required zero-based UTF-16 start of complete selected statements",
-		},
-		mcp: {
-			required: true,
-			description:
-				"Zero-based UTF-16 start of the complete statement selection",
-			applyNumericConstraints: true,
-		},
-	},
-	{
-		name: "end",
-		key: "end",
-		type: "number",
-		integer: true,
-		min: 0,
-		cliRequired: {
-			message: "Error: extract-function requires --end",
-			usageCommand: "extract-function",
-		},
-		cliHelp: {
-			description:
-				"Required exclusive UTF-16 end of complete selected statements",
-		},
-		mcp: {
-			required: true,
-			description: "Exclusive UTF-16 end of the complete statement selection",
-			applyNumericConstraints: true,
-		},
-	},
+	...rangeSelectionOptions(
+		"extract-function",
+		"complete selected statements",
+		"complete statement selection"
+	),
 	...MODULE_MUTATION_OPTIONS,
 	{
 		name: "workspace",

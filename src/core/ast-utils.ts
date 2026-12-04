@@ -9,6 +9,30 @@ import ts from "typescript";
 
 export { default } from "typescript";
 
+/** Collect comment tokens without mistaking strings for source comments. */
+export function sourceComments(text: string): string[] {
+	const scanner = ts.createScanner(
+		ts.ScriptTarget.Latest,
+		false,
+		ts.LanguageVariant.Standard,
+		text
+	);
+	const result: string[] = [];
+	for (
+		let token = scanner.scan();
+		token !== ts.SyntaxKind.EndOfFileToken;
+		token = scanner.scan()
+	) {
+		if (
+			token === ts.SyntaxKind.SingleLineCommentTrivia ||
+			token === ts.SyntaxKind.MultiLineCommentTrivia
+		) {
+			result.push(scanner.getTokenText());
+		}
+	}
+	return result;
+}
+
 /** An ECMAScript IdentifierName, including keywords allowed as export names. */
 export function isIdentifierName(name: string): boolean {
 	const scanner = ts.createScanner(

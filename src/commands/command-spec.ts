@@ -60,6 +60,10 @@ import {
 	EXTRACT_FUNCTION_OPTIONS,
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "./extract-function-descriptors.ts";
+import {
+	INTRODUCE_PARAMETER_OPTIONS,
+	INTRODUCE_PARAMETER_POSITIONALS,
+} from "./introduce-parameter-descriptors.ts";
 import { withWorkspaceRebuildGuidance } from "./mcp-descriptions.ts";
 import {
 	MOVE_DECLARATION_OPTIONS,
@@ -707,6 +711,49 @@ Examples:
 `,
 		mcpDescription:
 			"Change a position-selected named TypeScript function's simple required parameters and every resolved direct call in one project. Explicit ordered parameters retain original from indices, optionally rename bindings, omit only unused parameters, or append name/type/arguments with exactly one primitive literal per original file/callee position. Preserves retained types, binding identity and evaluation order. Refuses unsafe effects, incomplete coverage, escaping values, unsupported syntax/consumers, stale inputs and capture even with force. Reports changedSignature, original calls/count, exact edits, refusals and recovery. CLI/library apply by default; MCP defaults dryRun:true and verify:true. Journal/undo is opt-in; workspace expansion is unsupported.",
+	},
+	{
+		name: "introduce-parameter",
+		usage: "<file> <name> --start <offset> --end <offset>",
+		summary:
+			"Turn one constant expression into a typed parameter and update direct calls",
+		options: INTRODUCE_PARAMETER_OPTIONS,
+		positionals: INTRODUCE_PARAMETER_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} introduce-parameter <file> <name> --start <offset> --end <offset> [options]
+
+Replace exactly one constant expression in a named TypeScript function body with
+a new typed parameter. Append its original value to every resolved direct call.
+Offsets are zero-based UTF-16; end is exclusive. Duplicate expressions stay unchanged.
+
+Arguments:
+  file       TypeScript module in the selected project
+  name       Available parameter identifier without binding capture
+
+Options:
+${toCliHelpOptions(INTRODUCE_PARAMETER_OPTIONS)}
+
+Supported constants:
+  Number, string, boolean, null and bigint literals; plain templates; parentheses.
+  Numeric unary +/-, bigint unary -, primitive !, finite numeric + - * / % **,
+  string addition, and && || ?? with both operands supported constants.
+  At most 65,536 UTF-16 units, 256 evaluated nodes and 64 evaluator levels.
+
+Safety:
+  Preserves existing argument order/effects; supports named aliases and recursion.
+  Refuses scope reads, calls, allocation, throwing/non-finite results, unsupported
+  operators, invalid ranges, class/enum/template/property/type/directive roles,
+  capture and stale inputs. Inherits change-signature target and complete-call
+  coverage limits. The original and transformed context must typecheck, even with
+  --no-verify or --force. CLI/library apply by default; MCP previews. Verification
+  and journal/undo retain the shared worktree/recovery policy.
+  Workspace expansion is unsupported.
+
+Example:
+  ${CLI_NAME} introduce-parameter src/discount.ts rate --start 67 --end 70 --dry-run --json
+`,
+		mcpDescription:
+			"Introduce one typed required parameter from exactly one supported primitive constant expression in a named TypeScript function body and supply its original value at every resolved direct call. Requires file, available name and zero-based UTF-16 start/exclusive-end offsets. Preserves comments, existing argument order/effects and duplicate expressions; supports named aliases, nested functions and recursion. Closed AST evaluation never executes source. Refuses scope/effects/allocation, unsupported operators/roles/targets/calls, capture, invalid typing and stale inputs even with force or additional verification disabled. Limits: 65,536 selected UTF-16 units, 256 constant nodes and 64 evaluator levels. Reports introducedParameter, original calls/count, exact edits, structured refusal, diagnostics and recovery. Defaults dryRun:true and verify:true; journal/undo opt-in. Workspace expansion is unsupported.",
 	},
 	{
 		name: "undo",

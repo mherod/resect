@@ -184,6 +184,16 @@ export type {
 	InlineRewrite,
 } from "./commands/inline.ts";
 export { inlineBarrel, inlineCommand } from "./commands/inline.ts";
+export type {
+	IntroduceParameterExecutionContext,
+	IntroduceParameterOptions,
+	IntroduceParameterResult,
+} from "./commands/introduce-parameter.ts";
+export {
+	executeIntroduceParameter,
+	introduceParameterCommand,
+	serializeIntroduceParameterOutcome,
+} from "./commands/introduce-parameter.ts";
 // ── Commands: mock-cleanup ─────────────────────────────────────────
 export {
 	applyMockCleanup,

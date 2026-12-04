@@ -25,6 +25,14 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Parameter introduction**: `introduce-parameter <file> <name> --start
+  <offset> --end <offset>` turns one selected constant expression into a typed
+  required parameter and supplies its original value at every resolved direct
+  call. Preserves comments, other occurrences, existing argument effects and
+  recursive calls. Scope-dependent expressions, unsafe contexts, incomplete
+  coverage and binding capture refuse before writes. CLI, MCP and library share
+  exact previews, verification/recovery and opt-in journal/undo. (#291)
+
 - **Direct-call signature changes**: `change-signature <file> --position
   <offset> --parameters <json>` renames, reorders and removes supported required
   parameters, or appends typed parameters with explicit literal arguments at

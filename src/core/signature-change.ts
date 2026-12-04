@@ -8,6 +8,10 @@ import type {
 	ModuleMutationRefusal,
 } from "./module-mutation-inventory.ts";
 import { outsideModuleInputs } from "./module-mutation-inventory.ts";
+import {
+	type ParameterIntroductionSelection,
+	selectParameterIntroduction,
+} from "./parameter-introduction.ts";
 import { normalizePath } from "./resolver.ts";
 import {
 	analyzeSignatureBinding,
@@ -32,6 +36,7 @@ import { applyTextChanges, hashPlannedContent } from "./text-changes.ts";
 
 export interface SignatureChangePlan {
 	target?: SignatureTarget;
+	introduction?: ParameterIntroductionSelection;
 	parameters?: SignatureParameter[];
 	calls: SignatureCallPlan[];
 	contents: Map<string, string>;
@@ -165,11 +170,14 @@ function validateTypedChanges(
 	}));
 }
 
+type SignatureOperation =
+	| { kind: "change"; position: number; parameters: unknown }
+	| { kind: "introduce"; name: string; start: number; end: number };
+
 /** Complete original module identities drive every call; no AST survives one file scan. */
-export async function planSignatureChange(
+export async function planSignatureOperation(
 	file: string,
-	position: number,
-	value: unknown,
+	operation: SignatureOperation,
 	inventory: ModuleMutationInventory,
 	project: ProjectConfig
 ): Promise<SignatureChangePlan> {
@@ -244,8 +252,24 @@ export async function planSignatureChange(
 		}
 	};
 	try {
-		const parameters = parseSignatureParameters(value);
-		result.parameters = parameters;
+		let parameters =
+			operation.kind === "change"
+				? parseSignatureParameters(operation.parameters)
+				: undefined;
+		let position: number;
+		if (operation.kind === "introduce") {
+			result.introduction = selectParameterIntroduction(
+				file,
+				await read(file),
+				operation.name,
+				operation.start,
+				operation.end
+			);
+			position = result.introduction.position;
+		} else {
+			position = operation.position;
+			result.parameters = parameters;
+		}
 		await binding(file, position, true);
 		result.errors.push(...outsideModuleInputs(inventory));
 		for (const identity of queue) {
@@ -297,6 +321,25 @@ export async function planSignatureChange(
 		if (!result.target || result.errors.length > 0) {
 			return result;
 		}
+		if (result.introduction) {
+			const selected = result.introduction;
+			parameters = parseSignatureParameters([
+				...result.target.parameters.map((_, from) => ({ from })),
+				{
+					name: selected.name,
+					type: selected.type,
+					arguments: result.calls.map((call) => ({
+						file: call.file,
+						position: call.position,
+						value: selected.value,
+					})),
+				},
+			]);
+			result.parameters = parameters;
+		}
+		if (!parameters) {
+			throw new Error("A complete signature mapping is required.");
+		}
 		validateMapping(result.target, parameters);
 		const values = suppliedArguments(parameters, result.calls, project.rootDir);
 		const affected = new Set([file, ...result.calls.map((call) => call.file)]);
@@ -317,7 +360,8 @@ export async function planSignatureChange(
 							result.target,
 							parameters,
 							changes,
-							project.compilerOptions
+							project.compilerOptions,
+							result.introduction
 						)
 					: applyTextChanges(content, changes)
 			);

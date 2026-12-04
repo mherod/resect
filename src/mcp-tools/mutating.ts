@@ -44,6 +44,10 @@ import {
 } from "../commands/extract-function.ts";
 import { inlineBarrel, isInlinePlanBlocked } from "../commands/inline.ts";
 import {
+	executeIntroduceParameter,
+	serializeIntroduceParameterOutcome,
+} from "../commands/introduce-parameter.ts";
+import {
 	moveModuleWithRecovery,
 	rollbackTransformMove,
 } from "../commands/move-apply.ts";
@@ -400,6 +404,11 @@ export const extractFunctionTool = createModuleMutationTool(
 export const changeSignatureTool = createModuleMutationTool(
 	executeChangeSignature,
 	serializeChangeSignatureOutcome
+);
+
+export const introduceParameterTool = createModuleMutationTool(
+	executeIntroduceParameter,
+	serializeIntroduceParameterOutcome
 );
 
 export async function aliasTool(args: {

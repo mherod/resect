@@ -29,6 +29,8 @@ import { extractFunctionCommand } from "./extract-function.ts";
 import { EXTRACT_FUNCTION_OPTIONS } from "./extract-function-descriptors.ts";
 import { findCommand } from "./find.ts";
 import { inlineCommand } from "./inline.ts";
+import { introduceParameterCommand } from "./introduce-parameter.ts";
+import { INTRODUCE_PARAMETER_OPTIONS } from "./introduce-parameter-descriptors.ts";
 import { mockCleanupCommand } from "./mock-cleanup.ts";
 import { moveCommand } from "./move.ts";
 import { moveBatchCommand } from "./move-batch.ts";
@@ -292,6 +294,25 @@ export const COMMANDS: CommandDef[] = [
 				values
 			);
 			await changeSignatureCommand({ ...options, file, verify: !noVerify });
+		},
+	},
+	{
+		name: "introduce-parameter",
+		helpText: cliHelp("introduce-parameter"),
+		options: INTRODUCE_PARAMETER_OPTIONS.map((option) => option.name),
+		run: async ([file, name], values) => {
+			requireArg("introduce-parameter", "<file>", file);
+			requireArg("introduce-parameter", "<name>", name);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				INTRODUCE_PARAMETER_OPTIONS,
+				values
+			);
+			await introduceParameterCommand({
+				...options,
+				file,
+				name,
+				verify: !noVerify,
+			});
 		},
 	},
 	{

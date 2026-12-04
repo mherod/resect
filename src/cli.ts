@@ -54,8 +54,8 @@ Options:
   --journal         Record the applied operation for a later resect undo
   -p, --project     Path to project directory or tsconfig.json
   --position <offset>  Select a rename binding by zero-based UTF-16 offset
-  --start <offset>     Start of a complete UTF-16 statement selection (extract-function)
-  --end <offset>       Exclusive end of the statement selection (extract-function)
+  --start <offset>     Start of a complete UTF-16 statement or expression selection
+  --end <offset>       Exclusive end of the selected statements or expression
   --parameters <json>  Explicit final parameter mapping (change-signature)
   --propagate       Rename unaliased consumers and named re-export chains
   -t, --type        Filter type for find command (file, export, all)

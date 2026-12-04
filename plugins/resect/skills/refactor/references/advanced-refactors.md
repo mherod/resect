@@ -258,6 +258,38 @@ prevent mandatory virtual type proof; `noCheck`, `verify:false` and force cannot
 disable that proof. Shared stale-input, verification/recovery and journal/undo
 policies apply. MCP previews by default; CLI and library apply by default.
 
+## Introduce a parameter from a constant
+
+`introduce-parameter` takes `file`, an available parameter `name`, and UTF-16
+half-open `start`/`end` offsets covering exactly one expression in a named
+function body. Review the inferred primitive `type` and original `value` in
+`introducedParameter`, every original call identity, exact edits and refusals.
+Only the selected occurrence changes; direct callers receive its original value.
+
+```json mcp-call
+{
+  "name": "introduce-parameter",
+  "arguments": {
+    "file": "/repo/src/discount.ts",
+    "name": "rate",
+    "start": 67,
+    "end": 70,
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+Compute offsets from current source. This slice supports primitive literals and
+bounded closed arithmetic/logical constants, including plain templates, negative
+zero and bigint literals. It never executes source to obtain a value. Reads,
+calls, allocations, unsupported operators/roles, capture and incomplete direct
+call coverage refuse. Do not fabricate caller substitutions or bypass a refusal
+with force. The signature command's mandatory type proof and shared mutation,
+verification/recovery and optional history policies apply. MCP previews by
+default; CLI and library apply by default.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to

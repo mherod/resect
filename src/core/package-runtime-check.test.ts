@@ -255,25 +255,24 @@ test("discovers wildcard subpaths across formats and honors exact and null exclu
 	expect((await checkPackageRuntime(manifest)).success).toBe(true);
 });
 
-test("rejects early exits, hangs, and unbounded output while evaluating package entrypoints", async () => {
+test("rejects early exits and unbounded output while evaluating package entrypoints", async () => {
 	const directory = await makePackage(
 		{
 			name: "fixture-load-exits",
 			exports: {
 				"./exit": { require: "./exit.cjs" },
-				"./hang": { require: "./hang.cjs" },
 				"./flood": { require: "./flood.cjs" },
 			},
 		},
 		{
 			"exit.cjs": "process.exit(0);",
-			"hang.cjs": "while (true) {}",
 			"flood.cjs": 'console.log("x".repeat(100000));',
 		}
 	);
+	// Use the normal startup budget when testing completion/output safeguards.
+	// A timeout before Node starts does not exercise either assertion below.
 	const report = await checkPackageRuntime(
-		await loadPackageExportManifest(directory),
-		{ timeoutMs: 1000 }
+		await loadPackageExportManifest(directory)
 	);
 	expect(report.success).toBe(false);
 	expect(report.checks).toEqual([
@@ -283,14 +282,29 @@ test("rejects early exits, hangs, and unbounded output while evaluating package 
 			reason: expect.stringContaining("before confirming"),
 		}),
 		expect.objectContaining({
-			subpath: "./hang",
-			status: "failed",
-			reason: expect.stringContaining("timed out"),
-		}),
-		expect.objectContaining({
 			subpath: "./flood",
 			status: "failed",
+			resolved: "flood.cjs",
 			reason: expect.stringContaining("output limit"),
+		}),
+	]);
+});
+
+test("times out a hanging package entrypoint with the requested deadline", async () => {
+	const directory = await makePackage(
+		{ name: "fixture-load-hangs", exports: { ".": { require: "./hang.cjs" } } },
+		{ "hang.cjs": "while (true) {}" }
+	);
+	const report = await checkPackageRuntime(
+		await loadPackageExportManifest(directory),
+		{ timeoutMs: 1000 }
+	);
+	expect(report.success).toBe(false);
+	expect(report.checks).toEqual([
+		expect.objectContaining({
+			subpath: ".",
+			status: "failed",
+			reason: expect.stringContaining("timed out"),
 		}),
 	]);
 });

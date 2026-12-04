@@ -20,10 +20,8 @@ import {
 } from "./commands/change-signature-test-helpers.ts";
 import type { CommandDescriptor } from "./commands/command-descriptor.ts";
 import { COMMAND_SPECS, cliHelp } from "./commands/command-spec.ts";
-import {
-	EXTRACTION_SOURCE,
-	makeFunctionExtractionFixture,
-} from "./commands/extract-function-test-helpers.ts";
+import { makeFunctionExtractionFixture } from "./commands/extract-function-test-helpers.ts";
+import { makeParameterIntroductionFixture } from "./commands/introduce-parameter-test-helpers.ts";
 import { MCP_DESCRIPTIONS } from "./commands/mcp-descriptions.ts";
 import {
 	MOVE_MCP_OPTION_DESCRIPTORS,
@@ -922,41 +920,47 @@ test("[BDD:SIG-006,SIG-010] registered signature schema rejects malformed nested
 	);
 });
 
-test("[BDD:EFUN-005,EFUN-008] registered statement extraction requires numeric bounds and defaults to preview", async () => {
-	const schema = z.object(registeredSchema("extract-function"));
-	const { fixture, options } = await makeFunctionExtractionFixture();
-	for (const key of ["start", "end"]) {
-		for (const value of [
-			undefined,
-			-1,
-			1.5,
-			Number.NaN,
-			Number.POSITIVE_INFINITY,
-			"16",
-		]) {
-			expect(schema.safeParse({ ...options, [key]: value }).success).toBe(
-				false
-			);
+for (const [command, makeRangeFixture] of [
+	["extract-function", makeFunctionExtractionFixture],
+	["introduce-parameter", makeParameterIntroductionFixture],
+] as const) {
+	test(`[BDD:EFUN-005,EFUN-008,IPAR-006,IPAR-009] registered ${command} requires numeric bounds and defaults to preview`, async () => {
+		const schema = z.object(registeredSchema(command));
+		const { fixture, options } = await makeRangeFixture();
+		const before = await Bun.file(options.file).text();
+		for (const key of ["start", "end"]) {
+			for (const value of [
+				undefined,
+				-1,
+				1.5,
+				Number.NaN,
+				Number.POSITIVE_INFINITY,
+				"16",
+			]) {
+				expect(schema.safeParse({ ...options, [key]: value }).success).toBe(
+					false
+				);
+			}
+			expect(schema.safeParse({ ...options, [key]: 0 }).success).toBe(true);
 		}
-		expect(schema.safeParse({ ...options, [key]: 0 }).success).toBe(true);
-	}
-	const handler = REGISTERED_HANDLERS.get("extract-function");
-	if (!handler) {
-		throw new Error("Missing extract-function handler");
-	}
-	const report = parseMcpTextPayload<{
-		success: boolean;
-		dryRun: boolean;
-		edits: unknown[];
-	}>(await handler(schema.parse({ ...options, journal: true })));
-	expect(report.success).toBe(true);
-	expect(report.dryRun).toBe(true);
-	expect(report.edits.length).toBeGreaterThan(0);
-	expect(await Bun.file(options.file).text()).toBe(EXTRACTION_SOURCE);
-	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
-		false
-	);
-});
+		const handler = REGISTERED_HANDLERS.get(command);
+		if (!handler) {
+			throw new Error(`Missing ${command} handler`);
+		}
+		const report = parseMcpTextPayload<{
+			success: boolean;
+			dryRun: boolean;
+			edits: unknown[];
+		}>(await handler(schema.parse({ ...options, journal: true })));
+		expect(report.success).toBe(true);
+		expect(report.dryRun).toBe(true);
+		expect(report.edits.length).toBeGreaterThan(0);
+		expect(await Bun.file(options.file).text()).toBe(before);
+		expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+			false
+		);
+	});
+}
 
 test("[BDD:MDEC-006,MDEC-012] registered declaration movement requires a valid position and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("move-declaration"));
