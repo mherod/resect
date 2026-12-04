@@ -32,6 +32,13 @@ All notable user-facing changes to this project are documented here.
   CLI, MCP and library share exact previews, one recovery transaction and an
   optional history entry. Undo preserves casing and refuses unrecorded additions.
 
+- **Private member rename**: position-based `rename` now handles hash-private and
+  TypeScript-private fields and implemented methods, including static accesses
+  and nested closures. Complete symbol and collision proof preserves unrelated
+  classes and keys; unsupported reflection, declarations and stale inputs refuse
+  before writes. CLI, MCP and library share exact previews, recovery and optional
+  journal/undo. (#297)
+
 - **Explicit declaration deletion**: `delete-declaration <file> --position <offset>`
   removes one proven-unused private top-level function, type alias or interface.
   Reports exact removed text, source coverage, references and entrypoint protection;

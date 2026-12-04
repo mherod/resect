@@ -244,6 +244,13 @@ For case-only file renames on macOS/APFS, call `safeCaseRename()` for the two-st
 
 ## Rename AST extensions
 
+`rename-private.ts` extends the existing position route through the shared module
+inventory and compact plan composer. Keep ordinary lexical rename on its bounded
+file-only path. Private plans observe complete project membership, compiler inputs
+and physical paths, then use the existing rename worker, executor and journal.
+DO retain the full input proof even when only one declaration file is edited;
+an unchanged consumer or new source can invalidate private-member coverage.
+
 Propagation is opt-in through `executeRename({ propagate: true, ... })` and cannot
 combine with position or workspace scope. Keep complete module coverage in
 `core/module-mutation-inventory.ts`; original export identities and propagation

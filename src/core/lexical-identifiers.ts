@@ -4,12 +4,27 @@ import { parentOf } from "./source-file.ts";
 export function identifierAt(
 	source: ts.SourceFile,
 	position: number
-): ts.Identifier | undefined {
-	const visit = (node: ts.Node): ts.Identifier | undefined => {
+): ts.Identifier | undefined;
+export function identifierAt(
+	source: ts.SourceFile,
+	position: number,
+	includePrivate: true
+): ts.Identifier | ts.PrivateIdentifier | undefined;
+export function identifierAt(
+	source: ts.SourceFile,
+	position: number,
+	includePrivate = false
+): ts.Identifier | ts.PrivateIdentifier | undefined {
+	const visit = (
+		node: ts.Node
+	): ts.Identifier | ts.PrivateIdentifier | undefined => {
 		if (position < node.getStart(source) || position >= node.getEnd()) {
 			return undefined;
 		}
-		return ts.isIdentifier(node) ? node : ts.forEachChild(node, visit);
+		return ts.isIdentifier(node) ||
+			(includePrivate && ts.isPrivateIdentifier(node))
+			? node
+			: ts.forEachChild(node, visit);
 	};
 	return visit(source);
 }

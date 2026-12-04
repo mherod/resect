@@ -13,6 +13,20 @@ export interface FileSystemObservation {
 
 export interface FileSystemProof {
 	observations: FileSystemObservation[];
+	singleLinkFiles?: string[];
+}
+
+/** A content rewrite must not mutate an untracked hard-link alias. */
+export async function assertSingleLinkSource(file: string): Promise<void> {
+	const state = await lstat(file);
+	if (state.nlink > 1) {
+		throw new Error(`Hard-linked source files are unsupported: ${file}`);
+	}
+	if (!state.isFile() || state.nlink !== 1) {
+		throw new Error(
+			`A source rewrite requires one regular, unlinked file: ${file}`
+		);
+	}
 }
 
 /** Observe every nearest-package probe, including absent manifests, so a new
@@ -157,6 +171,17 @@ export async function observeFileSystem(
 export async function validateFileSystemProof(
 	proof: FileSystemProof
 ): Promise<ModuleMutationRefusal | undefined> {
+	for (const file of proof.singleLinkFiles ?? []) {
+		try {
+			await assertSingleLinkSource(file);
+		} catch {
+			return {
+				file,
+				code: "StaleSource",
+				message: "A source acquired an unsafe physical alias after planning.",
+			};
+		}
+	}
 	for (const expected of proof.observations) {
 		try {
 			const actual = await observeFileSystem(

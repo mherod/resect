@@ -101,11 +101,30 @@ export function createTypeAwareLanguageService(
 	);
 }
 
+/** Private-member proof must observe every selected project root, including
+ * files that do not import the declaration. The caller still owns disposal. */
+export function createProjectLanguageService(
+	filePath: string,
+	content: string,
+	compilerOptions: ts.CompilerOptions,
+	currentDirectory: string,
+	rootFiles: readonly string[]
+) {
+	return createSnapshotLanguageService(
+		filePath,
+		content,
+		{ ...compilerOptions, noCheck: false, checkJs: true },
+		currentDirectory,
+		rootFiles
+	);
+}
+
 function createSnapshotLanguageService(
 	filePath: string,
 	content: string,
 	options: ts.CompilerOptions,
-	typedDirectory?: string
+	typedDirectory?: string,
+	rootFiles: readonly string[] = [filePath]
 ) {
 	let snapshot = ts.ScriptSnapshot.fromString(content);
 	let version = 0;
@@ -165,7 +184,7 @@ function createSnapshotLanguageService(
 	}
 	const service = ts.createLanguageService({
 		getCompilationSettings: () => options,
-		getScriptFileNames: () => [filePath],
+		getScriptFileNames: () => [...rootFiles],
 		getScriptVersion: (file) =>
 			file === filePath || overlays.has(file) ? String(version) : "0",
 		getScriptSnapshot(file) {

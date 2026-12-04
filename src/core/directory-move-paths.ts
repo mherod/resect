@@ -1,9 +1,10 @@
-import { lstat, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import type { ProjectConfig } from "../types.ts";
 import { TS_JS_EXTENSIONS } from "./constants.ts";
 import { isSameDirectoryCaseOnlyRename } from "./filesystem-case.ts";
 import {
+	assertSingleLinkSource,
 	createFileSystemObserver,
 	type FileSystemObservation,
 	type FileSystemProof,
@@ -53,14 +54,6 @@ const FORBIDDEN_SEGMENTS = new Set([
 ]);
 const CONFIGURATION_NAME = /^(?:ts|js)config(?:\.[^/]+)?\.json$/u;
 
-export async function assertDirectorySourceUnlinked(
-	file: string
-): Promise<void> {
-	if ((await lstat(file)).nlink > 1) {
-		throw new Error(`Hard-linked source files are unsupported: ${file}`);
-	}
-}
-
 /** Inventory real entries without following links. Empty directories are part
  * of the operation and of the later freshness/undo check. */
 export async function inspectDirectoryTree(
@@ -78,7 +71,7 @@ export async function inspectDirectoryTree(
 		}
 		entries.push({ path: relative, kind: state.kind });
 		if (state.kind === "file") {
-			await assertDirectorySourceUnlinked(file);
+			await assertSingleLinkSource(file);
 		} else {
 			for (const name of (await readdir(file)).sort()) {
 				await visit(path.join(relative, name));

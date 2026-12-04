@@ -680,6 +680,68 @@ Expand only with equivalent path, reference, history and recovery evidence.
 | Concurrent input change | DIRM-010 | Recheck the complete inventory before the first write; no cross-process lock. |
 | Time-driven transition | N/A — no scheduled transition | Decision: DR-025 |
 
+## DR-026
+
+Source: SRC-054. Extend the established position-based rename contract to encapsulated class members.
+
+Extend existing `rename <file> <oldName> <newName> --position <offset>` rather than
+add another command, option, public/protected property mode or structural rename.
+CLI/library apply by default; MCP previews. Keep legacy exported, lexical and
+propagation modes compatible. Position can select a supported private declaration
+or an access that resolves to it in the selected source. Hash-private names retain
+their leading `#`; TypeScript `private` names remain ordinary identifier names.
+The old name must match exactly and changing privacy syntax is not a rename.
+
+Support exactly one concrete class field or implemented method, instance or static,
+declared in the selected project source, including class expressions, nested classes
+and closures. Resolve compiler symbol identity; change every supported direct access
+to that symbol and preserve different classes, object keys, lexical bindings,
+comments and strings. Reject field/method/accessor collisions and capture by a nested
+private name. Do not infer symbol identity from matching text.
+
+Refuse public/protected members, parameter properties, accessors, ambient/abstract
+members, overloads/merging, decorators and inherited/override target shapes in this
+slice. Refuse computed or string-key access that may address a TypeScript private
+member, relevant reflection, unresolved/dynamic ambiguity and incomplete source or
+compiler context; unknown receiver types cannot establish disjointness. A hash-private
+member remains distinct from string properties because those cannot address it.
+Force and disabling optional project verification never bypass mandatory proof.
+
+Reuse the position target/result contract and TypeScript rename locations. The private
+planner uses a disposable language-service snapshot over the selected project's roots
+to prove complete compiler references; its host/read/probe ownership belongs beside
+the existing snapshot language-service factory. Dispose all compiler objects before
+returning plain edits/input proofs. Large requests remain in the existing mutation
+worker. Keep ordinary lexical mode's selected-file-only cost unchanged.
+
+Reuse complete module inventory, configuration/physical/compiler input freshness and
+the shared mutation executor. Validate post-rename identities and diagnostics before
+any real write. Track additions/removals and stale source/configuration/consumer state;
+return one full refusal instead of accepting a partial compiler rename.
+
+Use existing exact dry-run edits, one worktree/verification transaction, optional journal
+and undo, exception/verification recovery and forced-dirty policy. Successful no-ops
+create no history. Refusal, preview and full rollback create no applied history. Undo
+retains later-edit guards and unrelated bytes. CLI/MCP/library share options/outcomes.
+
+No public structural property renaming, cross-workspace mode, override hierarchy
+migration, reflective-string rewriting, React naming conventions, dependencies,
+service, account, publication or new cross-process lock.
+
+
+## Private member rename lifecycle
+
+| Phase | Scenarios | Boundary |
+|---|---|---|
+| Entry and successful apply | PMEM-001–004 | One selected member and all supported symbol references change together. |
+| Passive preview and alternatives | PMEM-009, PMEM-018 | Exact edits are observable without mutation; legacy modes remain available. |
+| Invalid or illegal attempt | PMEM-005–008, PMEM-011 | Invalid names, unsupported members, incomplete coverage and unsafe worktrees refuse. |
+| Failure and interruption | PMEM-010, PMEM-012, PMEM-013 | Freshness and recovery preserve established user-work boundaries. |
+| Recorded side effect and re-entry | PMEM-014, PMEM-015 | One successful changed operation is journaled when opted in. |
+| Reversibility and later-edit conflict | PMEM-016, PMEM-017 | Existing undo restores recorded edits or preserves conflicting changes. |
+| Concurrent input change | PMEM-010 | Recheck source/configuration/compiler inputs before writes; no lock is promised. |
+| Time-driven transition | N/A — no scheduled transition | Decision: DR-026 |
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -775,6 +837,7 @@ ETYP-005 and DR-022.
 Constant extraction refuses empty/partial ranges, unsupported statement owners and unavailable names;
 LCON-005, LCON-006 and DR-023.
 Declaration deletion refuses absent/ambiguous positions and unsupported targets; DDEL-005 and DR-024.
+Private member rename refuses absent/mismatched selections, unsupported declarations and incomplete references; PMEM-005–008 and DR-026.
 Directory relocation refuses unsafe paths, unsupported tree contents and incomplete coverage; DIRM-003–006, DIRM-019 and DR-025.
 
 ## concern-10

@@ -312,6 +312,16 @@ Reference: [VS Code measurements and provenance](../../.memory/MEMORY.md).
 
 ### Reuse parsed programs
 
+`private-member-rename.ts` requires one invocation-owned project-root snapshot
+through `source-file.ts`, because private property coverage includes roots that
+do not import the declaration. Dispose it before returning compact edits and
+proofs. Keep target/reflection policy in `private-member-target.ts` and compare
+all before/after declaration identities through `private-member-identities.ts`;
+a green typecheck alone cannot prove that nested private names avoided capture.
+Ordinary private keys remain reflectable through widened types and containers;
+check call, constructor and tagged-template arguments before accepting coverage.
+`text-changes.ts` owns shared token position mapping for lexical and member rename.
+
 Use `withSourceFile(program, filePath, callback, fallback)` inside loops. The file-path overload rereads and reparses every call.
 
 ```typescript

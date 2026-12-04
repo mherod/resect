@@ -21,8 +21,11 @@ afterEach(() => {
 	setRuntime(bunRuntime);
 });
 
-async function renameFixture(git = false) {
-	const source = "export function total(count: number) { return { count }; }\n";
+async function renameFixture(git = false, privateMember = false) {
+	const source = privateMember
+		? "export class Box { #count = 1; read() { return this.#count; } }\n"
+		: "export function total(count: number) { return { count }; }\n";
+	const oldName = privateMember ? "#count" : "count";
 	const fixture = await makeProject({
 		name: "lexical-rename-execution",
 		files: { "value.ts": source, "keep.txt": "unrelated" },
@@ -36,9 +39,9 @@ async function renameFixture(git = false) {
 		project: loadProject(fixture.path("tsconfig.json")),
 		options: {
 			file: fixture.path("value.ts"),
-			oldName: "count",
-			newName: "amount",
-			position: source.indexOf("count"),
+			oldName,
+			newName: privateMember ? "#amount" : "amount",
+			position: source.indexOf(oldName),
 			verify: false,
 		},
 	};
@@ -288,103 +291,127 @@ test("[BDD:REN-004] force never bypasses binding conflicts on any surface", asyn
 	expect((await readOperationJournal(fixture.dir)).entries).toEqual([]);
 });
 
-test("local rename journals its complete scope and undo preserves later-edit checks", async () => {
-	const { fixture, source, project, options } = await renameFixture(true);
-	const applied = await executeRename({ ...options, journal: true }, project);
-	expect(applied.success).toBe(true);
-	expect(applied.journalEntry?.args.position).toBe(options.position);
-	expect(applied.journalEntry?.modifiedFiles.map((file) => file.path)).toEqual([
-		"value.ts",
-	]);
-	const renamed = await Bun.file(options.file).text();
-	const later = `${renamed}// later user edit\n`;
-	await Bun.write(options.file, later);
-	const undoFailure: unknown = await undoJournalOperation(fixture.dir, {
-		id: applied.journalEntry?.id,
-	}).catch((error: unknown) => error);
-	expect(undoFailure).toBeInstanceOf(Error);
-	expect(await Bun.file(options.file).text()).toBe(later);
-	await Bun.write(options.file, renamed);
-	await undoJournalOperation(fixture.dir, { id: applied.journalEntry?.id });
-	expect(await Bun.file(options.file).text()).toBe(source);
-	expect(await Bun.file(fixture.path("keep.txt")).text()).toBe("unrelated");
-});
-
-test("write exceptions restore the local source outside Git", async () => {
-	const { fixture, source, project, options } = await renameFixture();
-	let failed = false;
-	setRuntime({
-		...bunRuntime,
-		fs: {
-			...bunRuntime.fs,
-			writeFile: async (file, content) => {
-				await bunRuntime.fs.writeFile(file, content);
-				if (file === options.file && !failed) {
-					failed = true;
-					throw new Error("injected local write failure");
-				}
-			},
-		},
+for (const privateMember of [false, true]) {
+	const mode = privateMember ? "private member" : "lexical binding";
+	test(`[BDD:PMEM-014,PMEM-016,PMEM-017] ${mode} journals its complete scope and undo preserves later-edit checks`, async () => {
+		const { fixture, source, project, options } = await renameFixture(
+			true,
+			privateMember
+		);
+		const applied = await executeRename({ ...options, journal: true }, project);
+		expect(applied.success).toBe(true);
+		expect(applied.journalEntry?.args.position).toBe(options.position);
+		expect(
+			applied.journalEntry?.modifiedFiles.map((file) => file.path)
+		).toEqual(["value.ts"]);
+		const renamed = await Bun.file(options.file).text();
+		const later = `${renamed}// later user edit\n`;
+		await Bun.write(options.file, later);
+		const undoFailure: unknown = await undoJournalOperation(fixture.dir, {
+			id: applied.journalEntry?.id,
+		}).catch((error: unknown) => error);
+		expect(undoFailure).toBeInstanceOf(Error);
+		expect(await Bun.file(options.file).text()).toBe(later);
+		await Bun.write(options.file, renamed);
+		await undoJournalOperation(fixture.dir, { id: applied.journalEntry?.id });
+		expect(await Bun.file(options.file).text()).toBe(source);
+		expect(await Bun.file(fixture.path("keep.txt")).text()).toBe("unrelated");
 	});
-	const failure: unknown = await executeRename(options, project).catch(
-		(error: unknown) => error
-	);
-	expect(failure).toMatchObject({ rolledBack: true, rollbackAttempted: true });
-	expect(failure instanceof Error && failure.message).toContain(
-		"injected local write failure"
-	);
-	expect(await Bun.file(options.file).text()).toBe(source);
-	expect(await Bun.file(fixture.path("keep.txt")).text()).toBe("unrelated");
-});
 
-for (const git of [false, true]) {
-	test(`failed verification restores a local rename ${git ? "inside" : "outside"} Git without applied history`, async () => {
-		const { fixture, source, project, options } = await renameFixture(git);
+	test(`[BDD:PMEM-012,PMEM-015] ${mode} write exceptions restore the local source outside Git`, async () => {
+		const { fixture, source, project, options } = await renameFixture(
+			false,
+			privateMember
+		);
+		let failed = false;
+		setRuntime({
+			...bunRuntime,
+			fs: {
+				...bunRuntime.fs,
+				writeFile: async (file, content) => {
+					await bunRuntime.fs.writeFile(file, content);
+					if (file === options.file && !failed) {
+						failed = true;
+						throw new Error("injected local write failure");
+					}
+				},
+			},
+		});
+		const failure: unknown = await executeRename(options, project).catch(
+			(error: unknown) => error
+		);
+		expect(failure).toMatchObject({
+			rolledBack: true,
+			rollbackAttempted: true,
+		});
+		expect(failure instanceof Error && failure.message).toContain(
+			"injected local write failure"
+		);
+		expect(await Bun.file(options.file).text()).toBe(source);
+		expect(await Bun.file(fixture.path("keep.txt")).text()).toBe("unrelated");
+	});
+
+	for (const git of [false, true]) {
+		test(`[BDD:PMEM-012,PMEM-015] failed verification restores ${mode} ${git ? "inside" : "outside"} Git without applied history`, async () => {
+			const { fixture, source, project, options } = await renameFixture(
+				git,
+				privateMember
+			);
+			const outcome = await executeRename(
+				{ ...options, verify: true, journal: git },
+				project,
+				{ dependencies: { runWithTypecheckGuard: failingVerification } }
+			);
+			expect(outcome.success).toBe(false);
+			expect(outcome.rolledBack).toBe(true);
+			expect(await Bun.file(options.file).text()).toBe(source);
+			expect((await readOperationJournal(fixture.dir)).entries).toEqual([]);
+		});
+	}
+
+	test(`[BDD:PMEM-012] ${mode} verification exceptions restore snapshots before rejection`, async () => {
+		const { source, project, options } = await renameFixture(
+			false,
+			privateMember
+		);
+		const failure: unknown = await executeRename(
+			{ ...options, verify: true },
+			project,
+			{
+				dependencies: {
+					runWithTypecheckGuard: async (_project, apply) => {
+						await apply();
+						throw new Error("closing compiler failure");
+					},
+				},
+			}
+		).catch((error: unknown) => error);
+		expect(failure).toMatchObject({
+			rolledBack: true,
+			rollbackAttempted: true,
+		});
+		expect(await Bun.file(options.file).text()).toBe(source);
+	});
+
+	test(`[BDD:PMEM-011,PMEM-013] ${mode} forced dirty verification failure preserves both user edits and the rename`, async () => {
+		const { fixture, source, project, options } = await renameFixture(
+			true,
+			privateMember
+		);
+		const dirty = `${source}// user change\n`;
+		await Bun.write(options.file, dirty);
+		const blocked = await executeRename(options, project);
+		expect(blocked.blocked).toBe(true);
 		const outcome = await executeRename(
-			{ ...options, verify: true, journal: git },
+			{ ...options, verify: true, force: true },
 			project,
 			{ dependencies: { runWithTypecheckGuard: failingVerification } }
 		);
 		expect(outcome.success).toBe(false);
-		expect(outcome.rolledBack).toBe(true);
-		expect(await Bun.file(options.file).text()).toBe(source);
+		expect(outcome.rolledBack).toBe(false);
+		expect(outcome.worktreeDirtyRollbackDisabled).toBe(true);
+		expect(await Bun.file(options.file).text()).toContain("amount");
+		expect(await Bun.file(options.file).text()).toContain("// user change");
 		expect((await readOperationJournal(fixture.dir)).entries).toEqual([]);
 	});
 }
-
-test("verification exceptions restore snapshots before rejection", async () => {
-	const { source, project, options } = await renameFixture();
-	const failure: unknown = await executeRename(
-		{ ...options, verify: true },
-		project,
-		{
-			dependencies: {
-				runWithTypecheckGuard: async (_project, apply) => {
-					await apply();
-					throw new Error("closing compiler failure");
-				},
-			},
-		}
-	).catch((error: unknown) => error);
-	expect(failure).toMatchObject({ rolledBack: true, rollbackAttempted: true });
-	expect(await Bun.file(options.file).text()).toBe(source);
-});
-
-test("forced dirty verification failure preserves both user edits and the rename", async () => {
-	const { fixture, source, project, options } = await renameFixture(true);
-	const dirty = `${source}// user change\n`;
-	await Bun.write(options.file, dirty);
-	const blocked = await executeRename(options, project);
-	expect(blocked.blocked).toBe(true);
-	const outcome = await executeRename(
-		{ ...options, verify: true, force: true },
-		project,
-		{ dependencies: { runWithTypecheckGuard: failingVerification } }
-	);
-	expect(outcome.success).toBe(false);
-	expect(outcome.rolledBack).toBe(false);
-	expect(outcome.worktreeDirtyRollbackDisabled).toBe(true);
-	expect(await Bun.file(options.file).text()).toContain("amount");
-	expect(await Bun.file(options.file).text()).toContain("// user change");
-	expect((await readOperationJournal(fixture.dir)).entries).toEqual([]);
-});

@@ -43,6 +43,39 @@ target's real extension to rewritten relative specifiers; `preserve` is the
 default. Explicit does not mean synthesizing `.js` for a `.ts` target. Check the
 actual loader: Node's type stripping does not resolve tsconfig path aliases.
 
+## Private class member rename
+
+Use `rename` with `file`, exact `oldName`/`newName` and a zero-based UTF-16
+`position` inside the declaration name or a resolved access. Hash-private names
+retain `#` on both sides. Fields and implemented methods support instance/static
+accesses and nested closures; unrelated classes, object keys and strings stay
+unchanged. MCP previews by default; CLI/library apply unless a preview is explicit.
+
+```json mcp-call
+{
+  "name": "rename",
+  "arguments": {
+    "file": "/repo/src/box.ts",
+    "oldName": "#cache",
+    "newName": "#value",
+    "position": 19,
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+The example offset matches `export class Box { #cache = 1; }`; calculate the
+actual source offset before invoking it. Review collisions and conservative
+refusals for public/protected members, parameter properties, accessors,
+decorated/ambient/abstract/merged/overloaded/inherited shapes and ambiguous
+TypeScript-private runtime access. Computed keys, reflection, casts, spreads and
+calls receiving possible instances can make coverage incomplete. Force and
+disabled additional verification cannot override these proofs. One project only;
+do not combine position with propagation or workspace. Applied changes support
+the established opt-in journal and later-edit-safe undo.
+
 ## Named and default exports
 
 `convert-export` changes one selected module's public export form within one

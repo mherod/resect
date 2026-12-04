@@ -300,7 +300,7 @@ export function registerMutationTools(server: McpServer): void {
 				file: z
 					.string()
 					.describe(
-						"Absolute or cwd-relative source file path. With position, select a local binding; otherwise select an export"
+						"Absolute or cwd-relative source file path. With position, select a local binding or private class member; otherwise select an export"
 					),
 				oldName: z
 					.string()
@@ -310,7 +310,7 @@ export function registerMutationTools(server: McpServer): void {
 				newName: z
 					.string()
 					.describe(
-						"New identifier. Local renames must preserve binding identity and property keys; exported renames check source and importer conflicts"
+						"New identifier; retain # for hash-private members. Position renames preserve declaration identity and unrelated keys; exported renames check source and importer conflicts"
 					),
 				position: z
 					.number()
@@ -318,7 +318,7 @@ export function registerMutationTools(server: McpServer): void {
 					.nonnegative()
 					.optional()
 					.describe(
-						"Zero-based UTF-16 offset inside a local binding or reference identifier. Omit for exported-name mode; cannot be combined with workspace or propagate"
+						"Zero-based UTF-16 offset inside a local binding, private class member or resolved reference identifier. Omit for exported-name mode; cannot be combined with workspace or propagate"
 					),
 				propagate: z
 					.boolean()

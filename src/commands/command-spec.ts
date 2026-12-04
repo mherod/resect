@@ -535,9 +535,13 @@ Features:
 Position mode:
   Select an identifier in a declaration or reference, preserving property keys.
   Supports local variables, destructuring, parameters, functions, classes and types.
-  Refuses captures, exports, members, imports, ambiguous or dynamic-scope targets.
+  Also supports #private/private class fields and implemented methods; retain #.
+  Includes static members and nested closures, preserving unrelated class symbols.
+  Refuses captures, exports/imports, public/protected members and ambiguous targets.
+  Private members require complete project types; computed/reflection/escaping
+  access, accessors, decorators, merging and inherited shapes conservatively refuse.
   The file must belong to the selected project; --workspace is not supported.
-  --force never overrides lexical safety. Unchanged names produce no edits/history.
+  --force and --no-verify never override semantic proof. No-op creates no history.
 
 Propagation mode:
   Renames unaliased imports, their references and named/local re-export chains.
@@ -558,7 +562,7 @@ Examples:
   ${CLI_NAME} rename src/api.ts fetchUser getUser --propagate --dry-run --json
 `,
 		mcpDescription: withWorkspaceRebuildGuidance(
-			"Rename an export and its import references. Set propagate=true to rename unaliased consumer bindings, resolved references and named/local re-export chains in one selected project. Explicit aliases, including same-spelling aliases, retain their local/public names; an explicitly aliased root renames only its public name. Propagation refuses incomplete coverage, unsupported namespace/star/dynamic/import-type usage, unresolved or out-of-project local dependencies, captures and collisions even with force. It cannot be combined with position or workspace. Alternatively provide position (zero-based UTF-16 offset) for one local, non-exported binding; it preserves property keys and refuses unsupported targets. Omitting both options retains exported-name behavior, preserving consumer bindings and optional workspace scope. Defaults to dryRun: true and verify: true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns exact edits, references, refusal codes, recovery status and diagnostic delta."
+			"Rename an export and its import references. Set propagate=true to rename unaliased consumer bindings, resolved references and named/local re-export chains in one selected project. Explicit aliases, including same-spelling aliases, retain their local/public names; an explicitly aliased root renames only its public name. Propagation refuses incomplete coverage, unsupported namespace/star/dynamic/import-type usage, unresolved or out-of-project local dependencies, captures and collisions even with force. It cannot be combined with position or workspace. Alternatively provide position (zero-based UTF-16 offset) for one local non-exported binding or private class field/implemented method. Private members include static accesses and nested closures; retain # for hash-private names. Complete project symbol/type proof refuses collisions, computed/reflection/escaping access and unsupported class shapes even with force or verify:false. Position mode preserves unrelated bindings, classes and keys. Omitting both options retains exported-name behavior, preserving consumer bindings and optional workspace scope. Defaults to dryRun:true and verify:true. Applied changes use before/after type checking and rollback; journal is opt-in. A dirty worktree requires force. Returns exact edits, references, refusal codes, recovery status and diagnostic delta."
 		),
 	},
 	{

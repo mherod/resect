@@ -10,6 +10,7 @@ import {
 import { createFileScopeLanguageService, parentOf } from "./source-file.ts";
 import {
 	applyTextChanges,
+	createPositionMapping,
 	hasOverlappingChanges,
 	refuseTextChanges as refusal,
 	type TextChange,
@@ -290,47 +291,6 @@ function snapshotIdentifiers(
 	return identities;
 }
 
-function positionMapping(changes: RenameChange[]) {
-	let delta = 0;
-	const ranges = changes.map((change) => {
-		const nextStart = change.start + delta;
-		delta += change.newText.length - (change.end - change.start);
-		return { ...change, nextStart, nextEnd: change.end + delta, delta };
-	});
-	const findRange = (position: number, next: boolean) => {
-		let low = 0;
-		let high = ranges.length;
-		while (low < high) {
-			const middle = Math.floor((low + high) / 2);
-			const range = ranges[middle];
-			if (range && (next ? range.nextStart : range.start) <= position) {
-				low = middle + 1;
-			} else {
-				high = middle;
-			}
-		}
-		return ranges[low - 1];
-	};
-	return {
-		forward: (position: number): number => {
-			const range = findRange(position, false);
-			if (!range) {
-				return position;
-			}
-			return position < range.end
-				? range.nextStart + range.identifierOffset
-				: position + range.delta;
-		},
-		backward: (position: number): number => {
-			const range = findRange(position, true);
-			if (!range) {
-				return position;
-			}
-			return position < range.nextEnd ? range.start : position - range.delta;
-		},
-	};
-}
-
 function diagnosticKeys(
 	diagnostics: readonly ts.Diagnostic[],
 	map: (position: number) => number
@@ -422,7 +382,7 @@ function preservesIdentities(
 	changes: RenameChange[],
 	newName: string
 ): boolean {
-	const mapping = positionMapping(changes);
+	const mapping = createPositionMapping(changes);
 	const identifiers = lexicalIdentifierIndex(source);
 	return identities.every((identity) => {
 		const node = identifiers.get(mapping.forward(identity.start));
@@ -796,7 +756,7 @@ function validateChanges(
 		source,
 		(offset) => offset
 	)[0];
-	const mapping = positionMapping(changes);
+	const mapping = createPositionMapping(changes);
 	scope.update(applyTextChanges(content, changes));
 	const updatedProgram = scope.service.getProgram();
 	const updated = updatedProgram?.getSourceFile(source.fileName);

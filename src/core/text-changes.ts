@@ -23,6 +23,51 @@ export interface TextChange {
 	newText: string;
 }
 
+/** Translate unchanged positions and renamed tokens across sorted exact edits.
+ * Prefixes inserted for shorthand bindings can offset the replacement token. */
+export function createPositionMapping(
+	changes: readonly (TextChange & { identifierOffset?: number })[]
+) {
+	let delta = 0;
+	const ranges = changes.map((change) => {
+		const nextStart = change.start + delta;
+		delta += change.newText.length - (change.end - change.start);
+		return { ...change, nextStart, nextEnd: change.end + delta, delta };
+	});
+	const findRange = (position: number, next: boolean) => {
+		let low = 0;
+		let high = ranges.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			const range = ranges[middle];
+			if (range && (next ? range.nextStart : range.start) <= position) {
+				low = middle + 1;
+			} else {
+				high = middle;
+			}
+		}
+		return ranges[low - 1];
+	};
+	return {
+		forward: (position: number): number => {
+			const range = findRange(position, false);
+			if (!range) {
+				return position;
+			}
+			return position < range.end
+				? range.nextStart + (range.identifierOffset ?? 0)
+				: position + range.delta;
+		},
+		backward: (position: number): number => {
+			const range = findRange(position, true);
+			if (!range) {
+				return position;
+			}
+			return position < range.nextEnd ? range.start : position - range.delta;
+		},
+	};
+}
+
 /** A refused plan never carries changes that could be applied accidentally. */
 export function refuseTextChanges<Code extends string>(
 	code: Code,

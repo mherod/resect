@@ -1,6 +1,5 @@
 import path from "node:path";
 import {
-	assertDirectorySourceUnlinked,
 	type DirectoryMovePathProof,
 	inspectDirectoryMove,
 	validateDirectoryMovePaths,
@@ -10,6 +9,7 @@ import {
 	evaluateSourceEntrypoints,
 } from "../core/export-liveness.ts";
 import {
+	assertSingleLinkSource,
 	createFileSystemObserver,
 	inspectSourcePathAncestry,
 } from "../core/filesystem-proof.ts";
@@ -113,7 +113,7 @@ async function consolidateDirectoryPlan(
 			project.rootDir,
 			observer.observe
 		);
-		await assertDirectorySourceUnlinked(source.file);
+		await assertSingleLinkSource(source.file);
 		const file = session.translateBeforeFile(source.file);
 		const original = await getRuntime().fs.readFile(source.file);
 		if (hashPlannedContent(original) !== source.hash) {
@@ -262,7 +262,7 @@ export async function validateDirectoryMovePlan(
 	}
 	await validateDirectoryMovePaths(plan.paths);
 	for (const input of plan.inputs) {
-		await assertDirectorySourceUnlinked(input.file);
+		await assertSingleLinkSource(input.file);
 	}
 	const stale = await validateModuleMutationInputs(plan.inputs, plan.scope);
 	if (stale) {

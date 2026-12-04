@@ -315,7 +315,35 @@ resect rename src/total.ts count amount --position 22 --journal
 
 Position mode preserves unrelated shadows, comments, strings, labels and property names: `{ count }` becomes `{ count: amount }`, and destructuring keys are preserved in the same way. TypeScript JSDoc stays unchanged; JavaScript targets that require JSDoc edits are refused to protect their type annotations. Preview contains the exact edits used by apply. An unchanged name produces no edits or history. Successful applied renames can be undone with the existing opt-in journal; failed verification restores the source, including outside Git repositories, unless forced-dirty recovery is disabled by the worktree policy.
 
-The file must belong to the selected project and be TS/TSX or configured JS/JSX (including their module extensions). Position mode refuses `--workspace`, imported/exported bindings, members, parameter properties, ambient/namespace/enum declarations, merged/overloaded declarations, and top-level global-script bindings. It conservatively refuses files containing direct `eval` calls (including locally bound evaluators), `with`, catch/`var` binding aliases, or script block functions with ambiguous runtime bindings. Other nested script bindings are supported. Invalid identifiers, captures, duplicate bindings and stale plans return structured refusal codes before writes; `--force` cannot override them.
+The file must belong to the selected project and be TS/TSX or configured JS/JSX (including their module extensions). Lexical position targets refuse `--workspace`, imported/exported bindings, parameter properties, ambient/namespace/enum declarations, merged/overloaded declarations, and top-level global-script bindings. They conservatively refuse files containing direct `eval` calls (including locally bound evaluators), `with`, catch/`var` binding aliases, or script block functions with ambiguous runtime bindings. Other nested script bindings are supported. Invalid identifiers, captures, duplicate bindings and stale plans return structured refusal codes before writes; `--force` cannot override them.
+
+**Private class members.** Position mode also selects `#private` and TypeScript
+`private` fields or implemented methods, including static members and accesses
+inside nested closures. Select the declaration or a resolved access. Preserve
+the leading `#` in both names for hash-private members. For example, `#cache`
+starts at offset 19 in `export class Box { #cache = 1; read() { return this.#cache; } }`:
+
+```bash
+resect rename src/box.ts '#cache' '#value' --position 19 --dry-run --json
+resect rename src/box.ts '#cache' '#value' --position 19 --journal
+```
+
+Private rename binds the complete selected project and preserves unrelated
+classes, lexical bindings, object keys, strings and comments. It refuses
+public/protected members, accessors, parameter properties, ambient/abstract or
+overloaded declarations, decorated/merged classes and classes with an `extends`
+clause. Existing or inherited members, runtime prototype keys and nested
+private-name capture are conflicts.
+TypeScript-private keys accessed through computed expressions, reflection,
+casts, spreads, or calls, constructors and tagged templates receiving a possible
+instance cannot establish complete coverage and are refused. Widened types and
+nested object/array arguments and factories exposing an instance retain that
+restriction. An unrelated string key cannot address a hash-private member.
+Missing or suppressed diagnostics, uncovered executable dependencies and
+unsafe physical aliases also refuse. These semantic and freshness checks still
+run with `--no-verify` or `--force`; the flags retain their established additional
+verification and dirty-worktree meanings. Private rename shares exact previews,
+recovery, opt-in journal and guarded undo with the other rename modes.
 
 The library exposes `executeRename(options, project, context?)`, returning the shared mutation outcome; pass a loaded `ProjectConfig` and either `position` or `propagate: true` in `RenameOptions`. MCP accepts the same options and defaults to preview. Existing `renameSymbol` callers retain exported-name behavior.
 

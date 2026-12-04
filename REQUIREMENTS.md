@@ -23,7 +23,7 @@ covers exported-subpath move routing, test exclusion from automatic barrel publi
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
-inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation. Other
+inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation and position-selected private member rename. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -86,6 +86,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-051 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/292 | Exact local constant extraction preserving evaluation, typing and scope |
 | SRC-052 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/294 | Explicit private declaration deletion with reference and entrypoint protection |
 | SRC-053 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/295 | Source-only recursive directory relocation as one validated operation |
+| SRC-054 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/297 | Position-selected private class member rename with complete symbol identity proof |
 
 ## Delivery and Decision Register
 
@@ -116,6 +117,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-023 | [Details](docs/requirements-details.md#dr-023) | DECIDED | V1 | SRC-051 | The owner expands expression placement or typing with equivalent safety proof. |
 | DR-024 | [Details](docs/requirements-details.md#dr-024) | DECIDED | V1 | SRC-052 | The owner expands deletion forms or coverage with equivalent safety proof. |
 | DR-025 | [Details](docs/requirements-details.md#dr-025) | DECIDED | V1 | SRC-053 | The owner expands directory contents or ownership boundaries with equivalent path and recovery proof. |
+| DR-026 | [Details](docs/requirements-details.md#dr-026) | DECIDED | V1 | SRC-054 | The owner expands member forms or reference boundaries with equivalent identity proof. |
 
 ## User Roles
 
@@ -178,6 +180,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Constant extraction | [Details](docs/requirements-details.md#constant-extraction-lifecycle) | Exact selection, preview, apply, refusal and recovery retain existing policies. |
 | Declaration deletion | [Details](docs/requirements-details.md#declaration-deletion-lifecycle) | Explicit selection, preview, apply, refusal and recovery retain existing policies. |
 | Directory relocation | [Details](docs/requirements-details.md#directory-relocation-lifecycle) | Complete tree planning, preview, apply, refusal, recovery and undo form one operation. |
+| Private member rename | [Details](docs/requirements-details.md#private-member-rename-lifecycle) | Position selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -2779,12 +2782,212 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
 
+## Feature: Private Class Member Rename
+
+### PMEM-001 — Refactor Consumer — Rename a private class field
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** a Refactor Consumer selects one supported hash-private or TypeScript private field by position
+**When** the Refactor Consumer applies a valid member rename
+**Then** the declaration and every supported access to its symbol use the new name
+**And** the field retains its privacy and value behavior
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-002 — Refactor Consumer — Rename a private class method
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the Refactor Consumer selects one implemented private class method
+**When** the Refactor Consumer applies a valid member rename
+**Then** the method declaration and every supported call or reference use the new name
+**And** the method body and calling behavior remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-003 — Refactor Consumer — Rename static and captured private accesses
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the selected private member has static accesses or references inside nested closures
+**When** the Refactor Consumer applies its rename
+**Then** all statically resolved accesses to the selected member follow the new name
+**And** instance and static member identities remain distinct
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-004 — Refactor Consumer — Preserve unrelated same-spelled names
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** other classes, lexical bindings or object properties share the selected member spelling
+**When** the Refactor Consumer applies a private member rename
+**Then** only references resolving to the selected member change
+**And** unrelated names, comments and strings remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-005 — Refactor Consumer — Preserve private name syntax
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the Refactor Consumer supplies a selected position and old and new member names
+**When** the Refactor Consumer requests private member rename
+**Then** a mismatched old name or invalid new spelling refuses before writes
+**And** a valid rename preserves the selected hash-private or TypeScript private form
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-006 — Refactor Consumer — Refuse member collisions or capture
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the replacement would collide with another member or capture a reference under a nested private name
+**When** the Refactor Consumer requests private member rename
+**Then** the complete rename refuses with a conflict explanation
+**And** force does not permit partial or captured edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-007 — Refactor Consumer — Refuse unsupported member declarations
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the selection has unsupported visibility, accessors, decorators, merging, overloads or inheritance semantics
+**When** the Refactor Consumer requests private member rename
+**Then** the complete operation refuses before writes
+**And** the refusal identifies the unsupported declaration boundary
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-008 — Refactor Consumer — Refuse incomplete private reference coverage
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** computed, string-key, reflective or unresolved access prevents a complete proof of the selected member references
+**When** the Refactor Consumer requests private member rename
+**Then** the entire operation refuses rather than silently omit an access
+**And** force or disabling additional verification cannot bypass this proof
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-009 — Refactor Consumer — Preview exact private member edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the Refactor Consumer selects an eligible private member and replacement
+**When** the Refactor Consumer requests dry-run
+**Then** the response contains the exact edits that apply would make
+**And** no source or operation history changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-010 — Refactor Consumer — Refuse stale private member inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** source membership, contents, configuration, physical paths or compiler context changed after planning
+**When** the prepared private member operation reaches application
+**Then** the operation refuses before its first write
+**And** the newer user contents remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-011 — Refactor Consumer — Preserve the private rename worktree guard
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the worktree contains uncommitted changes and force is absent
+**When** the Refactor Consumer applies a private member rename
+**Then** the operation refuses before mutation
+**And** dry-run remains available
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-012 — Refactor Consumer — Recover a failed private member rename
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** private member application or closing verification fails while rollback is enabled
+**When** the operation completes recovery
+**Then** all operation source changes are restored and unrelated edits are preserved
+**And** the result reports failure and the actual recovery outcome
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-013 — Refactor Consumer — Preserve forced dirty recovery policy
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** a forced dirty-worktree private member rename fails after writing
+**When** the operation completes failure handling
+**Then** the existing disabled-rollback policy retains the applied changes
+**And** the result reports failure without claiming rollback or discarding unrelated work
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-014 — Refactor Consumer — Journal a private member rename
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** the Refactor Consumer enables journaling for an eligible private member rename
+**When** the changed operation succeeds
+**Then** one history entry records every modified source path
+**And** omitted journaling and a no-op create no entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-015 — Refactor Consumer — Avoid history for unapplied private renames
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** a private member operation is previewed, refused or fully rolled back
+**When** the operation finishes
+**Then** no applied history entry is created
+**And** existing history remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-016 — Refactor Consumer — Undo a private member rename
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** a recorded private member rename satisfies the existing undo worktree and output guards
+**When** the Refactor Consumer applies undo
+**Then** all recorded member edits return to their original source contents
+**And** unrelated user contents are preserved
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-017 — Refactor Consumer — Refuse conflicting private rename undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** a recorded private rename output changed after application
+**When** the Refactor Consumer requests undo without the existing explicit override
+**Then** undo refuses the conflicting restoration
+**And** the newer contents and active history remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
+### PMEM-018 — Refactor Consumer — Use matching private rename surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-054
+
+**Given** equivalent position-selected private member options are supplied through CLI, MCP or library
+**When** the Refactor Consumer requests rename
+**Then** all surfaces expose matching exact edits and structured outcomes
+**And** MCP defaults to preview and legacy exported, lexical and propagation modes remain compatible
+
+> **Fidelity note — MISSING:** Search performed: src/commands/rename-binding.ts and src/core/lexical-rename.ts@dd051eb. No evidence found: private class member rename.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-016 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-016 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-017 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-017 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

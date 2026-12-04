@@ -4,12 +4,14 @@ import {
 	planLexicalRename,
 	type RenameRefusal,
 } from "../core/lexical-rename.ts";
+import { selectsMemberName } from "../core/private-member-target.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { applyTextChanges, hashPlannedContent } from "../core/text-changes.ts";
 import { getRuntime } from "../runtime/index.ts";
 import type { ProjectConfig } from "../types.ts";
 import { createCompactStructuredEdit } from "./mutation-planning.ts";
 import type { RenamePlan } from "./rename.ts";
+import { planRenamePrivateMember } from "./rename-private.ts";
 
 export function refusedBindingPlan(
 	file: string,
@@ -62,6 +64,16 @@ export async function planRenameBinding(
 			code: "InvalidSource",
 			message: error instanceof Error ? error.message : String(error),
 		});
+	}
+	if (selectsMemberName(file, content, position)) {
+		return planRenamePrivateMember(
+			file,
+			content,
+			oldName,
+			newName,
+			position,
+			project
+		);
 	}
 	const lexical = planLexicalRename(
 		file,

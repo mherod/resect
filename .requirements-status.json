@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
-  "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
-  "generatedAt": "2026-12-04T05:06:26Z",
+  "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+  "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
+  "generatedAt": "2026-12-04T06:33:46Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,43 +14,43 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-016",
+      "receiptId": "STRUCT-20261204-017",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
-      "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
-      "generatedAt": "2026-12-04T05:06:26Z",
+      "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+      "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
+      "generatedAt": "2026-12-04T06:33:46Z",
       "counts": {
-        "checked": 254,
+        "checked": 272,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 and canonical assertion validate 254 scenarios and 996 clauses; paired status validation is repeated after generation.",
-        "All 234 prior scenario blocks are byte-identical. DIRM-001 through DIRM-020, SRC-053 and DR-025 add only accepted issue 295 behavior; the four-scenario critical path is unchanged.",
-        "The document date and receipt table are synchronized with this reconciliation. Historical migration and focused implementation audit artifacts remain unchanged."
+        "Installed validate-bdd 2.0.0 and the canonical classifier validate 272 scenarios and 1068 clauses; paired status validation is repeated after generation.",
+        "All 254 baseline scenario blocks are byte-identical, including DIRM-001 through DIRM-020. PMEM-001 through PMEM-018, SRC-054 and DR-026 add only owner issue 297 behavior. The four-scenario critical path and existing source locators are preserved.",
+        "The integrated baseline is a8c80dd, containing the directory relocation contract. The original private-rename decision was registered against dd051eb before implementation; its source-qualified absence evidence is preserved rather than recast as a new audit."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-016",
+      "receiptId": "QUALITY-20261204-017",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
-      "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
-      "generatedAt": "2026-12-04T05:06:26Z",
+      "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+      "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
+      "generatedAt": "2026-12-04T06:33:46Z",
       "counts": {
-        "checked": 254,
+        "checked": 272,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Issue 295's complete owner-authored body, zero comments, parent priority order and the owner's instruction to finish the backlog ground this bounded single-package/project directory relocation slice.",
-        "Independent manual review confirms one observable operation or refusal per scenario, exact Refactor Consumer membership, stable source locators and metadata ordering. Complete path maps, final import identities, case-only spelling, unsupported contents and roots, complete coverage, preview, surfaces, freshness, worktree, recovery, history and undo are covered.",
-        "DR-025 uses an explicit move-directory command and the existing sequential move overlay. It refuses target merges, symlinks, non-source contents, multiple ownership boundaries and protected manifest entrypoints; force cannot widen those boundaries. Nested and empty child directories remain part of the authorized tree.",
-        "All twenty additions have four clauses with one observation or transaction boundary. Existing scenarios, actors and decisions are preserved. Lifecycle and cross-cutting references cover the new boundaries; the computed priority-skew warning is explicitly accepted.",
-        "Journal directory metadata is backward-compatible and belongs to one complete operation. Undo retains its existing worktree and later-edit policy, rejects unrecorded tree entries and restores the pre-undo state if verification fails. Existing single-file and batch reports are not redefined.",
-        "No cross-package tree move, asset/config migration, target merge, new privilege, account, remote service, telemetry or cross-process lock is introduced. Prior quality evidence is reused only for unchanged text; this review is distinct from automated structure validation and is not a whole-document implementation audit."
+        "Owner issue 297's complete body and zero comments, completed prerequisite 285 and the owner's instruction to finish the backlog ground this bounded private field/method extension.",
+        "Independent targeted review confirms one observable action per scenario, exact Refactor Consumer membership and complete selection, identity, syntax, collision, unsupported/decorated/dynamic access, preview, freshness, worktree, recovery, history, undo and public-surface coverage.",
+        "All eighteen additions contain four clauses within one observation or transaction boundary. Existing actors, permission boundaries, scenarios, critical path and prior quality evidence remain unchanged; prior evidence is reused only for unchanged text.",
+        "DR-026 documents instance/static fields and implemented methods, private-name syntax, distinct class identities and conservative unsupported/reflection/hierarchy boundaries. Public/protected structural rename and reflective string rewriting remain outside scope.",
+        "The lifecycle and cross-cutting register additions map empty/invalid inputs, failure, interruption, re-entry, concurrent freshness and reversible history. Existing forced-dirty behavior, optional journaling and later-edit guards are preserved.",
+        "No dependency, account, database, remote service, publication, telemetry or cross-process lock is introduced. The priority-skew warning is explicitly accepted; this quality review does not claim a whole-document implementation audit."
       ]
     },
     "implementation": {
@@ -58,44 +58,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
-      "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
-      "generatedAt": "2026-12-04T05:06:26Z",
+      "requirementsSha256": "823c115f749fdd7844da62c134e5033c0c95a28d165f55c6c5b6641b81413598",
+      "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
+      "generatedAt": "2026-12-04T06:33:46Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. The audited source baseline has no directory command and the existing move positional rejects a real source directory as unreadable. DIRM scenarios remain MISSING pending implementation evidence.",
-        "Existing Fidelity metadata remains historical and source-qualified. Passing delivery tests do not substitute for clause-level implementation review.",
-        "Historical migration, lexical, propagation and conversion evidence retains its original revisions and hashes. Coverage metrics summarize metadata, not a fresh full implementation audit."
+        "No whole-document implementation audit is claimed. Baseline dd051eb has the position-based lexical planner but rejects hash-private replacement names and TypeScript private property targets with no edits; the eighteen new PMEM scenarios remain MISSING at this audited source revision.",
+        "Existing Fidelity metadata remains historical and source-qualified. Future delivery tests cannot substitute for a clause-level implementation audit or silently update historical source evidence.",
+        "Historical migration and prior focused audits retain their original revisions and hashes. Coverage metrics summarize canonical metadata, not a fresh whole-product implementation review."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 254,
+    "totalScenarios": 272,
     "byDelivery": {
-      "V1": 254,
+      "V1": 272,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 254,
+      "DECIDED": 272,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 170,
-      "P2": 80,
+      "P1": 182,
+      "P2": 86,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 170,
-        "P2": 80,
+        "P1": 182,
+        "P2": 86,
         "P3": 0
       },
       "V2": {
@@ -120,14 +120,14 @@
     "byFidelity": {
       "VERIFIED": 127,
       "DRIFTED": 0,
-      "MISSING": 127,
+      "MISSING": 145,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 254,
+        "eligible": 272,
         "verified": 127,
-        "percentage": 50
+        "percentage": 46.7
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -168,8 +168,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 203,
-      "percentageBeforeFirstScenario": 7.3,
+      "linesBeforeFirstScenario": 206,
+      "percentageBeforeFirstScenario": 6.9,
       "warning": false,
       "disposition": null
     },
@@ -177,11 +177,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 170,
-        "total": 254,
+        "count": 182,
+        "total": 272,
         "percentage": 66.9,
         "warning": true,
-        "disposition": "Existing accepted priorities remain unchanged. Recursive relocation adds P2 capabilities and P1 path, coverage, transaction and recovery safeguards; lowering these safety contracts solely to balance the distribution would misstate product risk."
+        "disposition": "Existing accepted priorities remain unchanged. Private member rename adds P2 capabilities and P1 identity, coverage, transaction and recovery safeguards; lowering these safety contracts solely to balance the distribution would misstate product risk."
       }
     ]
   },

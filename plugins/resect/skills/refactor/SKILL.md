@@ -27,6 +27,7 @@ and destination resolution before choosing a target.
 | Delete one unused private declaration | `delete-declaration`: `file`, UTF-16 name `position`, and optional `entrypointGlobs`; review references, protection and exact removed text |
 | Move several modules | `move`: ordered `batch` entries containing `source`/`target`; do not also supply top-level `source`/`target` |
 | Rename an exported symbol | `rename`: `file`, `oldName`, `newName`; use `move` for a filename change |
+| Rename a private class member | `rename`: `file`, exact `oldName`/`newName` and UTF-16 `position`; retain `#` for hash-private members |
 | Convert a named/default export | `convert-export`: `file`, `oldName`, `newName`; exactly one name must be `default` |
 | Bypass a re-export-only barrel in consumers | `inline`: `barrelFile`; leaves the barrel in place |
 | Consolidate duplicate implementations | `extract-common`: select the reviewed group/canonical destination using the schema |
