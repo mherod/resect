@@ -28,6 +28,10 @@ import {
 	renameImportSpecifiers,
 	rollbackAliasChanges,
 } from "../commands/alias.ts";
+import {
+	executeChangeSignature,
+	serializeChangeSignatureOutcome,
+} from "../commands/change-signature.ts";
 import { setupCommandContext } from "../commands/command-context.ts";
 import {
 	executeConvertExport,
@@ -391,6 +395,11 @@ export const moveDeclarationTool = createModuleMutationTool(
 export const extractFunctionTool = createModuleMutationTool(
 	executeExtractFunction,
 	serializeExtractFunctionOutcome
+);
+
+export const changeSignatureTool = createModuleMutationTool(
+	executeChangeSignature,
+	serializeChangeSignatureOutcome
 );
 
 export async function aliasTool(args: {

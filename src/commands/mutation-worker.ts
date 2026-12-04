@@ -4,6 +4,7 @@ import { withAnalysisWorkerContext } from "../core/analysis-context.ts";
 import { clearGraphCache, getGraphSyntaxFile } from "../core/graph.ts";
 import { MUTATION_SYNTAX_BATCH_SIZE } from "../core/project-scale.ts";
 import { getRuntime } from "../runtime/index.ts";
+import { planChangeSignature } from "./change-signature-plan.ts";
 import { planConvertExport } from "./convert-export-plan.ts";
 import { planExtractFunction } from "./extract-function-plan.ts";
 import { planMoveDeclaration } from "./move-declaration-plan.ts";
@@ -102,6 +103,8 @@ async function createPlan(
 
 async function createJobPlan(job: MutationWorkerJob) {
 	switch (job.kind) {
+		case "change-signature":
+			return planChangeSignature(...job.args);
 		case "extract-function":
 			return planExtractFunction(...job.args);
 		case "move-declaration":

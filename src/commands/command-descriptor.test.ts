@@ -185,6 +185,7 @@ describe("command option descriptors", () => {
 			"position",
 			"start",
 			"end",
+			"parameters",
 			"propagate",
 			"type",
 			"prefer",

@@ -96,7 +96,7 @@ export function createTypeAwareLanguageService(
 	return createSnapshotLanguageService(
 		filePath,
 		content,
-		compilerOptions,
+		{ ...compilerOptions, noCheck: false },
 		currentDirectory
 	);
 }
@@ -114,6 +114,7 @@ function createSnapshotLanguageService(
 	const directories = new Map<string, readonly string[]>();
 	const realPaths = new Map<string, string>();
 	const snapshots = new Map<string, ts.IScriptSnapshot>();
+	let overlays: ReadonlyMap<string, string> = new Map();
 	const realpath = (file: string): string => {
 		const target = ts.sys.realpath?.(file) ?? file;
 		const prior = realPaths.get(file);
@@ -147,7 +148,7 @@ function createSnapshotLanguageService(
 		}
 		const cached = reads.get(file);
 		if (cached !== undefined) {
-			return cached;
+			return overlays.get(file) ?? cached;
 		}
 		if (!probe(file, "file")) {
 			return undefined;
@@ -157,7 +158,7 @@ function createSnapshotLanguageService(
 		if (value !== undefined) {
 			reads.set(file, value);
 		}
-		return value;
+		return overlays.get(file) ?? value;
 	};
 	if (typedDirectory !== undefined) {
 		probe(filePath, "file");
@@ -165,7 +166,8 @@ function createSnapshotLanguageService(
 	const service = ts.createLanguageService({
 		getCompilationSettings: () => options,
 		getScriptFileNames: () => [filePath],
-		getScriptVersion: (file) => (file === filePath ? String(version) : "0"),
+		getScriptVersion: (file) =>
+			file === filePath || overlays.has(file) ? String(version) : "0",
 		getScriptSnapshot(file) {
 			if (file === filePath) {
 				return snapshot;
@@ -222,11 +224,61 @@ function createSnapshotLanguageService(
 				realPaths: [...realPaths].map(([file, target]) => ({ file, target })),
 			};
 		},
-		update(next: string) {
+		update(next: string, updatedFiles?: ReadonlyMap<string, string>) {
 			snapshot = ts.ScriptSnapshot.fromString(next);
+			overlays = updatedFiles ?? new Map();
+			snapshots.clear();
 			version++;
 		},
 	};
+}
+
+const SUPPRESSED_TYPE_CHECK = /@ts-(?:ignore|expect-error|nocheck)\b/u;
+
+function hasSuppressedTypeChecks(source: ts.SourceFile): boolean {
+	const visit = (node: ts.Node): boolean => {
+		const comments = [
+			...(ts.getLeadingCommentRanges(source.text, node.getFullStart()) ?? []),
+			...(ts.getTrailingCommentRanges(source.text, node.getEnd()) ?? []),
+		];
+		if (
+			comments.some(({ pos, end }) =>
+				SUPPRESSED_TYPE_CHECK.test(source.text.slice(pos, end))
+			)
+		) {
+			return true;
+		}
+		return ts.forEachChild(node, visit) === true;
+	};
+	return visit(source);
+}
+
+/** Stable, unsuppressed error identities for virtual transformations; positions may move. */
+export function languageServiceErrors(
+	service: ts.LanguageService,
+	file: string
+): string[] {
+	const source = service.getProgram()?.getSourceFile(file);
+	if (source && hasSuppressedTypeChecks(source)) {
+		return [
+			`${file}: TypeScript suppression directives prevent complete transformation type proof.`,
+		];
+	}
+	return [
+		...service.getCompilerOptionsDiagnostics(),
+		...service.getSyntacticDiagnostics(file),
+		...service.getSemanticDiagnostics(file),
+	]
+		.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
+		.map((diagnostic) => {
+			const message = ts.flattenDiagnosticMessageText(
+				diagnostic.messageText,
+				" "
+			);
+			return diagnostic.file
+				? `${diagnostic.file.fileName}(1,1): error TS${diagnostic.code}: ${message}`
+				: `error TS${diagnostic.code}: ${message}`;
+		});
 }
 
 /**

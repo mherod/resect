@@ -15,6 +15,10 @@ import {
 import { bunRuntime, getRuntime } from "../runtime/index.ts";
 import type { ProjectConfig } from "../types.ts";
 import type {
+	ChangeSignaturePlan,
+	planChangeSignature,
+} from "./change-signature-plan.ts";
+import type {
 	ConvertExportPlan,
 	planConvertExport,
 } from "./convert-export-plan.ts";
@@ -40,6 +44,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "change-signature";
+			args: Parameters<typeof planChangeSignature>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "extract-function";
 			args: Parameters<typeof planExtractFunction>;
@@ -94,7 +104,8 @@ export interface MutationPlanningReply {
 		| RenamePlan
 		| ConvertExportPlan
 		| MoveDeclarationPlan
-		| ExtractFunctionPlan;
+		| ExtractFunctionPlan
+		| ChangeSignaturePlan;
 	logs: PlanningLog[];
 }
 
@@ -174,6 +185,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "change-signature" }>
+): Promise<ChangeSignaturePlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "extract-function" }>
 ): Promise<ExtractFunctionPlan>;
 export function runMutationPlanning(
@@ -199,6 +213,7 @@ export async function runMutationPlanning(
 	| ConvertExportPlan
 	| MoveDeclarationPlan
 	| ExtractFunctionPlan
+	| ChangeSignaturePlan
 > {
 	const [reply] = await runAnalysisJobs<
 		MutationWorkerJob,
@@ -227,6 +242,7 @@ export async function loadMutationPlanningGraphs(
 ): Promise<DependencyGraph[]> {
 	if (
 		job.kind === "rename-binding" ||
+		job.kind === "change-signature" ||
 		job.kind === "rename-propagation" ||
 		job.kind === "extract-function" ||
 		job.kind === "move-declaration" ||

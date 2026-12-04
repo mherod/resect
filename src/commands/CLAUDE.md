@@ -71,6 +71,7 @@ bun src/cli.ts move-declaration <file> <target> --position <offset> [--dry-run]
 bun src/cli.ts rename <file> <old> <new> [--dry-run]
 bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
 bun src/cli.ts extract-function <file> <name> --start <offset> --end <offset> [--dry-run]
+bun src/cli.ts change-signature <file> --position <offset> --parameters <json> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 

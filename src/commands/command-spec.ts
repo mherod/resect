@@ -36,6 +36,10 @@
 
 import { bin } from "../../package.json";
 import {
+	CHANGE_SIGNATURE_OPTIONS,
+	CHANGE_SIGNATURE_POSITIONALS,
+} from "./change-signature-descriptors.ts";
+import {
 	AUDIT_OPTION_DESCRIPTORS,
 	AUDIT_POSITIONAL_DESCRIPTORS,
 	type CommandDescriptor,
@@ -657,6 +661,46 @@ Examples:
 `,
 		mcpDescription:
 			"Extract complete contiguous const/let declarations and expression statements inside an ordinary synchronous function in a TypeScript module into one non-exported same-file helper. Requires an available name and zero-based UTF-16 start/exclusive-end offsets. Preserves stable typed local inputs, representable generics, shadowing, evaluation order and live module access; returns zero or one escaping binding while preserving const/let. The selected file needs a complete valid type context. Refuses invalid ranges/names, outer writes, multiple outputs, reassigned inputs, unsafe closures, dynamic scope, control flow, var/using, nested functions/classes, async/generators, methods, this/super/arguments, JavaScript, scripts, workspace expansion and stale inputs, even with force. Defaults to dryRun:true and verify:true; journal is opt-in. Returns extractedFunction, exact edits, references, structured refusals, diagnostic delta and recovery status. Undo protects later edits.",
+	},
+	{
+		name: "change-signature",
+		usage: "<file> --position <offset> --parameters <json>",
+		summary: "Change named function parameters and every resolved direct call",
+		options: CHANGE_SIGNATURE_OPTIONS,
+		positionals: CHANGE_SIGNATURE_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} change-signature <file> --position <offset> --parameters <json> [options]
+
+Rename, reorder, remove unused parameters or append explicitly typed parameters
+on one named TypeScript function. Updates all resolved direct calls in the project.
+Position is a zero-based UTF-16 offset inside the declaration name.
+
+Arguments:
+  file       TypeScript module containing the selected function
+
+Options:
+${toCliHelpOptions(CHANGE_SIGNATURE_OPTIONS)}
+
+Mapping:
+  Retain original index: {"from":1}; optionally add "name":"label".
+  Append: {"name":"flag","type":"boolean","arguments":[
+    {"file":"src/caller.ts","position":123,"value":"false"}]}
+  Supply exactly one primitive literal for each original callee position.
+  New parameters follow retained entries. [] removes only unused parameters.
+
+Safety:
+  Named imports, explicit aliases, nested functions and recursion are supported.
+  Refuses escaping values, overloads, optional/default/rest/destructured parameters,
+  methods, constructors, spread/indirect calls, default/namespace/star consumers,
+  capture, missing call values, effects on removal/reorder and invalid type context.
+  Reports original calls/count and exact edits. Force never overrides semantic refusal.
+  CLI/library apply by default; MCP previews. Supports verification and journal/undo.
+
+Examples:
+  ${CLI_NAME} change-signature src/format.ts --position 16 --parameters '[{"from":1},{"from":0}]' --dry-run --json
+`,
+		mcpDescription:
+			"Change a position-selected named TypeScript function's simple required parameters and every resolved direct call in one project. Explicit ordered parameters retain original from indices, optionally rename bindings, omit only unused parameters, or append name/type/arguments with exactly one primitive literal per original file/callee position. Preserves retained types, binding identity and evaluation order. Refuses unsafe effects, incomplete coverage, escaping values, unsupported syntax/consumers, stale inputs and capture even with force. Reports changedSignature, original calls/count, exact edits, refusals and recovery. CLI/library apply by default; MCP defaults dryRun:true and verify:true. Journal/undo is opt-in; workspace expansion is unsupported.",
 	},
 	{
 		name: "undo",

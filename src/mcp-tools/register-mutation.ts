@@ -12,6 +12,10 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import {
+	CHANGE_SIGNATURE_OPTIONS,
+	CHANGE_SIGNATURE_POSITIONALS,
+} from "../commands/change-signature-descriptors.ts";
 import { mcpDescription } from "../commands/command-spec.ts";
 import {
 	CONVERT_EXPORT_OPTIONS,
@@ -35,8 +39,10 @@ import {
 	PREFER_STRATEGIES,
 } from "../commands/option-domains.ts";
 import { executeUndo } from "../commands/undo.ts";
+import { parseSignatureParameters } from "../core/signature-change-input.ts";
 import {
 	aliasTool,
+	changeSignatureTool,
 	convertExportTool,
 	extractCommonTool,
 	extractFunctionTool,
@@ -412,6 +418,67 @@ export function registerMutationTools(server: McpServer): void {
 					name,
 					start,
 					end,
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+				});
+			})
+	);
+
+	server.registerTool(
+		"change-signature",
+		{
+			description: mcpDescription("change-signature"),
+			inputSchema: {
+				...toZodShape(CHANGE_SIGNATURE_POSITIONALS),
+				...toZodShape(CHANGE_SIGNATURE_OPTIONS),
+				parameters: z
+					.array(
+						z.union([
+							z.strictObject({
+								from: z.number().int().nonnegative(),
+								name: z.string().optional(),
+							}),
+							z.strictObject({
+								name: z.string(),
+								type: z.string(),
+								arguments: z.array(
+									z.strictObject({
+										file: z.string().min(1),
+										position: z.number().int().nonnegative(),
+										value: z.string(),
+									})
+								),
+							}),
+						])
+					)
+					.describe(
+						"Explicit ordered final parameter mapping; original indices or appended typed parameters with a literal per original direct call"
+					),
+			},
+		},
+		async ({
+			file,
+			position,
+			parameters,
+			project,
+			workspace,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("change-signature");
+				return changeSignatureTool({
+					file,
+					position,
+					parameters: parseSignatureParameters(parameters),
 					project,
 					workspace,
 					dryRun: dryRun ?? true,

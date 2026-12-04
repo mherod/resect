@@ -5,6 +5,8 @@ import { analyzeCommand } from "./analyze.ts";
 import { analyzeImpactCommand } from "./analyze-impact.ts";
 import { auditCommand } from "./audit.ts";
 import { barrelCommand } from "./barrel.ts";
+import { changeSignatureCommand } from "./change-signature.ts";
+import { CHANGE_SIGNATURE_OPTIONS } from "./change-signature-descriptors.ts";
 import {
 	AUDIT_OPTION_DESCRIPTORS,
 	type OptionDescriptor,
@@ -277,6 +279,19 @@ export const COMMANDS: CommandDef[] = [
 				name,
 				verify: !noVerify,
 			});
+		},
+	},
+	{
+		name: "change-signature",
+		helpText: cliHelp("change-signature"),
+		options: CHANGE_SIGNATURE_OPTIONS.map((option) => option.name),
+		run: async ([file], values) => {
+			requireArg("change-signature", "<file>", file);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				CHANGE_SIGNATURE_OPTIONS,
+				values
+			);
+			await changeSignatureCommand({ ...options, file, verify: !noVerify });
 		},
 	},
 	{

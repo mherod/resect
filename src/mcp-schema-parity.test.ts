@@ -10,6 +10,14 @@ import {
 	makeTempDir,
 	parseMcpTextPayload,
 } from "./commands/__test-helpers.ts";
+import {
+	CHANGE_SIGNATURE_OPTIONS,
+	CHANGE_SIGNATURE_POSITIONALS,
+} from "./commands/change-signature-descriptors.ts";
+import {
+	makeSignatureFixture,
+	SIGNATURE_SOURCE,
+} from "./commands/change-signature-test-helpers.ts";
 import type { CommandDescriptor } from "./commands/command-descriptor.ts";
 import { COMMAND_SPECS, cliHelp } from "./commands/command-spec.ts";
 import {
@@ -751,6 +759,13 @@ function descriptorInputKeys({
 // #129: json/format are CLI rendering options, omitted from exact MCP key sets.
 const MCP_PARITY_GAPS = {
 	hybrid: {
+		"change-signature": [
+			...descriptorInputKeys({
+				options: CHANGE_SIGNATURE_OPTIONS,
+				positionals: CHANGE_SIGNATURE_POSITIONALS,
+			}),
+			"parameters", // Structured MCP mapping; CLI supplies JSON text.
+		],
 		move: [
 			...descriptorInputKeys({
 				options: MOVE_MCP_OPTION_DESCRIPTORS,
@@ -858,6 +873,54 @@ const MCP_PARITY_ROWS = [
 	...Object.entries(MCP_PARITY_GAPS.hybrid),
 	...Object.entries(MCP_PARITY_GAPS.manual),
 ];
+
+test("[BDD:SIG-006,SIG-010] registered signature schema rejects malformed nested inputs and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("change-signature"));
+	const { fixture, options } = await makeSignatureFixture();
+	for (const parameters of [
+		undefined,
+		"[]",
+		{},
+		[{ from: -1 }],
+		[{ from: 0.5 }],
+		[{ from: 0, extra: true }],
+		[
+			{
+				name: "x",
+				type: "number",
+				arguments: [{ file: "source.ts", position: -1, value: "2" }],
+			},
+		],
+	]) {
+		expect(schema.safeParse({ ...options, parameters }).success).toBe(false);
+	}
+	for (const position of [
+		undefined,
+		-1,
+		0.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		"16",
+	]) {
+		expect(schema.safeParse({ ...options, position }).success).toBe(false);
+	}
+	const handler = REGISTERED_HANDLERS.get("change-signature");
+	if (!handler) {
+		throw new Error("Missing change-signature handler");
+	}
+	const report = parseMcpTextPayload<{
+		success: boolean;
+		dryRun: boolean;
+		callCount: number;
+	}>(await handler(schema.parse({ ...options, journal: true })));
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(report.callCount).toBe(1);
+	expect(await Bun.file(options.file).text()).toBe(SIGNATURE_SOURCE);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
 
 test("[BDD:EFUN-005,EFUN-008] registered statement extraction requires numeric bounds and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("extract-function"));

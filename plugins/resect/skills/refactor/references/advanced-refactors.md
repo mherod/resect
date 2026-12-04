@@ -220,6 +220,44 @@ inputs are rechecked before apply. Use the shared verification and recovery flow
 opt-in history records a successful extraction for guarded undo. MCP previews by
 default; CLI and library apply by default.
 
+## Direct-call signature changes
+
+`change-signature` takes a `file`, a zero-based UTF-16 `position` inside a named
+function declaration, and an ordered `parameters` array describing its complete
+final signature. Retained entries use zero-based original `from` indices and an
+optional replacement `name`. Omitted parameters must be unused.
+
+```json mcp-call
+{
+  "name": "change-signature",
+  "arguments": {
+    "file": "/repo/src/format.ts",
+    "position": 16,
+    "parameters": [{ "from": 1, "name": "label" }, { "from": 0 }],
+    "project": "/repo/tsconfig.json",
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+Compute offsets from current source. Review `changedSignature`, every original
+callee identity in `calls`, `callCount`, exact edits and errors. To discover calls
+before appending, preview the identity mapping. Appended entries follow retained
+ones and supply `name`, explicit `type`, and `arguments`: one `{file, position,
+value}` per original call, including recursion. `value` must be a primitive
+literal; no argument is inferred or fabricated. CLI accepts this array as JSON
+in `--parameters`; MCP accepts the structured array directly.
+
+Only required identifier parameters and resolved direct calls through named
+imports/explicit named re-exports are covered. Effects and initialization failures
+must survive argument reordering/removal. Escapes, incomplete consumer coverage,
+overloads, optional/default/rest/destructured parameters, indirect/spread calls
+and unsupported module forms refuse atomically. TypeScript suppression comments
+prevent mandatory virtual type proof; `noCheck`, `verify:false` and force cannot
+disable that proof. Shared stale-input, verification/recovery and journal/undo
+policies apply. MCP previews by default; CLI and library apply by default.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to

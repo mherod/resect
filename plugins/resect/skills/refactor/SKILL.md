@@ -1,8 +1,8 @@
 ---
 name: refactor
-description: Move or rename TypeScript and JavaScript modules and exports, relocate a selected TypeScript declaration, convert named/default exports, inline barrels, or extract statements, shared code and JSX components with Resect. Use for requested structural code changes.
+description: Move or rename TypeScript and JavaScript modules and exports, change named function signatures, relocate declarations, convert exports, inline barrels, or extract statements, shared code and JSX components with Resect. Use for requested structural code changes.
 metadata:
-  resect-commands: move,move-declaration,rename,convert-export,inline,extract-common,extract-component,extract-function
+  resect-commands: move,move-declaration,rename,convert-export,inline,extract-common,extract-component,extract-function,change-signature
 ---
 
 # Refactor with Resect
@@ -30,6 +30,7 @@ and destination resolution before choosing a target.
 | Consolidate duplicate implementations | `extract-common`: select the reviewed group/canonical destination using the schema |
 | Extract JSX into a component | `extract-component`: `file`, `selector`, `newFile` |
 | Extract statements into a typed helper | `extract-function`: `file`, `name`, and UTF-16 half-open `start`/`end` offsets |
+| Change function parameters and direct calls | `change-signature`: `file`, UTF-16 declaration-name `position`, and explicit ordered `parameters` mapping |
 
 Read [advanced refactors](references/advanced-refactors.md) for batch ordering,
 cross-package policies, import style/extensions, declaration movement, export conversion, AST transforms, statement extraction,

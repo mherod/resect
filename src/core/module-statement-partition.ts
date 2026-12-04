@@ -123,6 +123,51 @@ export function moduleStatementBindings(
 	return result;
 }
 
+/** Exact AST-separated list chunks; commas in nested syntax/comments are not separators. */
+export function commaListParts(
+	source: ts.SourceFile,
+	owner: ts.Node,
+	elements: ts.NodeArray<ts.Node>
+): { start: number; end: number; chunks: string[]; trailing: string } {
+	const children = owner.getChildren(source);
+	const listIndex = children.findIndex(
+		(child) =>
+			child.kind === ts.SyntaxKind.SyntaxList &&
+			child.pos === elements.pos &&
+			child.end === elements.end
+	);
+	const list = children[listIndex];
+	const open = children[listIndex - 1];
+	const close = children[listIndex + 1];
+	if (!(list && open && close)) {
+		throw new Error("Expected a delimited AST list.");
+	}
+	const commas = list
+		.getChildren(source)
+		.filter((child) => child.kind === ts.SyntaxKind.CommaToken);
+	const trailing =
+		elements.length > 0 && commas.length === elements.length
+			? commas.at(-1)
+			: undefined;
+	let trailingText = "";
+	if (trailing) {
+		trailingText = `,${source.text.slice(trailing.getEnd(), close.getStart(source))}`;
+	} else if (elements.length === 0) {
+		trailingText = source.text.slice(open.getEnd(), close.getStart(source));
+	}
+	return {
+		start: open.getEnd(),
+		end: close.getStart(source),
+		chunks: elements.map((element, index) =>
+			source.text.slice(
+				element.getFullStart(),
+				commas[index]?.getStart(source) ?? close.getStart(source)
+			)
+		),
+		trailing: trailingText,
+	};
+}
+
 function namedSubsetChange(
 	source: ts.SourceFile,
 	named: ts.NamedImports | ts.NamedExports,
@@ -134,43 +179,22 @@ function namedSubsetChange(
 	if (kept.length === named.elements.length) {
 		return undefined;
 	}
-	const children = named.getChildren(source);
-	const open = children.find(
-		(child) => child.kind === ts.SyntaxKind.OpenBraceToken
-	);
-	const close = children.find(
-		(child) => child.kind === ts.SyntaxKind.CloseBraceToken
-	);
-	const commas =
-		children
-			.find((child) => child.kind === ts.SyntaxKind.SyntaxList)
-			?.getChildren(source)
-			.filter((child) => child.kind === ts.SyntaxKind.CommaToken) ?? [];
-	if (!(open && close)) {
-		throw new Error("A parsed named binding list must have brace tokens.");
-	}
+	const parts = commaListParts(source, named, named.elements);
 	const chunks: string[] = [];
 	for (const [index, element] of named.elements.entries()) {
 		if (positions.has(element.name.getStart(source))) {
-			chunks.push(
-				source.text.slice(
-					element.getFullStart(),
-					commas[index]?.getStart(source) ?? close.getStart(source)
-				)
-			);
+			chunks.push(parts.chunks[index] ?? "");
 		}
 	}
 	let newText = chunks.join(",");
 	const last = named.elements.at(-1);
-	const trailingComma =
-		commas.length === named.elements.length ? commas.at(-1) : undefined;
-	if (last && trailingComma && positions.has(last.name.getStart(source))) {
-		newText += `,${source.text.slice(trailingComma.getEnd(), close.getStart(source))}`;
+	if (last && positions.has(last.name.getStart(source))) {
+		newText += parts.trailing;
 	}
 	if (newText && !/\s$/u.test(newText)) {
 		newText += " ";
 	}
-	return { start: open.getEnd(), end: close.getStart(source), newText };
+	return { start: parts.start, end: parts.end, newText };
 }
 
 function quotedSpecifier(value: string, quote: string): string {

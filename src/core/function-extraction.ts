@@ -17,6 +17,7 @@ import {
 	changedCompilerContext,
 	createSourceFileFromText,
 	createTypeAwareLanguageService,
+	languageServiceErrors,
 	parentOf,
 } from "./source-file.ts";
 import {
@@ -45,24 +46,6 @@ export interface FunctionExtractionPlan {
 
 const refusal = (message: string): FunctionExtractionPlan =>
 	refuseTextChanges("UnsupportedTarget", message);
-
-function diagnosticLines(service: ts.LanguageService, file: string): string[] {
-	return [
-		...service.getCompilerOptionsDiagnostics(),
-		...service.getSyntacticDiagnostics(file),
-		...service.getSemanticDiagnostics(file),
-	]
-		.filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
-		.map((diagnostic) => {
-			const message = ts.flattenDiagnosticMessageText(
-				diagnostic.messageText,
-				" "
-			);
-			return diagnostic.file
-				? `${diagnostic.file.fileName}(1,1): error TS${diagnostic.code}: ${message}`
-				: `error TS${diagnostic.code}: ${message}`;
-		});
-}
 
 function generatedHelper(
 	source: ts.SourceFile,
@@ -336,7 +319,7 @@ export function planFunctionExtraction(
 		if ("code" in range) {
 			return { changes: [], error: range };
 		}
-		const before = diagnosticLines(scope.service, file);
+		const before = languageServiceErrors(scope.service, file);
 		if (before.length > 0) {
 			return refusal(
 				`The selected file must have a complete valid type context before extraction: ${before[0]}`
@@ -388,7 +371,10 @@ export function planFunctionExtraction(
 		}
 		const transformed = applyTextChanges(generated.content, renamed.changes);
 		scope.update(transformed);
-		const delta = diffDiagnostics(before, diagnosticLines(scope.service, file));
+		const delta = diffDiagnostics(
+			before,
+			languageServiceErrors(scope.service, file)
+		);
 		if (delta.newErrors.length > 0) {
 			return refusal(
 				`Extraction introduces a type error: ${delta.newErrors[0]}`

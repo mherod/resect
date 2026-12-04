@@ -65,6 +65,16 @@ export {
 	barrelReportToJson,
 	buildBarrelReport,
 } from "./commands/barrel.ts";
+export type {
+	ChangeSignatureExecutionContext,
+	ChangeSignatureOptions,
+	ChangeSignatureResult,
+} from "./commands/change-signature.ts";
+export {
+	changeSignatureCommand,
+	executeChangeSignature,
+	serializeChangeSignatureOutcome,
+} from "./commands/change-signature.ts";
 // ── Commands: convert-export ────────────────────────────────────────
 export type {
 	ConvertExportExecutionContext,
@@ -343,6 +353,11 @@ export {
 	scanExternalImports,
 	scanModuleReferences,
 } from "./core/scanner.ts";
+export type { SignatureCall } from "./core/signature-change-analysis.ts";
+export type {
+	SignatureCallArgument,
+	SignatureParameter,
+} from "./core/signature-change-input.ts";
 // ── Core: similarity ────────────────────────────────────────────────
 export type {
 	AnalyzeSimilarityOptions,

@@ -22,7 +22,7 @@ liveness for long file scans without changing machine-readable or non-interactiv
 covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
-literal re-export provenance and selected-statement function extraction. Other
+literal re-export provenance, selected-statement function extraction and direct-call signature changes. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -79,6 +79,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-045 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/287 | Named/default export conversion with preserved live and local bindings |
 | SRC-046 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/288 | Single-declaration movement with binding, initialization and recovery safety |
 | SRC-047 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/289 | Typed same-file statement extraction with binding, evaluation-order and recovery safety |
+| SRC-048 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/290 | Explicit parameter changes with complete resolved direct-call updates and recovery safety |
 
 ## Delivery and Decision Register
 
@@ -103,6 +104,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-017 | [Details](docs/requirements-details.md#dr-017) | DECIDED | V1 | SRC-045 | The owner expands conversion syntax, scope or naming policy. |
 | DR-018 | [Details](docs/requirements-details.md#dr-018) | DECIDED | V1 | SRC-046 | The owner expands declaration, initialization or package scope with equivalent safety proof. |
 | DR-019 | [Details](docs/requirements-details.md#dr-019) | DECIDED | V1 | SRC-047 | The owner expands extraction data flow or execution context with equivalent safety proof. |
+| DR-020 | [Details](docs/requirements-details.md#dr-020) | DECIDED | V1 | SRC-048 | The owner expands parameter syntax, call coverage or expression evaluation with equivalent safety proof. |
 
 ## User Roles
 
@@ -159,6 +161,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Conflict and exception recovery | INLN-003, ROLL-002, ROLL-003, ROLL-004 | Refusal precedes writes; enabled restoration waits for pending writes to settle. |
 | Export provenance observation | EXPT-001, EXPT-002, EXPT-003 | Literal metadata describes authored re-exports without changing membership. |
 | Statement extraction | [Details](docs/requirements-details.md#statement-extraction-lifecycle) | Selection, preview, apply, refusal and recovery retain existing policies. |
+| Signature changes | [Details](docs/requirements-details.md#signature-change-lifecycle) | Mapping, complete call coverage, preview, apply and recovery retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -1703,12 +1706,190 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8ca7de. No evidence found: statement-range function extraction.
 
+## Feature: Direct-Call Signature Changes
+
+### SIG-001 — Refactor Consumer — Rename a parameter by binding identity
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a supported named function has an explicitly selected parameter and an available replacement name
+**When** a Refactor Consumer requests a parameter rename
+**Then** the declaration and all references to that parameter use the replacement name
+**And** unrelated same-spelling bindings retain their identity
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-002 — Refactor Consumer — Reorder parameters and corresponding arguments
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a complete explicit parameter mapping reorders supported parameters and every affected argument can be evaluated safely in the new order
+**When** a Refactor Consumer applies the mapping
+**Then** the function declaration and every resolved direct call use corresponding new positions
+**And** each retained parameter receives the same original argument value
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-003 — Refactor Consumer — Remove an unused parameter
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a supported parameter has no surviving body or type reference and omitting its arguments has no observable evaluation effect
+**When** a Refactor Consumer omits that parameter from the explicit mapping
+**Then** the declaration and every resolved direct call omit the corresponding position
+**And** retained arguments keep their values and observable order
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-004 — Refactor Consumer — Append an explicitly supplied parameter
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a new parameter has an available name, an explicit valid type and exactly one safe supplied argument for every resolved direct call
+**When** a Refactor Consumer appends the parameter
+**Then** the declaration includes the typed parameter and each call includes its supplied argument
+**And** no missing value or type is fabricated
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-005 — Refactor Consumer — Cover all supported direct calls
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** the selected function is called locally, recursively or through supported named imports and explicit aliases in the selected project
+**When** a Refactor Consumer plans a signature change
+**Then** the report identifies every resolved original direct call and its exact count
+**And** one complete plan includes all declaration and call changes without changing public names
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-006 — Refactor Consumer — Refuse an invalid parameter mapping
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a mapping has invalid or duplicate identities, conflicting names, malformed types, or missing, duplicate or extra per-call arguments
+**When** a Refactor Consumer requests the signature change, including with force
+**Then** the report identifies the invalid mapping without producing a successful plan
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-007 — Refactor Consumer — Refuse incomplete or unsupported call coverage
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** the function has an unsupported declaration, escaping value, ambiguous reference or consumer that prevents complete supported direct-call coverage
+**When** a Refactor Consumer requests the signature change, including with force
+**Then** the entire operation refuses with the unsupported target or reference identified
+**And** no discovered subset is applied or recorded in history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-008 — Refactor Consumer — Refuse unsafe evaluation changes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** removing or reordering an argument may change an observable effect, failure or binding value, or a removed parameter remains referenced
+**When** a Refactor Consumer requests the signature change, including with force
+**Then** the operation reports the unproven evaluation or parameter dependency
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-009 — Refactor Consumer — Preview the complete signature change
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** the parameter mapping and all resolved calls are supported
+**When** a Refactor Consumer requests a dry-run preview
+**Then** the report contains the exact declaration, body and call edits that apply would use on unchanged inputs
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-010 — Refactor Consumer — Use equivalent public signature surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** equivalent explicit inputs select the same signature operation through CLI, MCP or library
+**When** a Refactor Consumer requests the same execution mode
+**Then** each surface reports the same normalized plan or refusal
+**And** omitted execution mode defaults to apply for CLI and library and preview for MCP
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-011 — Refactor Consumer — Refuse a stale signature plan
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a required source, type input, project configuration, membership, resolution or affected physical path changes after planning
+**When** the operation attempts to apply the signature plan
+**Then** it refuses before its first source write
+**And** existing edits and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-012 — Refactor Consumer — Preserve the signature worktree boundary
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a supported signature change targets a dirty tracked worktree and force is absent
+**When** a Refactor Consumer attempts to apply it
+**Then** the established worktree guard blocks the operation
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-013 — Refactor Consumer — Recover a failed signature change
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a signature change has an enabled recovery checkpoint in a clean worktree or supported non-Git directory
+**When** a write fails or before-and-after verification detects new diagnostics or cannot complete
+**Then** the report records the failure and actual recovery outcome
+**And** successful recovery restores every changed source and creates no applied history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-014 — Refactor Consumer — Preserve forced dirty-worktree edits after failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** force permits a signature change on a dirty worktree and the established policy disables rollback
+**When** verification fails after source writes
+**Then** the report explicitly says rollback was disabled and the writes remain applied
+**And** no recovery action discards pre-existing user edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-015 — Refactor Consumer — Record a successful signature change
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** a supported signature change has an eligible clean tracked baseline
+**When** a Refactor Consumer applies it with journaling enabled
+**Then** one applied operation records every modified source path
+**And** the recorded content matches the successful declaration and call changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
+### SIG-016 — Refactor Consumer — Undo a recorded signature change safely
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-048
+
+**Given** an applied signature change is recorded in operation history
+**When** a Refactor Consumer requests undo
+**Then** unchanged recorded output is restored to the original declaration and calls
+**And** conflicting later edits cause a refusal that preserves those edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@0d4e24a. No evidence found: direct-call signature changes.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261203-010 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261203-010 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261203-011 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261203-011 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

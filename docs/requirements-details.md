@@ -162,6 +162,7 @@ MOVE-007, INLN-001, INLN-002.
 Propagated rename previews expose every affected file, symbol and exact edit; REN-013.
 Export conversion previews identify the selected export and every exact edit; EXPC-008.
 Statement extraction exposes the complete helper and replacement; EFUN-007, EFUN-008.
+Signature changes expose the complete parameter and resolved-call mapping; SIG-005, SIG-009, SIG-010.
 
 ## API Consumer
 
@@ -181,6 +182,8 @@ REN-011, REN-012, REN-016.
 Export conversion shares direct API scope, semantic and stale-input refusal; EXPC-006, EXPC-007, EXPC-010.
 Statement extraction shares selection, semantic, freshness and recovery outcomes;
 EFUN-005, EFUN-006, EFUN-008, EFUN-009, EFUN-011, EFUN-012.
+Signature changes share mapping, semantic, coverage, freshness and recovery boundaries;
+SIG-006, SIG-007, SIG-008, SIG-011, SIG-013, SIG-014.
 
 **Passive perspective**
 
@@ -327,6 +330,64 @@ Selection, typing and exact preview precede apply. Invalid or unsupported reques
 stale inputs refuse without writes. Successful recorded operations support guarded undo;
 failed operations preserve truthful restoration or deliberate leave-applied outcomes.
 
+## DR-020
+
+**Decision**
+
+Change one position-selected named function declaration with a body in a selected
+TypeScript module. Support simple required identifier parameters, local or nested
+functions, recursion and complete statically resolved direct calls. Named imports
+and explicit named re-export chains preserve their original local/public aliases.
+The selected project is the coverage boundary; external consumers are not inferred.
+
+An explicit ordered mapping retains parameters by their original index, optionally
+renames their binding, removes only unused parameters, and appends parameters with
+explicit valid types. Each appended parameter supplies exactly one primitive literal
+argument for every original resolved call. Identify calls by source and original
+callee position. Never invent a missing argument, undefined value or any type.
+An empty final mapping is valid only when all original parameters can be removed.
+Identity mappings are successful no-ops with no writes or applied history.
+
+Preserve retained parameter types, binding identity and observable argument evaluation.
+Unchanged argument order may retain effects. Removing an argument requires proof that
+omission has no effect or initialization failure; reordering requires proof that the
+affected evaluations remain safe. Refuse referenced removals, capture, ambiguous or
+invalid mappings, unsupported effects and incomplete per-call value coverage.
+
+The initial slice refuses scripts, JavaScript, overloads, optional/defaulted/rest or
+destructured parameters, constructors, methods, escaping function values, spreads,
+indirect calls, default/namespace surfaces and export-star or dynamic consumers.
+Do not silently apply a discovered subset. Report resolved original calls and their
+count alongside any unsupported references before apply.
+
+Preview and apply share exact plans. Recheck required sources, type context,
+configuration, project membership, resolution and affected physical paths before the
+first write. Force affects only the established dirty-worktree policy. CLI and
+library apply by default; MCP previews by default. Existing verification, recovery,
+journal and conflict-safe undo policies apply. No dependency, remote service,
+workspace expansion, parameter object or arbitrary retained-type migration is added.
+
+**Rationale**
+
+The explicit mapping removes manual synchronization of declaration and direct calls
+while making incomplete coverage and evaluation risk observable before mutation.
+Source: SRC-048. Revisit only when accepted requirements expand syntax or coverage
+with equivalent binding, evaluation and recovery evidence.
+
+## Signature change lifecycle
+
+**Scenario IDs**
+
+SIG-001, SIG-002, SIG-003, SIG-004, SIG-005, SIG-006, SIG-007, SIG-008,
+SIG-009, SIG-010, SIG-011, SIG-012, SIG-013, SIG-014, SIG-015, SIG-016
+
+**Decision or rationale**
+
+The mapping and complete resolved-call inventory precede an exact preview or guarded
+apply. Invalid, unsupported and stale plans produce no source writes or applied
+history. Successful apply may record one reversible operation. Enabled recovery
+restores original sources; forced-dirty failure truthfully retains its writes.
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -413,6 +474,8 @@ A supported export conversion still changes its root when no consumers exist; DR
 A supported private declaration can move without consumers to a newly created destination; DR-018.
 Statement extraction rejects an empty range and supports a range with no escaping value;
 EFUN-001, EFUN-005.
+Signature changes permit a safe empty final parameter list and identity mappings;
+SIG-003, SIG-006 and DR-020.
 
 ## concern-10
 
@@ -436,6 +499,8 @@ Export conversion has the same whole-operation refusal boundary; DR-017.
 Declaration movement also refuses unproven initialization and restores created-file absence when recovery is enabled; DR-018.
 Statement extraction refuses unsafe selection or data flow and preserves the established
 enabled-recovery and forced-dirty outcomes; EFUN-005, EFUN-006, EFUN-011, EFUN-012.
+Signature changes preserve complete-coverage, evaluation and recovery boundaries;
+SIG-006, SIG-007, SIG-008, SIG-013, SIG-014.
 
 ## concern-11
 
@@ -468,3 +533,5 @@ Every source input required by a propagation plan must still match before its fi
 Export conversion also rejects changed project membership, compiler settings and module resolution;
 EXPC-010.
 Declaration movement also rechecks destination absence, ancestry and package scope; MDEC-013.
+Signature changes recheck source, type, configuration, membership, resolution and
+affected physical paths before their first write; SIG-011.

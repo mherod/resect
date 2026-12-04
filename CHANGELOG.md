@@ -25,6 +25,17 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Direct-call signature changes**: `change-signature <file> --position
+  <offset> --parameters <json>` renames, reorders and removes supported required
+  parameters, or appends typed parameters with explicit literal arguments at
+  every resolved call. Named import/re-export aliases and recursive calls share
+  one complete preview. Unsafe evaluation changes, escaping references and
+  incomplete call coverage refuse before writes. CLI, MCP and library share
+  verification, recovery and opt-in journal/undo. (#290)
+- Typed transformation proofs now run even when a project uses `noCheck`, and
+  refuse source comments that suppress TypeScript diagnostics. Suppressed errors
+  cannot authorize signature changes or selected-statement extraction.
+
 - **Selected-statement extraction**: `extract-function <file> <name> --start
   <offset> --end <offset>` creates a typed private helper in the same TypeScript
   module. Supports stable local inputs and zero or one escaping value, preserves

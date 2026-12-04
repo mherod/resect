@@ -324,6 +324,14 @@ binding even when TypeScript marks the property as a write.
 aliases, comments, type flags and attributes; reuse it from updater and declaration
 movement. Keep whole-file move's all-type split promotion explicit through
 `typeOnlyModuleStatement()`; ordinary partitioning retains inline type tokens.
+Its `commaListParts()` also owns exact parameter/argument list chunks, commas,
+comments and trailing trivia. Reuse it for signature edits rather than splitting
+source text on commas. `signature-change-analysis.ts` binds one file at a time;
+`signature-change.ts` follows plain module identities and proves complete direct
+calls. Preserve argument effects and initialization failures, including unary
+plus on bigint and reads from later parameter initializers. Virtual type proof
+uses `languageServiceErrors()` and the recorded snapshot overlays: do not inherit
+`noCheck` or accept comments that suppress required diagnostics.
 `resolution-overlay.ts` owns virtual source/directory resolution for
 batch moves and created modules. `reachability.ts` owns graph traversal shared
 by export liveness and changed-edge cycle proof. Keep runtime initialization

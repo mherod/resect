@@ -90,7 +90,7 @@ resect move apps/web/src/utils/helper.ts packages/shared/src/helper.ts
 
 ### Dry-run diffs and structured edits
 
-`move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this same schema. No dry-run path
 writes files.
@@ -118,12 +118,12 @@ relocation first; an edit whose `file` is the destination then applies to the
 content moved from the source. Applying the reported relocation and edits
 verbatim produces the same file contents as the real command.
 
-The MCP `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, and `tidy` tools return the identical
+The MCP `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -597,6 +597,48 @@ and structured `errors`. CLI and library apply by default; MCP
 `extract-function` accepts the same fields and defaults to preview. Apply uses
 the shared verification/recovery policy and supports opt-in journal and undo.
 
+### `change-signature <file> --position <offset> --parameters <json>`
+
+Change one named TypeScript function declaration and its resolved direct calls
+within one selected project. `position` is a zero-based UTF-16 offset inside the
+function name. `parameters` describes the complete final parameter list in order;
+`from` is a zero-based original parameter index. Omitted original parameters are
+removed only when unused by both the body and types.
+
+```bash
+resect change-signature src/format.ts --position 16 --parameters '[{"from":1,"name":"label"},{"from":0}]' --dry-run --json
+resect change-signature src/format.ts --position 16 --parameters '[{"from":1,"name":"label"},{"from":0}]' --journal
+```
+
+To append a parameter, add an entry such as
+`{"name":"flag","type":"boolean","arguments":[{"file":"src/caller.ts","position":120,"value":"false"}]}`
+after all retained entries. Supply exactly one primitive literal for every
+original direct call, including recursive calls. Each call position points to
+the original callee identifier; files resolve relative to the selected project.
+The preview's `calls` list exposes these identities. An identity mapping leaves
+the source unchanged.
+
+Local/nested functions, named imports and explicit named re-export aliases are
+supported. Reordering requires harmless initialized argument reads; removed
+arguments must not discard effects or exceptions. Required identifier parameters
+are supported; overloads, optional/default/rest/destructured parameters, methods,
+constructors, escaping function values, indirect/spread/optional calls and
+namespace/default/star/dynamic consumer forms refuse before writes.
+
+Every affected context must typecheck before and after the virtual change.
+TypeScript suppression comments prevent that proof; project `noCheck` does not
+disable it. `--no-verify` skips only the additional project-wide verification,
+and `--force` cannot override semantic refusals. Source, membership, configuration
+and compiler inputs are rechecked before applying the complete plan.
+
+The library exports `changeSignatureCommand`, `executeChangeSignature`,
+`ChangeSignatureOptions`, `ChangeSignatureResult`, `ChangeSignatureExecutionContext`,
+`SignatureParameter`, `SignatureCallArgument` and `SignatureCall`. Reports include
+the original/final parameter mapping, `calls`, `callCount`, exact `edits`,
+`updatedReferences` and structured `errors`. CLI and library apply by default;
+MCP `change-signature` accepts the parameter array directly and defaults to
+preview. Apply supports shared verification/recovery and opt-in journal/undo.
+
 ### `extract-common <directory>`
 
 Consolidate duplicate functions found by `similar` into shared modules.
@@ -911,13 +953,14 @@ resect ships a stdio [Model Context Protocol](https://modelcontextprotocol.io) s
 | `tidy` | Apply safe grouped tidy fixes with typecheck rollback |
 | `extract-common` | Consolidate duplicate functions into one canonical copy and rewrite callers |
 | `extract-function` | Turn selected statements into a typed same-file helper with zero or one returned value |
+| `change-signature` | Change required parameters and every resolved direct call with evaluation and type checks |
 | `extract-component` | Split a JSX subtree into a typed sub-component, threading captured values as props |
 
 Each mutating tool:
 
 - Defaults to `dryRun: true`; pass `dryRun: false` to apply.
-- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
-- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
+- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, and `tidy` return exact `edits` (`file`, `start`, `end`, `oldText`, `newText`) alongside their command-specific metadata.
+- `move`, `move-declaration`, `rename`, `convert-export`, `extract-function`, `change-signature`, `alias`, `inline`, `extract-component`, `extract-common`, and `tidy` accept `journal: true`; `undo` accepts the returned entry ID and defaults to a non-mutating preview.
 - When `dryRun: false` and `verify: true` (the default), runs `tsc --noEmit` before AND after and returns the diagnostic delta as `typecheck: { success, errorsBefore, errorsAfter, newErrors, fixedErrors, verificationIncomplete }` — the caller sees exactly which type errors the refactor introduced or fixed and whether both checks completed.
 - Refuses to mutate a dirty worktree unless `force: true` (returned as a structured error, never as a process exit).
 
@@ -1067,6 +1110,7 @@ Under Bun the default runtime works out of the box; subpath entry points `@mhero
 | `--max-groups` | | Maximum groups to display (similar) |
 | `--group` | | Target a specific group number (extract-common) |
 | `--start` / `--end` | | Required UTF-16 half-open statement range (extract-function) |
+| `--parameters` | | Ordered JSON parameter mapping (change-signature) |
 | `--output` | `-o` | Write extracted functions to this file (extract-common) |
 | `--workspace` | | Scan across all workspace packages |
 | `--skip-wrappers` | | Skip thin wrapper functions (similar/extract-common) |
