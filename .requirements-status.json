@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
-  "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
-  "generatedAt": "2026-12-04T04:58:59Z",
+  "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
+  "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
+  "generatedAt": "2026-12-04T05:06:26Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,43 +14,43 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-015",
+      "receiptId": "STRUCT-20261204-016",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
-      "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
-      "generatedAt": "2026-12-04T04:58:59Z",
+      "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
+      "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
+      "generatedAt": "2026-12-04T05:06:26Z",
       "counts": {
-        "checked": 234,
+        "checked": 254,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 and canonical assertion validate 234 scenarios and 916 clauses; paired status validation is repeated after generation.",
-        "All 218 prior scenario blocks are byte-identical. DDEL-001 through DDEL-016, SRC-052 and DR-024 add only accepted issue 294 behavior; the four-scenario critical path is unchanged.",
+        "Installed validate-bdd 2.0.0 and canonical assertion validate 254 scenarios and 996 clauses; paired status validation is repeated after generation.",
+        "All 234 prior scenario blocks are byte-identical. DIRM-001 through DIRM-020, SRC-053 and DR-025 add only accepted issue 295 behavior; the four-scenario critical path is unchanged.",
         "The document date and receipt table are synchronized with this reconciliation. Historical migration and focused implementation audit artifacts remain unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-015",
+      "receiptId": "QUALITY-20261204-016",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
-      "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
-      "generatedAt": "2026-12-04T04:58:59Z",
+      "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
+      "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
+      "generatedAt": "2026-12-04T05:06:26Z",
       "counts": {
-        "checked": 234,
+        "checked": 254,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Issue 294's complete owner-authored body, zero comments, parent priority order and the owner's implementation instruction ground this bounded private-declaration deletion slice.",
-        "Independent manual review confirms one observable deletion or refusal per scenario, exact Refactor Consumer membership, stable source locators and metadata ordering. Explicit selection, remaining references, public and dispatched entrypoints, unsupported forms, comments, complete proof, preview, surfaces, freshness, worktree, recovery, history and undo are covered.",
-        "DR-024 selects one name position in a single private top-level function/type/interface. Self-references wholly removed with the target do not remain; references in other declarations block. Ambiguous forms, dynamic scope, incomplete typing or coverage and unknown entrypoint traces refuse even with force.",
-        "All sixteen additions have four clauses with one observation or transaction boundary. Existing scenarios, actors and decisions are preserved. Lifecycle and cross-cutting references cover the new boundaries; the measured 66.2 percent P1 skew is explicitly accepted.",
-        "DDEL-015 explicitly requires force to undo while unrelated worktree edits exist, matching the established undo guard. Default undo still refuses unrelated edits and later changes to the recorded output; no existing recovery policy is widened.",
-        "No bulk cleanup, public de-export, file deletion, new privilege, account, remote service, telemetry or cross-process lock is introduced. Prior quality evidence is reused only for unchanged text; this review is distinct from automated structure validation and is not a whole-document implementation audit."
+        "Issue 295's complete owner-authored body, zero comments, parent priority order and the owner's instruction to finish the backlog ground this bounded single-package/project directory relocation slice.",
+        "Independent manual review confirms one observable operation or refusal per scenario, exact Refactor Consumer membership, stable source locators and metadata ordering. Complete path maps, final import identities, case-only spelling, unsupported contents and roots, complete coverage, preview, surfaces, freshness, worktree, recovery, history and undo are covered.",
+        "DR-025 uses an explicit move-directory command and the existing sequential move overlay. It refuses target merges, symlinks, non-source contents, multiple ownership boundaries and protected manifest entrypoints; force cannot widen those boundaries. Nested and empty child directories remain part of the authorized tree.",
+        "All twenty additions have four clauses with one observation or transaction boundary. Existing scenarios, actors and decisions are preserved. Lifecycle and cross-cutting references cover the new boundaries; the computed priority-skew warning is explicitly accepted.",
+        "Journal directory metadata is backward-compatible and belongs to one complete operation. Undo retains its existing worktree and later-edit policy, rejects unrecorded tree entries and restores the pre-undo state if verification fails. Existing single-file and batch reports are not redefined.",
+        "No cross-package tree move, asset/config migration, target merge, new privilege, account, remote service, telemetry or cross-process lock is introduced. Prior quality evidence is reused only for unchanged text; this review is distinct from automated structure validation and is not a whole-document implementation audit."
       ]
     },
     "implementation": {
@@ -58,44 +58,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
-      "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
-      "generatedAt": "2026-12-04T04:58:59Z",
+      "requirementsSha256": "6b79a975a1105c9ee05e325da4fa0f18800b393a4173d5314d1b42a0a1419d09",
+      "sourceCommit": "bc5b67e06991ff3025b81f099a5b6c2781972758",
+      "generatedAt": "2026-12-04T05:06:26Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. The audited source baseline has no delete-declaration command or explicit private-declaration deletion handler; the direct command attempt exits with Unknown command. DDEL scenarios remain MISSING pending implementation evidence.",
+        "No whole-document implementation audit is claimed. The audited source baseline has no directory command and the existing move positional rejects a real source directory as unreadable. DIRM scenarios remain MISSING pending implementation evidence.",
         "Existing Fidelity metadata remains historical and source-qualified. Passing delivery tests do not substitute for clause-level implementation review.",
         "Historical migration, lexical, propagation and conversion evidence retains its original revisions and hashes. Coverage metrics summarize metadata, not a fresh full implementation audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 234,
+    "totalScenarios": 254,
     "byDelivery": {
-      "V1": 234,
+      "V1": 254,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 234,
+      "DECIDED": 254,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 155,
-      "P2": 75,
+      "P1": 170,
+      "P2": 80,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 155,
-        "P2": 75,
+        "P1": 170,
+        "P2": 80,
         "P3": 0
       },
       "V2": {
@@ -120,14 +120,14 @@
     "byFidelity": {
       "VERIFIED": 127,
       "DRIFTED": 0,
-      "MISSING": 107,
+      "MISSING": 127,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 234,
+        "eligible": 254,
         "verified": 127,
-        "percentage": 54.3
+        "percentage": 50
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -168,8 +168,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 200,
-      "percentageBeforeFirstScenario": 7.8,
+      "linesBeforeFirstScenario": 203,
+      "percentageBeforeFirstScenario": 7.3,
       "warning": false,
       "disposition": null
     },
@@ -177,11 +177,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 155,
-        "total": 234,
-        "percentage": 66.2,
+        "count": 170,
+        "total": 254,
+        "percentage": 66.9,
         "warning": true,
-        "disposition": "Existing accepted priorities remain unchanged. Explicit deletion adds P2 functionality and P1 reference, public-entrypoint, coverage and recovery safeguards; lowering these safety contracts solely to balance the distribution would misstate product risk."
+        "disposition": "Existing accepted priorities remain unchanged. Recursive relocation adds P2 capabilities and P1 path, coverage, transaction and recovery safeguards; lowering these safety contracts solely to balance the distribution would misstate product risk."
       }
     ]
   },

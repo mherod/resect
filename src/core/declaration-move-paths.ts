@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 import type { ProjectConfig } from "../types.ts";
@@ -6,6 +5,7 @@ import {
 	createFileSystemObserver,
 	type FileSystemProof,
 	inspectSourcePathAncestry,
+	observePackageBoundary,
 } from "./filesystem-proof.ts";
 import {
 	createFrameworkGeneratedArtifactClassifier,
@@ -92,33 +92,6 @@ export async function proveDeclarationPaths(
 	target: string
 ): Promise<{ proof?: DeclarationPathProof; error?: ModuleMutationRefusal }> {
 	const { observations, observe } = createFileSystemObserver();
-	const packageFor = async (file: string) => {
-		let directory = path.dirname(file);
-		for (;;) {
-			const manifest = path.join(directory, "package.json");
-			const state = await observe(manifest, true);
-			if (state.kind !== "absent") {
-				if (state.kind !== "file") {
-					throw new Error(`Unsupported package manifest: ${manifest}`);
-				}
-				const text = await readFile(manifest, "utf8");
-				if (hashPlannedContent(text) !== state.hash) {
-					throw new Error(`Package changed during planning: ${manifest}`);
-				}
-				JSON.parse(text);
-				return { directory, manifest, text };
-			}
-			const parent = path.dirname(directory);
-			if (parent === directory) {
-				return {
-					directory: project.rootDir,
-					manifest: undefined,
-					text: undefined,
-				};
-			}
-			directory = parent;
-		}
-	};
 
 	try {
 		assertSourcePath(source, project);
@@ -128,8 +101,16 @@ export async function proveDeclarationPaths(
 				"Source and destination must be distinct, without case-only identity ambiguity."
 			);
 		}
-		const sourcePackage = await packageFor(source);
-		const targetPackage = await packageFor(target);
+		const sourcePackage = await observePackageBoundary(
+			source,
+			project.rootDir,
+			observe
+		);
+		const targetPackage = await observePackageBoundary(
+			target,
+			project.rootDir,
+			observe
+		);
 		if (
 			sourcePackage.directory !== targetPackage.directory ||
 			sourcePackage.manifest !== targetPackage.manifest

@@ -74,6 +74,12 @@ import {
 	serializeMoveDeclarationOutcome,
 } from "../commands/move-declaration.ts";
 import {
+	executeMoveDirectory,
+	type MoveDirectoryOptions,
+	type MoveDirectoryResult,
+	serializeMoveDirectoryOutcome,
+} from "../commands/move-directory.ts";
+import {
 	moveVerificationDependencies,
 	moveWorkspaceBoundaryError,
 	setupMoveContext,
@@ -407,6 +413,16 @@ export const moveDeclarationTool = createModuleMutationTool(
 	executeMoveDeclaration,
 	serializeMoveDeclarationOutcome
 );
+
+export async function moveDirectoryTool(args: MoveDirectoryOptions) {
+	return createModuleMutationTool<
+		MoveDirectoryOptions & { file: string },
+		MoveDirectoryResult
+	>(
+		executeMoveDirectory,
+		serializeMoveDirectoryOutcome
+	)({ ...args, file: args.source });
+}
 
 export const deleteDeclarationTool = createModuleMutationTool(
 	executeDeleteDeclaration,

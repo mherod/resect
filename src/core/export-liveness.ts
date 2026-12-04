@@ -137,6 +137,25 @@ export async function evaluateDeclarationEntrypoints(
 	project: ProjectConfig,
 	entrypointGlobs?: readonly string[]
 ): Promise<DeclarationEntrypointProtection> {
+	const [result] = await evaluateSourceEntrypoints(
+		[file],
+		project,
+		path.dirname(file),
+		entrypointGlobs
+	);
+	if (!result) {
+		throw new Error("Entrypoint discovery returned no source verdict.");
+	}
+	return result;
+}
+
+/** One package discovery serves an already-proven same-package source group. */
+export async function evaluateSourceEntrypoints(
+	selected: readonly string[],
+	project: ProjectConfig,
+	packageDirectory: string,
+	entrypointGlobs?: readonly string[]
+): Promise<DeclarationEntrypointProtection[]> {
 	const files = project.files.map(normalizePath);
 	const compilerOptions = {
 		...project.compilerOptions,
@@ -153,34 +172,36 @@ export async function evaluateDeclarationEntrypoints(
 			files.map((source) => [source, { exports: [], compilerOptions }])
 		),
 	};
-	const discovery = await discoverPackageEntrypoints(path.dirname(file), {
+	const discovery = await discoverPackageEntrypoints(packageDirectory, {
 		graph,
 	});
 	const roots = resolveBinReachabilityRoots(discovery, graph);
-	const protection = entrypointProtection(
-		file,
-		discovery,
-		graph,
-		roots,
-		entrypointGlobs
-	);
-	for (const bin of discovery.binFiles) {
-		if (!graph.imports.has(bin)) {
-			protection.traceReasons.push(
-				`Binary entrypoint ${bin} is outside the selected source coverage.`
-			);
+	return selected.map((file) => {
+		const protection = entrypointProtection(
+			file,
+			discovery,
+			graph,
+			roots,
+			entrypointGlobs
+		);
+		for (const bin of discovery.binFiles) {
+			if (!graph.imports.has(bin)) {
+				protection.traceReasons.push(
+					`Binary entrypoint ${bin} is outside the selected source coverage.`
+				);
+			}
 		}
-	}
-	const fingerprint = hashPlannedContent(
-		JSON.stringify({
-			files: [...discovery.files].sort(),
-			bins: [...discovery.binFiles].sort(),
-			roots: [...roots].sort(),
-			unresolved: discovery.unresolved,
-			protection,
-		})
-	);
-	return { ...protection, proof: { file, entrypointGlobs, fingerprint } };
+		const fingerprint = hashPlannedContent(
+			JSON.stringify({
+				files: [...discovery.files].sort(),
+				bins: [...discovery.binFiles].sort(),
+				roots: [...roots].sort(),
+				unresolved: discovery.unresolved,
+				protection,
+			})
+		);
+		return { ...protection, proof: { file, entrypointGlobs, fingerprint } };
+	});
 }
 
 /**

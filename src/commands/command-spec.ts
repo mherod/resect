@@ -85,6 +85,10 @@ import {
 	MOVE_OPTION_DESCRIPTORS,
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "./move-descriptors.ts";
+import {
+	MOVE_DIRECTORY_OPTIONS,
+	MOVE_DIRECTORY_POSITIONALS,
+} from "./move-directory-descriptors.ts";
 import { toCliHelpOptions } from "./option-descriptor-help.ts";
 import {
 	PACKAGE_AUDIT_OPTIONS,
@@ -634,6 +638,42 @@ Examples:
 `,
 		mcpDescription:
 			"Delete one explicitly selected unused private top-level TypeScript function with a body, type alias or interface. Position is a required zero-based UTF-16 offset within its name. Preserves imports, neighbors and unrelated comments; removes only unambiguously attached JSDoc. Remaining references, exports, package/bin/framework/custom entrypoints, unsupported forms and incomplete or stale proof refuse even with force or verify false. Self references entirely inside the removed declaration disappear. One project only; no bulk or whole-file deletion. Returns selectedDeclaration, coverage, references, protection, exact edits and structured refusals. MCP defaults to preview; successful apply may opt into journal and guarded undo.",
+	},
+	{
+		name: "move-directory",
+		usage: "<source> <target>",
+		summary: "Relocate one source directory through a complete validated plan",
+		options: MOVE_DIRECTORY_OPTIONS,
+		positionals: MOVE_DIRECTORY_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} move-directory <source> <target> [options]
+
+Relocate a nonempty source-only tree within one TypeScript project and package.
+Preserve nested structure and empty child directories. CLI/library apply by default.
+
+Arguments:
+  source     Existing source directory
+  target     Absent destination, or case-only change of the selected basename
+
+Options:
+${toCliHelpOptions(MOVE_DIRECTORY_OPTIONS)}
+
+Safety:
+  Validates the complete file map and final references before any writes.
+  Refuses target merging, nested roots, symlinks, assets, configs, package or
+  project crossings, protected entrypoints and incomplete or stale coverage.
+  Workspace expansion and transforms are unsupported. --force only permits a
+  dirty worktree; rollback remains disabled for forced dirty operations.
+  Uses one verification/recovery transaction and optional history entry.
+  Undo restores original paths and bytes, preserving later-edit safeguards.
+  Unrecorded files or directories inside the moved tree block undo even with force.
+
+Examples:
+  ${CLI_NAME} move-directory src/cart src/domain/cart --dry-run --json
+  ${CLI_NAME} move-directory src/cart src/Cart --journal
+`,
+		mcpDescription:
+			"Relocate one nonempty source-only directory within one project and package. Returns a complete file map, empty-directory membership, consolidated final edits and reference coverage. Refuses existing destinations, nested roots, assets/configs/symlinks, cross-package/project moves, protected entrypoints and incomplete or stale proof. Supports a case-only selected basename rename. One shared mutation/verification/recovery transaction and optional journal entry; undo refuses unrecorded tree additions even with force. MCP defaults to preview; set dryRun false to apply. Workspace expansion and transforms are unsupported.",
 	},
 	{
 		name: "move-declaration",

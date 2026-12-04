@@ -3,6 +3,17 @@ import { lstat, mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { getRuntime } from "../runtime/index.ts";
 import { mapConcurrent } from "./concurrency.ts";
+import {
+	assertDirectoryEntryPaths,
+	assertDirectoryUndoState,
+	cleanupDirectoryJournalParents,
+	createDirectoryUndoCheckpoint,
+	isJournalDirectoryMove,
+	type JournalDirectoryMove,
+	normalizeDirectoryJournalMove,
+} from "./journal-directory.ts";
+
+export type { JournalDirectoryMove } from "./journal-directory.ts";
 
 export const JOURNAL_RELATIVE_PATH = ".resect/history.json";
 export const DEFAULT_JOURNAL_LIMIT = 20;
@@ -32,6 +43,7 @@ export interface OperationJournalEntry {
 	baseRevision: string;
 	projectRoot: string;
 	movedFiles: JournalMove[];
+	movedDirectory?: JournalDirectoryMove;
 	modifiedFiles: JournalFileState[];
 	undoneAt?: string;
 }
@@ -52,6 +64,7 @@ export interface JournalOperationDetails {
 	args?: Record<string, JournalArgument>;
 	command: string;
 	movedFiles?: JournalMove[];
+	movedDirectory?: JournalDirectoryMove;
 }
 
 export interface UndoJournalOptions {
@@ -242,6 +255,8 @@ function isOperationJournalEntry(
 		!Array.isArray(candidate.args) &&
 		Array.isArray(candidate.movedFiles) &&
 		candidate.movedFiles.every(isJournalMove) &&
+		(candidate.movedDirectory === undefined ||
+			isJournalDirectoryMove(candidate.movedDirectory)) &&
 		Array.isArray(candidate.modifiedFiles) &&
 		candidate.modifiedFiles.every(isJournalFileState) &&
 		(candidate.undoneAt === undefined || typeof candidate.undoneAt === "string")
@@ -483,13 +498,22 @@ export async function completeOperationJournal(
 			path: file,
 		})
 	);
-	const movedFiles = await mapConcurrent(
-		details.movedFiles ?? [],
-		async (move): Promise<JournalMove> => ({
-			from: await normalizeMovedFilePath(context.repositoryRoot, move.from),
-			to: await normalizeMovedFilePath(context.repositoryRoot, move.to),
-		})
-	);
+	const directory = details.movedDirectory
+		? await normalizeDirectoryJournalMove(
+				context.repositoryRoot,
+				details.movedDirectory,
+				details.movedFiles ?? []
+			)
+		: undefined;
+	const movedFiles =
+		directory?.movedFiles ??
+		(await mapConcurrent(
+			details.movedFiles ?? [],
+			async (move): Promise<JournalMove> => ({
+				from: await normalizeMovedFilePath(context.repositoryRoot, move.from),
+				to: await normalizeMovedFilePath(context.repositoryRoot, move.to),
+			})
+		));
 	const entry: OperationJournalEntry = {
 		args: details.args ?? {},
 		baseRevision: context.baseRevision,
@@ -497,11 +521,13 @@ export async function completeOperationJournal(
 		id: randomUUID(),
 		modifiedFiles,
 		movedFiles,
+		...(directory ? { movedDirectory: directory.movedDirectory } : {}),
 		projectRoot:
 			normalizeJournalPath(context.repositoryRoot, context.historyRoot) || ".",
 		timestamp: new Date().toISOString(),
 	};
 	const journal = await readOperationJournal(context.historyRoot);
+	assertDirectoryEntryPaths(context.repositoryRoot, entry);
 	journal.entries.push(entry);
 	journal.entries = journal.entries.slice(-Math.max(1, limit));
 	await writeOperationJournal(context.historyRoot, journal);
@@ -532,6 +558,7 @@ function assertSafeEntryPaths(
 	repositoryRoot: string,
 	entry: OperationJournalEntry
 ): void {
+	assertDirectoryEntryPaths(repositoryRoot, entry);
 	const paths = [
 		...entry.modifiedFiles.map((file) => file.path),
 		...entry.movedFiles.flatMap((move) => [move.from, move.to]),
@@ -608,11 +635,27 @@ async function unstageCreatedFile(
 
 async function restoreJournalEntry(
 	context: OperationJournalContext,
-	entry: OperationJournalEntry
+	entry: OperationJournalEntry,
+	relocateDirectory?: (from: string, to: string) => Promise<void>
 ): Promise<void> {
 	const rt = getRuntime();
+	if (entry.movedDirectory) {
+		if (!relocateDirectory) {
+			throw new Error("Directory undo requires its relocation checkpoint.");
+		}
+		await relocateDirectory(
+			path.join(context.repositoryRoot, entry.movedDirectory.to),
+			path.join(context.repositoryRoot, entry.movedDirectory.from)
+		);
+	}
+	const relocatedTargets = new Set(
+		entry.movedDirectory ? entry.movedFiles.map((move) => move.to) : []
+	);
 	const createdFiles = entry.modifiedFiles.filter((file) => !file.beforeExists);
 	await mapConcurrent(createdFiles, async (file) => {
+		if (relocatedTargets.has(file.path)) {
+			return;
+		}
 		await unstageCreatedFile(
 			context.repositoryRoot,
 			entry.baseRevision,
@@ -636,11 +679,15 @@ async function restoreJournalEntry(
 			...existingFiles,
 		]);
 	}
+	await cleanupDirectoryJournalParents(context.repositoryRoot, entry);
 }
 
 export async function undoJournalOperation(
 	historyRoot: string,
-	options: UndoJournalOptions = {}
+	options: UndoJournalOptions = {},
+	contextOverrides: {
+		relocateDirectory?: (from: string, to: string) => Promise<void>;
+	} = {}
 ): Promise<UndoJournalResult> {
 	const resolvedHistoryRoot = await realpath(path.resolve(historyRoot));
 	const repositoryRoot = await resolveRepositoryRoot(resolvedHistoryRoot);
@@ -663,14 +710,42 @@ export async function undoJournalOperation(
 		`${entry.baseRevision}^{commit}`,
 	]);
 	await assertUndoState(context, entry, options.force ?? false);
+	await assertDirectoryUndoState(repositoryRoot, entry);
 	const restoredFiles = entry.modifiedFiles.map((file) => file.path);
 	if (options.dryRun) {
 		return { dryRun: true, entry, restoredFiles };
 	}
-	await restoreJournalEntry(context, entry);
-	if (options.markUndone ?? true) {
-		entry.undoneAt = new Date().toISOString();
-		await writeOperationJournal(resolvedHistoryRoot, journal);
+	const checkpoint = contextOverrides.relocateDirectory
+		? undefined
+		: await createDirectoryUndoCheckpoint(
+				repositoryRoot,
+				entry,
+				journalPath(resolvedHistoryRoot)
+			);
+	try {
+		await assertDirectoryUndoState(repositoryRoot, entry);
+		await restoreJournalEntry(
+			context,
+			entry,
+			contextOverrides.relocateDirectory ?? checkpoint?.relocate
+		);
+		if (options.markUndone ?? true) {
+			entry.undoneAt = new Date().toISOString();
+			await writeOperationJournal(resolvedHistoryRoot, journal);
+		}
+	} catch (error) {
+		if (checkpoint) {
+			try {
+				await checkpoint.restore();
+			} catch (restoration) {
+				throw new AggregateError(
+					[error, restoration],
+					`Undo failed and directory recovery failed: ${error instanceof Error ? error.message : String(error)}`,
+					{ cause: error }
+				);
+			}
+		}
+		throw error;
 	}
 	return { dryRun: false, entry, restoredFiles };
 }

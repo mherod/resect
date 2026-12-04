@@ -617,6 +617,69 @@ equivalent semantic, entrypoint and recovery evidence.
 | Concurrent input change | DDEL-010 | Pre-apply proof rejects changed inputs; no cross-process lock is promised. |
 | Time-driven transition | N/A — no scheduled transition | Decision: DR-024 |
 
+## DR-025
+
+Source: SRC-053. The current single-file move contract does not support directory inputs.
+
+Expose `move-directory <source> <target>` as the explicit recursive operation.
+Keep existing single-file and batch move contracts unchanged. CLI/library apply
+by default; MCP previews. Support project, dry-run, force, journal, verification,
+import style and extension policy. Refuse workspace expansion and transforms in
+this first slice rather than silently interpreting an existing file interface.
+
+Inventory every entry under one nonempty source directory in stable relative
+path order. Require regular source files admitted by one selected tsconfig and
+one package. Preserve nested directories, including empty child directories.
+Refuse symlinks, special files, assets/configuration files, nested package/config
+boundaries, unsupported extensions, missing/empty roots, target collisions,
+self/descendant/outside-root destinations and incomplete module coverage. A
+case-only change of the selected directory basename in the same parent is
+allowed when it aliases the source entry; two distinct existing entries still
+conflict. Protect declared package/bin entrypoints and uninspectable relevant
+entrypoint traces because this slice does not rewrite package manifests.
+
+Reuse MoveSession's sequential overlay and shared graph updater to plan all
+files against final locations. Consolidate its final virtual contents into one
+path map and exact per-file edits. Reuse the complete module inventory/config/
+resolution/physical-path freshness proof; recheck tree membership and destination
+state before the first write. Keep compiler/AST state in the disposable planner
+on large projects and return plain compact data.
+
+Apply the validated tree as one directory relocation followed by exact planned
+content writes, under one shared mutation pipeline guard and one before/after
+verification transaction. Reuse safe case renaming, checkpoint and journal owners.
+On a recoverable failure restore the original tree spelling, contents, outside
+importers and created parent directories; retain the original failure and any
+recovery failure. With forced dirty worktrees, preserve the existing disabled
+rollback policy and report actual retained paths rather than atomic success.
+
+One optional journal entry records every affected file plus backward-compatible
+directory relocation metadata. Undo restores the whole tree and outside imports
+as one operation, preserves existing later-edit/worktree guards, and rejects
+unrecorded target-tree additions even with force rather than relocate user files.
+Undo verification failure must restore the pre-undo tree and leave history active.
+Do not weaken existing single-file history or undo behavior.
+
+No cross-package/workspace directory move, target merge, arbitrary asset/config
+move, dependency change, remote service, publication or cross-process lock.
+Rationale: reuse one established planning engine and one transaction; complete
+tree and path proof bounds what the explicit directory authorization can touch.
+Expand only with equivalent path, reference, history and recovery evidence.
+
+
+## Directory relocation lifecycle
+
+| Phase | Scenarios | Boundary |
+|---|---|---|
+| Entry and successful apply | DIRM-001, DIRM-007, DIRM-008, DIRM-009 | One complete source tree reaches validated final paths. |
+| Passive preview and alternatives | DIRM-002, DIRM-018 | Exact path maps and edits are observable without writes. |
+| Invalid or illegal attempt | DIRM-003, DIRM-004, DIRM-005, DIRM-006, DIRM-011, DIRM-019 | Unsafe paths, unsupported contents, ownership and coverage refuse. |
+| Failure and interruption | DIRM-010, DIRM-012, DIRM-013 | Stale input and failures preserve the established recovery policy. |
+| Recorded side effect and re-entry | DIRM-014, DIRM-015 | One successful operation is journaled; previews/refusals/full rollback are not. |
+| Reversibility and later-edit conflict | DIRM-016, DIRM-017, DIRM-020 | Undo restores the complete tree or preserves conflicting changes. |
+| Concurrent input change | DIRM-010 | Recheck the complete inventory before the first write; no cross-process lock. |
+| Time-driven transition | N/A — no scheduled transition | Decision: DR-025 |
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -712,6 +775,7 @@ ETYP-005 and DR-022.
 Constant extraction refuses empty/partial ranges, unsupported statement owners and unavailable names;
 LCON-005, LCON-006 and DR-023.
 Declaration deletion refuses absent/ambiguous positions and unsupported targets; DDEL-005 and DR-024.
+Directory relocation refuses unsafe paths, unsupported tree contents and incomplete coverage; DIRM-003–006, DIRM-019 and DR-025.
 
 ## concern-10
 

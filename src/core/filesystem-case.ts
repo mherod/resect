@@ -10,6 +10,8 @@ const caseSensitivityCache = new Map<string, boolean>();
 interface SafeCaseRenameOptions {
 	forceCaseInsensitive?: boolean;
 	gitMove?: (from: string, to: string) => Promise<void>;
+	/** Retain exact attempted paths for whole-tree recovery, including a temporary hop. */
+	onMoveAttempt?: (from: string, to: string) => void;
 }
 
 export function isCaseOnlyBasenameChange(from: string, to: string): boolean {
@@ -74,6 +76,7 @@ export async function safeCaseRename(
 		(await isCaseInsensitiveFs(path.dirname(from)));
 	if (!(caseInsensitive && isCaseOnlyBasenameChange(from, to))) {
 		await mkdir(path.dirname(to), { recursive: true });
+		options.onMoveAttempt?.(from, to);
 		await rt.fs.rename(from, to);
 		return;
 	}
@@ -81,13 +84,11 @@ export async function safeCaseRename(
 	await mkdir(path.dirname(to), { recursive: true });
 	const intermediate = `${from}.resect-tmp-${process.pid}-${Date.now()}-${randomUUID()}`;
 	const gitMove = options.gitMove ?? (await createGitMove(path.dirname(from)));
-	if (gitMove) {
-		await twoStepMove(gitMove, from, intermediate, to);
-		return;
-	}
-
 	await twoStepMove(
-		async (source, target) => rt.fs.rename(source, target),
+		async (source, target) => {
+			options.onMoveAttempt?.(source, target);
+			await (gitMove ? gitMove(source, target) : rt.fs.rename(source, target));
+		},
 		from,
 		intermediate,
 		to

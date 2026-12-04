@@ -3,7 +3,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { makeProject } from "../commands/__test-helpers.ts";
 import { loadProjectDirect } from "./project.ts";
-import { includesProposedSource } from "./project-source-membership.ts";
+import {
+	includesProposedSource,
+	proposedSourceMembership,
+} from "./project-source-membership.ts";
 
 const membershipCases = [
 	{
@@ -112,4 +115,37 @@ test("[BDD:MDEC-010] compiler extension precedence excludes a shadowed proposed 
 			fixture.path("src/new.tsx")
 		)
 	).toBe(false);
+});
+
+test("[BDD:DIRM-006,DIRM-008] one proposed tree proves every final path after removing its old spellings", async () => {
+	const fixture = await makeProject({
+		name: "directory-membership",
+		outsideRepo: true,
+		tsconfig: { include: ["src/**/*.ts"], exclude: ["src/private/**"] },
+		files: {
+			"src/cart/a.ts": "export {};",
+			"src/cart/nested/b.ts": "export {};",
+		},
+	});
+	const old = new Set([
+		fixture.path("src/cart/a.ts"),
+		fixture.path("src/cart/nested/b.ts"),
+	]);
+	const targets = [
+		fixture.path("src/Cart/a.ts"),
+		fixture.path("src/Cart/nested/b.ts"),
+		fixture.path("src/private/hidden.ts"),
+	];
+	const included = proposedSourceMembership(
+		fixture.path("tsconfig.json"),
+		targets,
+		new Map(),
+		old
+	);
+	expect(targets.map((file) => included.has(file))).toEqual([
+		true,
+		true,
+		false,
+	]);
+	expect([...old].some((file) => included.has(file))).toBe(false);
 });

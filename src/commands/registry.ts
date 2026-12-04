@@ -46,6 +46,8 @@ import {
 	MOVE_OPTION_DESCRIPTORS,
 	parseMoveCliOptions,
 } from "./move-descriptors.ts";
+import { moveDirectoryCommand } from "./move-directory.ts";
+import { MOVE_DIRECTORY_OPTIONS } from "./move-directory-descriptors.ts";
 import { namingCommand } from "./naming.ts";
 import {
 	EXTENSION_POLICIES,
@@ -292,6 +294,25 @@ export const COMMANDS: CommandDef[] = [
 				values
 			);
 			await deleteDeclarationCommand({ ...options, file, verify: !noVerify });
+		},
+	},
+	{
+		name: "move-directory",
+		helpText: cliHelp("move-directory"),
+		options: MOVE_DIRECTORY_OPTIONS.map((option) => option.name),
+		run: async ([source, target], values) => {
+			requireArg("move-directory", "<source>", source);
+			requireArg("move-directory", "<target>", target);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				MOVE_DIRECTORY_OPTIONS,
+				values
+			);
+			await moveDirectoryCommand({
+				...options,
+				source,
+				target,
+				verify: !noVerify,
+			});
 		},
 	},
 	{

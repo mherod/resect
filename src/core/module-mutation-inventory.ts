@@ -104,6 +104,7 @@ export interface ModuleMutationScope {
 	filesystem?: FileSystemProof;
 	compilerContext?: CompilerContextProof;
 	createdSources?: string[];
+	removedSources?: string[];
 	plannedResolutions?: ModuleMutationResolution[];
 	declarationEntrypoints?: DeclarationEntrypointProof;
 }
@@ -111,6 +112,26 @@ export interface ModuleMutationScope {
 export interface ModuleMutationInput {
 	file: string;
 	expectedHash: string;
+}
+
+/** Capture the same complete source/configuration proof for edit and relocation plans. */
+export function moduleMutationProof(
+	project: ProjectConfig,
+	inventory: ModuleMutationInventory,
+	operation: string
+): { inputs: ModuleMutationInput[]; scope: ModuleMutationScope } {
+	return {
+		inputs: [...inventory.sources.values()].map((source) => ({
+			file: source.file,
+			expectedHash: source.hash,
+		})),
+		scope: {
+			tsconfigPath: project.tsconfigPath,
+			configSnapshot: inventory.configSnapshot,
+			resolutions: inventory.resolutions,
+			...(operation === "propagation" ? {} : { operation }),
+		},
+	};
 }
 
 /** Merge compiler reads with the source inventory without accepting mixed snapshots. */
@@ -275,9 +296,12 @@ export async function validateModuleMutationInputs(
 		{ probes: scope.resolutions, context: createResolutionContext(current) },
 	];
 	if (scope.plannedResolutions) {
-		const overlay = new Map(
+		const overlay = new Map<string, string | null>(
 			(scope.createdSources ?? []).map((file) => [file, ""])
 		);
+		for (const file of scope.removedSources ?? []) {
+			overlay.set(file, null);
+		}
 		contexts.push({
 			probes: scope.plannedResolutions,
 			context: createResolutionContext(

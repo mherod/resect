@@ -12,6 +12,7 @@ import { planExtractFunction } from "./extract-function-plan.ts";
 import { planExtractType } from "./extract-type-plan.ts";
 import { planIntroduceParameter } from "./introduce-parameter-plan.ts";
 import { planMoveDeclaration } from "./move-declaration-plan.ts";
+import { planMoveDirectory } from "./move-directory-plan.ts";
 import { planMoveModule } from "./move-module-plan.ts";
 import type {
 	MutationPlanningReply,
@@ -78,6 +79,10 @@ async function createPlan(
 			plan.inputs = undefined;
 			plan.scope = undefined;
 		}
+		if ("paths" in plan) {
+			plan.paths = undefined;
+			plan.entrypoints = undefined;
+		}
 		if ("movedContent" in plan) {
 			plan.movedContent = undefined;
 			plan.writeTargets = undefined;
@@ -107,6 +112,8 @@ async function createPlan(
 
 async function createJobPlan(job: MutationWorkerJob) {
 	switch (job.kind) {
+		case "move-directory":
+			return planMoveDirectory(...job.args);
 		case "delete-declaration":
 			return planDeleteDeclaration(...job.args);
 		case "change-signature":

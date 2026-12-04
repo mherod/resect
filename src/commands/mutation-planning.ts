@@ -43,6 +43,10 @@ import type {
 	MoveDeclarationPlan,
 	planMoveDeclaration,
 } from "./move-declaration-plan.ts";
+import type {
+	MoveDirectoryPlan,
+	planMoveDirectory,
+} from "./move-directory-plan.ts";
 import type { MoveModulePlan, planMoveModule } from "./move-module-plan.ts";
 import { buildMoveGraph } from "./move-workspace.ts";
 import { createMutationPlanningGraph } from "./mutation-graph.ts";
@@ -57,6 +61,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "move-directory";
+			args: Parameters<typeof planMoveDirectory>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "delete-declaration";
 			args: Parameters<typeof planDeleteDeclaration>;
@@ -137,6 +147,7 @@ export interface PlanningLog {
 
 export interface MutationPlanningReply {
 	plan:
+		| MoveDirectoryPlan
 		| MoveModulePlan
 		| RenamePlan
 		| ConvertExportPlan
@@ -226,6 +237,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "move-directory" }>
+): Promise<MoveDirectoryPlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "delete-declaration" }>
 ): Promise<DeleteDeclarationPlan>;
 export function runMutationPlanning(
@@ -261,6 +275,7 @@ export function runMutationPlanning(
 export async function runMutationPlanning(
 	job: MutationPlanningJob
 ): Promise<
+	| MoveDirectoryPlan
 	| MoveModulePlan
 	| RenamePlan
 	| ConvertExportPlan
@@ -298,6 +313,7 @@ export async function loadMutationPlanningGraphs(
 	job: MutationPlanningJob
 ): Promise<DependencyGraph[]> {
 	if (
+		job.kind === "move-directory" ||
 		job.kind === "rename-binding" ||
 		job.kind === "change-signature" ||
 		job.kind === "introduce-parameter" ||

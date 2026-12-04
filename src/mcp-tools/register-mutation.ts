@@ -49,6 +49,10 @@ import {
 	MOVE_MCP_OPTION_DESCRIPTORS,
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "../commands/move-descriptors.ts";
+import {
+	MOVE_DIRECTORY_OPTIONS,
+	MOVE_DIRECTORY_POSITIONALS,
+} from "../commands/move-directory-descriptors.ts";
 import { toZodShape } from "../commands/option-descriptor-zod.ts";
 import {
 	EXTENSION_POLICIES,
@@ -69,6 +73,7 @@ import {
 	introduceParameterTool,
 	moveBatchTool,
 	moveDeclarationTool,
+	moveDirectoryTool,
 	moveTool,
 	renameTool,
 } from "./mutating.ts";
@@ -462,6 +467,48 @@ export function registerMutationTools(server: McpServer): void {
 					entrypointGlobs,
 					project,
 					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
+				});
+			})
+	);
+
+	server.registerTool(
+		"move-directory",
+		{
+			description: mcpDescription("move-directory"),
+			inputSchema: {
+				...toZodShape(MOVE_DIRECTORY_POSITIONALS),
+				...toZodShape(MOVE_DIRECTORY_OPTIONS),
+			},
+		},
+		async ({
+			source,
+			target,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+			transform,
+			prefer,
+			extensions,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("move-directory");
+				return moveDirectoryTool({
+					source,
+					target,
+					project,
+					workspace,
+					transform,
+					extensions,
+					prefer: prefer ?? defaults.prefer,
 					dryRun: dryRun ?? true,
 					force: force ?? false,
 					journal: journal ?? false,

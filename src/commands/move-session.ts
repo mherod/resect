@@ -54,11 +54,15 @@ export class MoveSession {
 		graph: DependencyGraph,
 		dryRun: boolean,
 		executeMove = moveModuleWithRecovery,
-		extraProjects: readonly ProjectConfig[] = []
+		extraProjects: readonly ProjectConfig[] = [],
+		absentPaths: readonly string[] = []
 	) {
 		this.project = project;
 		this.dryRun = dryRun;
 		this.executeMove = executeMove;
+		for (const file of absentPaths) {
+			this.overlay.set(normalizePath(file), null);
+		}
 		const projectForFile =
 			extraProjects.length > 0
 				? createMoveProjectLookup(project, extraProjects)

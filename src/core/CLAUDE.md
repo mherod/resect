@@ -194,6 +194,15 @@ DO keep `ensureCleanWorktree()` and `ensureRollbackSafeWorktree()` exiting only 
 
 DON'T weaken the stricter guard inside `undoJournalOperation()` (`assertUndoState`, `journal.ts:439`) into the generic dirty-worktree check. It permits its journal entry's own files while refusing unrelated changes and sha256 divergence; the generic guard would refuse every legitimate undo.
 
+Directory relocation snapshots the full tree, including empty directories, and
+rechecks membership as well as physical identities before writes. Share proposed
+source membership with the compiler and nearest-package observations with other
+module mutations. Preserve optional directory metadata in version-one journals;
+old entries retain their existing behavior. Directory undo must reject unrecorded
+tree entries even under force, preserve exact root casing and recover the applied
+tree after failed closing verification. Track every attempted temporary rename
+path and remove only recorded empty parents created by the operation.
+
 DON'T let `createGitFilesRollbackStrategy()` become the default for new callers. `git restore` cannot recreate a file the command created and does not work outside a git repository, which is why `createFileContentsRollbackStrategy()` exists.
 
 ## Workspace and package resolution

@@ -353,6 +353,32 @@ suspended evaluation, anonymous naming changes and unprovable typing refuse.
 Do not expand the selection or force past a refusal. CLI/library apply by default;
 MCP previews, with the existing recovery and opt-in journal/undo policy.
 
+## Whole-directory relocation
+
+Use `move-directory` with explicit `source` and `target` roots. Preview the
+complete `movedFiles` map and consolidated edits before applying. The tree must
+contain only supported source files and directories admitted by one tsconfig
+and package; empty child directories are preserved. The destination must be
+absent, except for a case-only selected basename rename.
+
+```json
+{
+  "name": "move-directory",
+  "arguments": { "source": "src/cart", "target": "src/domain/cart", "dryRun": true }
+}
+```
+
+Assets/configs, symbolic/hard links, special files, nested roots, target merging, protected
+entrypoints and incomplete or stale proof refuse. Workspace expansion and
+transforms are unsupported. CLI/library apply by default; MCP previews.
+`prefer` and `extensions` retain the existing specifier policies.
+
+Apply uses one verification/recovery transaction. Force only permits dirty
+worktrees and keeps their disabled-rollback policy; inspect `retainedPaths` on
+failure. Optional history records the whole tree as one operation. Undo restores
+casing, empty directories and outside importers, but refuses unrecorded tree
+additions even with force. Failed undo verification restores the applied state.
+
 ## Explicit private declaration deletion
 
 Use `delete-declaration` only when the user has requested removal of an explicit

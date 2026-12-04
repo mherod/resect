@@ -261,6 +261,18 @@ export {
 	executeMoveDeclaration,
 	moveDeclarationCommand,
 } from "./commands/move-declaration.ts";
+// ── Commands: directory movement ───────────────────────────────────
+export type {
+	MoveDirectoryExecutionContext,
+	MoveDirectoryOptions,
+	MoveDirectoryResult,
+} from "./commands/move-directory.ts";
+export {
+	executeMoveDirectory,
+	moveDirectoryCommand,
+	serializeMoveDirectoryOutcome,
+} from "./commands/move-directory.ts";
+
 // ── Commands: naming ───────────────────────────────────────────────
 export type { NamingFixResult } from "./commands/naming.ts";
 export {

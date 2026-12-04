@@ -23,7 +23,7 @@ covers exported-subpath move routing, test exclusion from automatic barrel publi
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
-inline type extraction, block-local constant extraction and explicit private declaration deletion. Other
+inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -85,6 +85,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-050 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/293 | Exact inline type extraction with binding and assignability preservation |
 | SRC-051 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/292 | Exact local constant extraction preserving evaluation, typing and scope |
 | SRC-052 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/294 | Explicit private declaration deletion with reference and entrypoint protection |
+| SRC-053 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/295 | Source-only recursive directory relocation as one validated operation |
 
 ## Delivery and Decision Register
 
@@ -114,6 +115,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-022 | [Details](docs/requirements-details.md#dr-022) | DECIDED | V1 | SRC-050 | The owner expands type selection or generic scope with equivalent safety proof. |
 | DR-023 | [Details](docs/requirements-details.md#dr-023) | DECIDED | V1 | SRC-051 | The owner expands expression placement or typing with equivalent safety proof. |
 | DR-024 | [Details](docs/requirements-details.md#dr-024) | DECIDED | V1 | SRC-052 | The owner expands deletion forms or coverage with equivalent safety proof. |
+| DR-025 | [Details](docs/requirements-details.md#dr-025) | DECIDED | V1 | SRC-053 | The owner expands directory contents or ownership boundaries with equivalent path and recovery proof. |
 
 ## User Roles
 
@@ -175,6 +177,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Type extraction | [Details](docs/requirements-details.md#type-extraction-lifecycle) | Exact selection, typed preview, apply, refusal and recovery retain existing policies. |
 | Constant extraction | [Details](docs/requirements-details.md#constant-extraction-lifecycle) | Exact selection, preview, apply, refusal and recovery retain existing policies. |
 | Declaration deletion | [Details](docs/requirements-details.md#declaration-deletion-lifecycle) | Explicit selection, preview, apply, refusal and recovery retain existing policies. |
+| Directory relocation | [Details](docs/requirements-details.md#directory-relocation-lifecycle) | Complete tree planning, preview, apply, refusal, recovery and undo form one operation. |
 
 ## Cross-Cutting Applicability
 
@@ -2554,12 +2557,234 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
 
+## Feature: Recursive Directory Relocation
+
+### DIRM-001 — Refactor Consumer — Relocate a nested source-only directory
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** a Refactor Consumer selects a nonempty source-only directory within one package and project
+**When** the Refactor Consumer applies explicit directory relocation
+**Then** every source file reaches its mapped destination with nested directory structure preserved
+**And** the source and target map is deterministic
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-002 — Refactor Consumer — Preview the complete directory operation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the Refactor Consumer selects an eligible source and destination
+**When** the Refactor Consumer requests a directory dry run
+**Then** the response lists every source and target and the exact final importer edits in stable order
+**And** no file, directory or history change occurs
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-003 — Refactor Consumer — Refuse a destination collision
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** any mapped destination or the destination directory conflicts with an existing distinct entry
+**When** the Refactor Consumer requests directory relocation
+**Then** the entire operation refuses before its first write
+**And** force does not authorize replacing the conflicting entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-004 — Refactor Consumer — Refuse unsafe directory roots
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the destination is the source, its descendant or outside the declared project and package roots
+**When** the Refactor Consumer requests directory relocation
+**Then** the operation refuses with a path-boundary explanation
+**And** the complete filesystem tree remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-005 — Refactor Consumer — Refuse unsupported tree contents
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the selected tree contains a symlink, special file, asset, configuration file or unsupported source
+**When** the Refactor Consumer requests directory relocation
+**Then** the complete operation refuses rather than omit an entry
+**And** no link is followed or unsupported content moved
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-006 — Refactor Consumer — Refuse multiple ownership boundaries
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the tree or destination spans packages, selected configurations or source membership
+**When** the Refactor Consumer requests directory relocation
+**Then** the operation refuses the complete map
+**And** the existing single-file and batch interfaces remain available
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-007 — Refactor Consumer — Preserve references at final paths
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** source files in the tree depend on each other and have outside importers or barrels
+**When** the Refactor Consumer applies the validated directory plan
+**Then** relative imports and re-exports resolve to the same identities at their final locations
+**And** unrelated source text remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-008 — Refactor Consumer — Relocate a case-only directory name
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the selected directory basename differs only by case from its destination in the same parent
+**When** the Refactor Consumer applies relocation on a case-insensitive filesystem
+**Then** the final directory spelling and all affected import paths match the destination
+**And** no temporary intermediate directory remains
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-009 — Refactor Consumer — Verify one directory transaction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the Refactor Consumer applies a multi-file directory plan with verification enabled
+**When** the complete operation executes
+**Then** one worktree decision and one before-and-after verification transaction govern the operation
+**And** closing verification observes every final path
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-010 — Refactor Consumer — Refuse stale directory plans
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** tree membership, source, consumer, configuration, resolution or destination state changes after planning
+**When** the Refactor Consumer applies the prepared directory operation
+**Then** the operation refuses before its first write
+**And** the newer contents and entries remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-011 — Refactor Consumer — Preserve the directory worktree guard
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the worktree contains uncommitted changes and force is absent
+**When** the Refactor Consumer applies directory relocation
+**Then** the operation refuses before mutation
+**And** dry-run remains available
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-012 — Refactor Consumer — Recover an interrupted directory operation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** directory application or closing verification fails while rollback is enabled
+**When** the operation completes recovery
+**Then** the original tree spelling, contents and outside importer contents are restored
+**And** the result reports failure and the actual recovery outcome
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-013 — Refactor Consumer — Report retained paths on a forced dirty failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** a forced dirty-worktree directory operation fails after writing
+**When** the operation completes failure handling with rollback disabled
+**Then** the response identifies the actual retained paths without claiming atomic success
+**And** pre-existing unrelated edits remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-014 — Refactor Consumer — Journal the complete directory operation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** the Refactor Consumer applies an eligible directory move with journaling enabled
+**When** the complete operation succeeds
+**Then** one history entry records all affected files and the directory relocation
+**And** omitted journaling creates no entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-015 — Refactor Consumer — Avoid history for unapplied directory operations
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** a directory operation is previewed, refused before writes or fully rolled back
+**When** the operation finishes
+**Then** no applied directory history entry is created
+**And** existing history remains unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-016 — Refactor Consumer — Undo a recorded directory relocation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** a recorded directory move has unchanged output and satisfies the existing undo worktree guard
+**When** the Refactor Consumer applies undo
+**Then** the original directory structure, spelling and outside imports are restored as one unit
+**And** later unrelated data is not removed
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-017 — Refactor Consumer — Refuse conflicting directory undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** a recorded output changed or an unrecorded entry was added to the relocated tree
+**When** the Refactor Consumer requests undo
+**Then** the operation refuses the conflicting restoration under the existing worktree and directory-boundary rules
+**And** force cannot authorize moving or deleting an unrecorded tree entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-018 — Refactor Consumer — Use matching directory public surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** equivalent source, destination and options are supplied through CLI, MCP or the library
+**When** the Refactor Consumer requests directory relocation
+**Then** the public surfaces expose matching plans and structured outcomes
+**And** CLI and library apply by default while MCP previews and legacy move contracts remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-019 — Refactor Consumer — Refuse incomplete directory reference proof
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** source coverage or module resolution is incomplete or a moved package or binary entrypoint requires a manifest rewrite
+**When** the Refactor Consumer requests directory relocation
+**Then** the operation refuses the complete plan with the unsupported boundary identified
+**And** force or disabling additional verification cannot bypass that refusal
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
+### DIRM-020 — Refactor Consumer — Recover a failed directory undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-053
+
+**Given** undo of a directory move fails application or closing verification
+**When** undo completes its enabled recovery
+**Then** the pre-undo tree and outside source contents are restored
+**And** history remains active and the result reports failure
+
+> **Fidelity note — MISSING:** Search performed: src/commands/move.ts and src/commands/registry.ts@bc5b67e. No evidence found: recursive directory relocation through one validated plan.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-015 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-015 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-016 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-016 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

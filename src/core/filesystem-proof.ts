@@ -15,6 +15,36 @@ export interface FileSystemProof {
 	observations: FileSystemObservation[];
 }
 
+/** Observe every nearest-package probe, including absent manifests, so a new
+ * package boundary invalidates the same proof as an edited manifest. */
+export async function observePackageBoundary(
+	file: string,
+	fallback: string,
+	observe: (file: string, content?: boolean) => Promise<FileSystemObservation>
+): Promise<{ directory: string; manifest?: string; text?: string }> {
+	let directory = path.dirname(file);
+	for (;;) {
+		const manifest = path.join(directory, "package.json");
+		const state = await observe(manifest, true);
+		if (state.kind !== "absent") {
+			if (state.kind !== "file") {
+				throw new Error(`Unsupported package manifest: ${manifest}`);
+			}
+			const text = await readFile(manifest, "utf8");
+			if (hashPlannedContent(text) !== state.hash) {
+				throw new Error(`Package changed during planning: ${manifest}`);
+			}
+			JSON.parse(text);
+			return { directory, manifest, text };
+		}
+		const parent = path.dirname(directory);
+		if (parent === directory) {
+			return { directory: fallback };
+		}
+		directory = parent;
+	}
+}
+
 export function createFileSystemObserver(proof?: FileSystemProof) {
 	const observations = new Map(
 		proof?.observations.map((entry) => [entry.file, entry])

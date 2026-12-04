@@ -44,7 +44,7 @@ The sections below describe the development checkout. For the commands and optio
 
 ### Dry-run diffs and structured edits
 
-`move`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, and `alias` print unified diff hunks during a dry run. Add
+`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, and `alias` print unified diff hunks during a dry run. Add
 `--json` to receive the same plan as an `edits` array. `tidy --fix --dry-run`
 aggregates the selected fix categories into this schema. A dry run leaves project sources in place. An explicit `tidy --out <path>` still writes the requested report.
 
@@ -71,7 +71,11 @@ relocation first; an edit whose `file` is the destination then applies to the
 content moved from the source. Applying the reported relocation and edits
 verbatim produces the same file contents as the real command.
 
-The MCP `move`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `alias`, and `tidy` tools return the identical
+For `move-directory`, relocate the reported `movedDirectory` first, preserving
+its relative tree, then apply the edits at their final paths. `movedFiles` lists
+every file, including files whose contents do not change.
+
+The MCP `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `alias`, and `tidy` tools return the identical
 five-field `edits` schema when `dryRun: true`.
 
 ## Why resect?
@@ -80,7 +84,7 @@ A move can change more than the import path in the nearest caller. Resect uses t
 
 ## Operation journal and undo
 
-Add `--journal` to an applied `move`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `alias`, `inline`,
+Add `--journal` to an applied `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `alias`, `inline`,
 `extract-component`, `extract-common`, or `tidy --fix` to
 record the operation in `.resect/history.json`. Journaling requires a clean Git
 baseline. Successful mutations create an entry, as do plain moves whose changes
@@ -106,7 +110,9 @@ applied undo compares TypeScript diagnostics before and after the restore and
 fails only for newly introduced errors or an incomplete check. A failed check
 rolls back the attempted undo and leaves the entry applied. Because `--force`
 can overwrite later work, preview first when the recorded state is no longer
-current.
+current. Directory undo also rejects unrecorded files or empty directories
+inside the moved tree, even with `--force`; move or remove those additions
+yourself before undoing the recorded relocation.
 
 The MCP `undo` tool defaults to `dryRun: true`, like the other mutating tools.
 Library consumers can call `executeUndo()` or `undoCommand()`; journal and undo
@@ -228,7 +234,7 @@ An explicit CLI flag or MCP argument takes priority over a command-specific defa
 
 ## Commands
 
-Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-declaration`, `delete-declaration`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, and `introduce-parameter`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
+Run `resect --help` to list the commands in your installation and `resect move --help` for command-specific arguments. Since npm 1.9.0, this checkout has added `package-audit`, `convert-export`, `move-directory`, `move-declaration`, `delete-declaration`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, and `introduce-parameter`. It also adds local and propagated renames, additional journaling, and expanded MCP options. [Install the development checkout](#install-a-development-checkout-globally) to run the newer commands.
 
 ### `move <source> <target>`
 
@@ -332,6 +338,49 @@ The whole operation is refused for destination export conflicts, anonymous/defau
 Preview returns the exact edits without writing files or history. Apply rechecks every scanned source, project configuration and module resolution before writing. Before/after type checking is enabled by default; failed writes or verification restore the affected files in clean projects, including outside Git. Forced-dirty failures preserve user work and report that rollback was disabled. Successful journaled conversions can be restored with `resect undo`.
 
 The library exports `convertExportCommand`, `executeConvertExport(options, project, context?)`, `ConvertExportOptions` and `ConvertExportResult`. The result includes `convertedExport`, exact `edits`, `updatedReferences` and structured `errors`. CLI and library calls apply by default; the MCP `convert-export` tool accepts the same selection and options and defaults to preview.
+
+### `move-directory <source> <target>`
+
+Relocate one nonempty directory of TypeScript/JavaScript sources inside the
+same selected project and package. Nested paths and empty child directories
+are preserved; imports, re-exports and supported module references follow the
+complete final file map.
+
+```bash
+resect move-directory src/cart src/domain/cart --dry-run --json
+resect move-directory src/cart src/domain/cart --journal
+resect move-directory src/cart src/Cart --journal
+```
+
+The destination must be absent, except for a case-only change of the selected
+directory's basename. Existing-tree merging, nested roots, symbolic/hard links, special
+files, assets/configs, package/project crossings, generated output and protected
+entrypoints refuse before writes. Every source and destination must belong to
+the selected tsconfig. Unknown module coverage or changed sources, consumers,
+configuration, entrypoints and filesystem boundaries invalidate the plan.
+Import-type expressions requiring a rewrite are currently refused; static
+`import type` declarations are supported.
+`--workspace` and `--transform` are unsupported; `--prefer` and `--extensions`
+retain the existing specifier preferences.
+
+Apply uses one worktree guard and before/after verification transaction.
+Failed writes or verification restore the original tree, casing, contents,
+outside importers and newly created parents when recovery is enabled. A forced
+dirty worktree keeps the established disabled-rollback policy; failures report
+actual `retainedPaths`, including a temporary rename path if recovery fails.
+This recovery contract does not promise an atomic filesystem operation.
+
+`--journal` records one operation with the complete file map and directory
+metadata. Undo preserves the existing later-edit guards and refuses unrecorded
+tree additions even with force. Failed undo verification restores the applied
+tree and leaves its history entry active.
+
+The library exports `moveDirectoryCommand`, `executeMoveDirectory`,
+`serializeMoveDirectoryOutcome`, `MoveDirectoryOptions`, `MoveDirectoryResult`
+and `MoveDirectoryExecutionContext`. Results include `movedDirectory`,
+`movedFiles`, relative `directories`, `coverage`, exact `edits`,
+`updatedReferences` and structured `errors`. CLI/library apply by default;
+MCP accepts `source`, `target` and matching options and defaults to preview.
 
 ### `move-declaration <file> <target> --position <offset>`
 
@@ -1012,7 +1061,7 @@ The `resect-mcp` executable serves Resect's tools over stdio for Claude Code, Co
 | Workflow | Tools in this checkout |
 | --- | --- |
 | Inspect a project | `find`, `analyze`, `analyze-impact`, `affected`, `discover`, `workspace`, `package-audit`, `audit`, `barrel`, `unused`, `similar`, `organise` |
-| Preview a refactor | `move`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `undo` |
+| Preview a refactor | `move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `alias`, `inline`, `extract-common`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `change-signature`, `introduce-parameter`, `undo` |
 | Report or repair | `deps`, `naming`, `test-relocation`, `mock-cleanup`, `tidy` |
 
 Refactoring tools default to `dryRun: true`. Pass `dryRun: false` to apply the reviewed plan. The tools with a `fix` option distinguish reporting from planning repairs. For example, `naming` needs `fix: true` to plan renames, and `tidy` needs `experimental: true`. See the [cleanup modes](plugins/resect/skills/cleanup/references/cleanup-modes.md) and [workspace policies](plugins/resect/skills/workspace/references/package-policies.md) for each tool's controls.

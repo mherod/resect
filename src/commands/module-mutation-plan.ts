@@ -7,6 +7,7 @@ import type {
 	ModuleMutationRefusal,
 	ModuleMutationScope,
 } from "../core/module-mutation-inventory.ts";
+import { moduleMutationProof } from "../core/module-mutation-inventory.ts";
 import { MUTATION_SYNTAX_BATCH_SIZE } from "../core/project-scale.ts";
 import {
 	applyTextChanges,
@@ -87,21 +88,14 @@ export async function composeModuleMutationPlan<
 ): Promise<ModuleMutationPlan<Result>> {
 	const fail = (error: ModuleMutationRefusal): ModuleMutationPlan<Result> =>
 		refuseModuleMutation(result, [error]);
+	const proof = moduleMutationProof(project, inventory, names.operation);
 	const plan: ModuleMutationPlan<Result> = {
 		result,
 		writes: [],
-		inputs: [...inventory.sources.values()].map((source) => ({
-			file: source.file,
-			expectedHash: source.hash,
-		})),
+		...proof,
 		scope: {
+			...proof.scope,
 			...options.scope,
-			tsconfigPath: project.tsconfigPath,
-			configSnapshot: inventory.configSnapshot,
-			resolutions: inventory.resolutions,
-			...(names.operation === "propagation"
-				? {}
-				: { operation: names.operation }),
 		},
 	};
 	let parsed = 0;

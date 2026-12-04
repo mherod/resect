@@ -66,6 +66,7 @@ bun src/cli.ts audit <directory>
 bun src/cli.ts unused <directory>
 bun src/cli.ts alias <target> --prefer=<alias|relative|shortest>
 bun src/cli.ts move <source> <target> [--dry-run]
+bun src/cli.ts move-directory <source> <target> [--dry-run]
 bun src/cli.ts move --batch <moves.json> [--dry-run]
 bun src/cli.ts move-declaration <file> <target> --position <offset> [--dry-run]
 bun src/cli.ts delete-declaration <file> --position <offset> [--dry-run]
@@ -362,6 +363,14 @@ export insertion. A move into an exported folder must update that folder's
 barrel and route consumers to its subpath without adding an export at the root.
 
 Batch moves (`move --batch`) validate non-empty `{ source, target }[]`, build context/graph once, check the worktree once, apply sequentially, refresh graph state between moves, and wrap one closing verification gate. Later moves must see earlier importer edits. CLI manifest and MCP/library array surfaces must stay in parity.
+
+Directory relocation reuses a dry-run `MoveSession` for the entire source tree,
+then consolidates edits against original contents at final paths. Prove all
+final module identities before one whole-root relocation; never apply a prefix
+of the file map. Seed logical destination absence only after the directory path
+proof, including case aliases. Keep large planning in the disposable worker.
+Return actual retained paths on failed recovery, including intermediate case
+rename paths, and preserve the pipeline's forced-dirty policy.
 
 `MoveSession` owns batch virtual contents, successful path history and advancement
 after the shared move planner/applier succeeds. Keep injected contexts and overlay

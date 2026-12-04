@@ -1,12 +1,15 @@
 import path from "node:path";
 import { logger } from "../cli-logger.ts";
+import type { DirectoryRelocationCheckpoint } from "../core/directory-relocation.ts";
 import { findGitRoot, type WorktreeGuardOutcome } from "../core/git.ts";
 import {
+	journalPath,
 	markOperationJournalEntryUndone,
 	type OperationJournalEntry,
 	type UndoJournalResult,
 	undoJournalOperation,
 } from "../core/journal.ts";
+import { createDirectoryUndoCheckpoint } from "../core/journal-directory.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import { loadProject, resolveTsConfig } from "../core/project.ts";
 import {
@@ -56,8 +59,13 @@ export interface UndoResult {
 interface UndoDependencies {
 	createUndoRollback: (
 		projectRoot: string,
-		files: string[]
-	) => Promise<RollbackCheckpoint<unknown>>;
+		files: string[],
+		entry?: OperationJournalEntry,
+		historyRoot?: string
+	) => Promise<
+		RollbackCheckpoint<unknown> &
+			Partial<Pick<DirectoryRelocationCheckpoint, "relocate">>
+	>;
 	findGitRoot: typeof findGitRoot;
 	loadProject: typeof loadProject;
 	markOperationJournalEntryUndone: typeof markOperationJournalEntryUndone;
@@ -68,8 +76,17 @@ interface UndoDependencies {
 
 const createUndoRollback = async (
 	projectRoot: string,
-	files: string[]
-): Promise<RollbackCheckpoint<unknown>> =>
+	files: string[],
+	entry?: OperationJournalEntry,
+	historyRoot?: string
+): ReturnType<UndoDependencies["createUndoRollback"]> =>
+	(entry
+		? await createDirectoryUndoCheckpoint(
+				projectRoot,
+				entry,
+				historyRoot ? journalPath(historyRoot) : undefined
+			)
+		: undefined) ??
 	createRollbackCheckpoint(
 		createFileContentsRollbackStrategy(
 			files.map((file) => path.join(projectRoot, file))
@@ -182,21 +199,29 @@ export async function executeUndo(
 	const repositoryRoot =
 		(await dependencies.findGitRoot(project.rootDir)) ?? project.rootDir;
 
-	let rollback: RollbackCheckpoint<unknown> | undefined;
+	let rollback:
+		| Awaited<ReturnType<UndoDependencies["createUndoRollback"]>>
+		| undefined;
 	let undo: UndoJournalResult | undefined;
 
 	const outcome = await runMutation<void>(
 		{
 			apply: async () => {
 				rollback = await dependencies.createUndoRollback(
-					project.rootDir,
-					preview.restoredFiles
+					repositoryRoot,
+					preview.restoredFiles,
+					preview.entry,
+					project.rootDir
 				);
-				undo = await dependencies.undoJournalOperation(project.rootDir, {
-					...undoOptions,
-					dryRun: false,
-					markUndone: false,
-				});
+				undo = await dependencies.undoJournalOperation(
+					project.rootDir,
+					{
+						...undoOptions,
+						dryRun: false,
+						markUndone: false,
+					},
+					{ relocateDirectory: rollback.relocate }
+				);
 			},
 			dryRun: false,
 			force: options.force ?? false,

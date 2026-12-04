@@ -25,6 +25,13 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Whole-directory relocation**: `move-directory <source> <target>` validates
+  one complete source-only tree and final reference map inside one project and
+  package. Preserves nested paths and empty directories, supports case-only
+  basename changes, and refuses unsafe contents, collisions and incomplete proof.
+  CLI, MCP and library share exact previews, one recovery transaction and an
+  optional history entry. Undo preserves casing and refuses unrecorded additions.
+
 - **Explicit declaration deletion**: `delete-declaration <file> --position <offset>`
   removes one proven-unused private top-level function, type alias or interface.
   Reports exact removed text, source coverage, references and entrypoint protection;

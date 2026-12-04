@@ -30,6 +30,7 @@ import {
 	MOVE_MCP_OPTION_DESCRIPTORS,
 	MOVE_POSITIONAL_DESCRIPTORS,
 } from "./commands/move-descriptors.ts";
+import { directoryFixture } from "./commands/move-directory-test-helpers.ts";
 import { COMMANDS } from "./commands/registry.ts";
 import { renameSpecifierInputSchema } from "./mcp-tools/register-mutation.ts";
 import { recordRegisteredTools } from "./mcp-tools/registration-test-helpers.ts";
@@ -867,6 +868,39 @@ test("[BDD:DDEL-007,DDEL-008] registered deletion requires a numeric position an
 	expect(report.dryRun).toBe(true);
 	expect(await Bun.file(options.file).text()).toBe(DELETION_SOURCE);
 	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
+
+test("[BDD:DIRM-018] registered directory move requires both roots and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("move-directory"));
+	const { files, project, source, target } = await directoryFixture();
+	for (const input of [
+		{ source },
+		{ target },
+		{ source, target, prefer: "invalid" },
+		{ source, target, extensions: "invalid" },
+	]) {
+		expect(schema.safeParse(input).success).toBe(false);
+	}
+	const handler = REGISTERED_HANDLERS.get("move-directory");
+	if (!handler) {
+		throw new Error("Missing directory move handler");
+	}
+	const report = parseMcpTextPayload<{ success: boolean; dryRun: boolean }>(
+		await handler(
+			schema.parse({
+				source,
+				target,
+				project: project.tsconfigPath,
+				journal: true,
+			})
+		)
+	);
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(await Bun.file(files.path("src/cart/a.ts")).exists()).toBe(true);
+	expect(await Bun.file(files.path(".resect/history.json")).exists()).toBe(
 		false
 	);
 });
