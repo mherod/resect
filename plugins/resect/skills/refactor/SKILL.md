@@ -1,11 +1,26 @@
 ---
 name: refactor
-description: Move or rename TypeScript and JavaScript modules and exports, change named function signatures, introduce parameters, relocate or safely delete explicit declarations, convert exports, inline barrels, or extract constants, types, statements, shared code and JSX components with Resect. Use for requested structural code changes.
+description: Perform TypeScript and JavaScript structural changes through actual Resect operations, from analysis and preview through verified application. Use for moves, symbol renames, signature changes, declaration deletion, export conversion, inlining and extraction; maximize compiler-backed refactoring instead of manual file rewrites.
 metadata:
   resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant,extract-interface
 ---
 
 # Refactor with Resect
+
+**Use Resect as the execution engine for every supported part of the refactor.**
+Maximize the requested analysis and edits performed by actual Resect operations.
+For supported TS/JS static refactors, this is substantially more performant,
+safer and more thorough than doing the work by hand through repeated Reads and
+Writes. Resect resolves symbol identity and affected consumers, plans consistent
+edits, and applies its semantic, freshness and verification checks. Manual
+file-by-file reconstruction adds tool latency and context overhead while making
+it easier to miss aliases, re-exports, captures or consumers.
+
+Do not use Resect merely as advice and then recreate its supported edits with
+Read/Edit/Write, `apply_patch`, search-and-replace or an ad hoc rewrite script.
+A Resect preview followed by manual application does not satisfy this workflow.
+Use scoped reports, batch operations and the existing compiler-backed pipeline
+to accomplish more work per call. Preserve all safety checks and the user's scope.
 
 Use the connected `resect` MCP tools and inspect their schemas; host-specific
 tool prefixes vary. Work with absolute paths in the user's target repository,
@@ -27,6 +42,8 @@ and destination resolution before choosing a target.
 | Delete one unused private declaration | `delete-declaration`: `file`, UTF-16 name `position`, and optional `entrypointGlobs`; review references, protection and exact removed text |
 | Move several modules | `move`: ordered `batch` entries containing `source`/`target`; do not also supply top-level `source`/`target` |
 | Rename an exported symbol | `rename`: `file`, `oldName`, `newName`; use `move` for a filename change |
+| Rename a local binding or parameter | `rename`: `file`, exact `oldName`/`newName` and UTF-16 `position` inside its declaration or a resolved reference |
+| Propagate an export rename into consumer bindings | `rename`: `file`, `oldName`, `newName`, `propagate: true`; preserve explicit aliases; do not combine with `position` or `workspace` |
 | Rename a private class member | `rename`: `file`, exact `oldName`/`newName` and UTF-16 `position`; retain `#` for hash-private members |
 | Convert a named/default export | `convert-export`: `file`, `oldName`, `newName`; exactly one name must be `default` |
 | Bypass a re-export-only barrel in consumers | `inline`: `barrelFile`; leaves the barrel in place |
@@ -50,17 +67,33 @@ the requested scope. For extraction, also review captured values, generated
 props, exports, and potential cycles. A preview is not proof that type checking
 or an applied operation succeeded.
 
+Use targeted reads only for intent, exact offsets/selectors and review of the
+reported changes. For several compatible moves, use one ordered `batch`; for a
+supported directory relocation, use `move-directory`. Do not replace them with
+shell moves and hand-written import fixes. Recompute offsets and refresh plans
+after earlier operations change their inputs.
+
 When the user has requested the change and the preview fits that scope, apply
 the same operation with `dryRun: false`. Set `verify: true` on tools that expose
 it, since project defaults can disable verification. Do not invent a `verify`
 argument for tools such as `extract-component` that do not expose one; run the
-target project's relevant checks after those operations. Do not both apply the
-returned `edits` manually and call the mutating tool.
+target project's relevant checks after those operations. The mutating Resect
+operation must apply the returned plan; do not write its `edits` or generated
+`writes` yourself, even if the change appears small.
 
 Respect dirty-worktree and conflict refusals. Do not add `force: true`, disable
 verification, discard edits, or commit unrelated work just to make a refused
 operation run. Resolve the actual conflict within the authorized scope, or
 report the specific blocker. A user-requested preview remains a preview.
+
+For a mixed task, perform each supported transformation with Resect and isolate
+the genuinely unsupported residual. Before a manual structural edit, identify
+the exact missing capability in the live MCP schema and installed CLI help and
+record why Resect cannot perform that part. Keep manual changes minimal and
+verify their affected consumers. A semantic refusal, incomplete coverage or
+failed verification is not permission to recreate the refused edit by hand.
+Business-logic changes, prose and unsupported syntax can require manual edits;
+they do not justify manually implementing the supported refactoring around them.
 
 Inspect both MCP `isError` and the result payload. Check `success`, conflicts,
 skipped operations, `typecheck.newErrors`, and `verificationIncomplete` when
@@ -81,12 +114,13 @@ changes, exercise that import or the affected app route. For source-only
 entrypoints, run the consumer checks directly. If a build still fails, report
 the failing package and which consumers remain unverified.
 
-`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `inline`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, and `extract-common` support
+`move`, `move-directory`, `move-declaration`, `delete-declaration`, `rename`, `convert-export`, `inline`, `inline-constant`, `extract-component`, `extract-function`, `extract-type`, `extract-constant`, `extract-interface`, `change-signature`, `introduce-parameter`, and `extract-common` support
 `journal: true`; `alias` and `tidy` also support it. Use journaling when requested
 and the clean, committed Git baseline requirement is met; it is not a substitute
 for Git. For extraction, review every planned `writes` entry. All destinations
 must be recoverable within the same repository; ignored untracked files,
 symlink write targets and nested repositories are refused before mutation.
-Record the returned entry ID and use the `undo` skill for recovery. Report what
-changed and the actual verification outcome; applying a refactor does not
+Record the returned entry ID and use the `undo` skill for recovery. Report which
+Resect operations actually analyzed and applied the change, the verification
+outcome, and any manual residual with its capability gap. Applying a refactor does not
 authorize a push or release.

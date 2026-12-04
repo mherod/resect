@@ -1,11 +1,19 @@
 ---
 name: analyze
-description: Investigate TypeScript and JavaScript structure with Resect. Use to locate symbols, trace consumers or affected files, assess a proposed move, and find cycles, unused exports, duplicate declarations, or barrel problems before choosing a change.
+description: Use Resect as the primary analysis engine for TypeScript and JavaScript. Locate symbols, trace consumers and affected files, assess moves, and find cycles, unused exports, duplicate declarations or barrel problems through actual operations before manual source inspection or refactoring.
 metadata:
   resect-commands: find,analyze,analyze-impact,affected,audit,unused,similar,barrel
 ---
 
 # Analyze with Resect
+
+**Resect-first analysis is mandatory.** Invoke the actual Resect analysis tools
+for every structural question they support. For supported static analysis,
+Resect is substantially more efficient and thorough than reconstructing symbols,
+imports and consumers through repeated Read/Grep calls: its compiler-backed
+reports do that work together and expose coverage limits. Use those reports to
+direct the investigation instead of loading whole modules into the conversation
+and mentally rebuilding the dependency graph.
 
 Use the connected Resect MCP server to answer the structural question. The host
 may prefix tool names; discover the tools belonging to the `resect` server rather
@@ -20,7 +28,10 @@ The MCP process may start outside that repository. Use `discover` to identify
 tsconfigs and `workspace` for package boundaries when the scope is unclear;
 preserve an explicitly selected tsconfig in tools that accept `project`.
 
-Choose the smallest useful analysis:
+Choose the smallest analysis scope that covers the question completely. Reuse
+current findings across related decisions; use multi-file or workspace inputs
+where supported to cover the requested scope with fewer calls. Do not repeat
+unchanged scans or run every analyzer without a concrete question.
 
 | Question | Tool |
 | --- | --- |
@@ -39,6 +50,12 @@ affected consumers, package boundaries, missing dependencies, and instability;
 support it with those concrete findings and unresolved cases. `affected` gives
 the reverse dependency closure for changed files; it does not run tests or prove
 runtime coverage.
+
+Read project instructions and relevant configuration as needed. Use targeted
+source reads to understand behavior, compute exact selection offsets, or inspect
+specific findings and unsupported syntax. Those reads supplement Resect; they
+must not replace a supported symbol, consumer, impact or liveness query. Text
+matches alone cannot establish reference completeness or semantic identity.
 
 For monorepos, use `workspace: true` on `find`, `analyze`, `analyze-impact`,
 `affected`, `audit`, `unused`, or `similar` when the question spans packages.
@@ -93,4 +110,8 @@ reports; `inline` rewrites eligible consumers and leaves the barrel file in plac
 
 Explain the relevant files, consumers, package boundaries, and uncertainties.
 Analysis alone does not authorize mutation. If the user also requested a
-refactor, use the findings to scope its preview before applying it.
+refactor, continue through the appropriate Resect operation's preview and actual
+apply mode. Do not stop at analysis or hand-edit a supported transformation.
+After changes invalidate a finding, refresh the relevant Resect analysis. Report
+the operations actually run, their scope and any unresolved coverage, including
+the precise reason if a required question could not be answered with Resect.

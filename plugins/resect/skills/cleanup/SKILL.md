@@ -1,11 +1,18 @@
 ---
 name: cleanup
-description: Clean up TypeScript and JavaScript projects with Resect. Use to normalize or redirect import specifiers, repair filename casing and test placement, remove orphan mock keys, assess module layout, or apply selected tidy categories.
+description: Analyze and apply TypeScript and JavaScript cleanup through Resect instead of manual rewrites. Use for import normalization or redirection, filename casing, test placement, orphan mock keys, module layout and selected tidy categories.
 metadata:
   resect-commands: alias,naming,test-relocation,mock-cleanup,organise,tidy
 ---
 
 # Clean up with Resect
+
+**Use actual Resect operations for both diagnosis and every supported repair.**
+Its graph-aware bulk analysis and rewriting are substantially more efficient
+and thorough than opening files one by one and manually repairing imports,
+names or mock keys. Maximize the requested cleanup handled by Resect, using
+appropriate directory/workspace scope and bounded grouped operations. A report
+followed by hand-written repairs is not a completed Resect workflow.
 
 Use tools from the connected `resect` MCP server. Inspect the available schemas
 instead of assuming a host-specific tool prefix or copying CLI flags into MCP
@@ -38,11 +45,21 @@ Do not convert an unused-export finding into automatic deletion: first account
 for framework entrypoints, public APIs, and dynamic or external consumers.
 
 Apply with `dryRun: false` only when the user's request includes making the
-changes. Set `verify: true` where the tool supports it. Respect dirty-worktree
+changes, using the tool's actual apply/fix controls rather than reproducing its
+plan with Read/Edit/Write or a text-replacement script. An accepted `organise`
+proposal must go through a previewed Resect `move`. Set `verify: true` where the
+tool supports it. Respect dirty-worktree
 and conflict guards; do not enable `force` or disable verification as a generic
 retry. Review MCP errors and payload failures, skipped cases, the resulting
 diff, and any diagnostic delta or incomplete verification. Run the project's
 relevant checks for the affected behavior and report partial outcomes honestly.
+
+Read only the source/configuration needed to judge reported candidates. For
+mixed cleanup, keep supported repairs in Resect and identify the specific
+missing capability before making a minimal manual residual edit. Skipped cases,
+semantic refusals and incomplete coverage are not permission to bypass the
+tool's checks. Refresh the relevant report after changes and report actual
+Resect-applied repairs separately from manual residuals and unresolved findings.
 
 `alias` and `tidy` can journal an applied operation with `journal: true` when a
 clean committed Git baseline exists. The other cleanup tools do not expose

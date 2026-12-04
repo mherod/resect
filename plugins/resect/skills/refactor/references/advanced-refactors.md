@@ -3,12 +3,19 @@
 Use the live MCP schema or installed CLI help for exact arguments. Examples use
 absolute placeholder paths and explicit previews; replace paths with the user's
 repository. Reuse the reviewed inputs when applying an authorized change.
+Every supported mode below must run through the actual Resect operation for
+both preview and application. Do not copy generated text into files or write
+an equivalent refactoring script. Use source reads for exact selections and
+review; retain the operation's complete consumer, semantic and freshness checks.
 
 ## Moves, batches, and package boundaries
 
 `move` accepts either `source` plus `target`, or a nonempty ordered `batch` of
 those pairs. A batch reuses the project graph and runs a shared before/after
-verification gate. It applies moves sequentially; do not assume atomicity or
+verification gate. Use this batch form for compatible requested moves instead
+of repeated single-file scans or manual moves/import rewrites. This amortizes
+graph loading and verification while preserving consumer coverage. It applies
+moves sequentially; do not assume atomicity or
 retry the entire batch after a partial result without inspecting actual paths.
 
 ```json mcp-call
@@ -501,7 +508,10 @@ command keeps its separate arguments and behavior.
 
 Use MCP for connected agent work and CLI help for shell/CI automation. CLI
 `--dry-run --json` can expose structured edits on commands that support it;
-do not both write those edits manually and execute the applying command.
+apply them through the corresponding CLI operation, never by writing the JSON
+edits yourself. If a connected MCP version lacks a mode, check the installed
+CLI before considering a manual residual. Name the exact unsupported capability;
+do not treat a semantic refusal as permission to bypass Resect.
 
 When asked to integrate the library, import public APIs and option/report types
 from `@mherod/resect`, not private source paths. Under Node, call

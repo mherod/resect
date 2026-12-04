@@ -1,7 +1,12 @@
 # Cleanup modes
 
 Use the live schema for the connected version. MCP preview/application controls
-are not interchangeable with CLI flags:
+are not interchangeable with CLI flags.
+
+Use these actual apply modes for every supported requested repair. Resect's
+reports are inputs to its mutation operations, not instructions for a manual
+Read/Edit/Write loop. Keep matching filters and let Resect update affected
+consumers; isolate and explain genuinely unsupported residual work.
 
 | Tool | MCP preview | MCP apply | CLI distinction |
 | --- | --- | --- | --- |

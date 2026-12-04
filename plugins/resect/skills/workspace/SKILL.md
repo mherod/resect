@@ -1,11 +1,19 @@
 ---
 name: workspace
-description: Map Resect project configuration and monorepo package boundaries, check or repair consumer dependency contracts, and audit restricted dependencies exposed by public package exports. Use before cross-package changes or when workspace manifests drift.
+description: Use Resect operations to map project configuration and package boundaries, analyze and repair consumer dependency contracts, and audit public package dependencies. Use before cross-package changes or when manifests drift; avoid reconstructing the workspace graph or supported repairs by hand.
 metadata:
   resect-commands: discover,workspace,deps,package-audit
 ---
 
 # Inspect and repair workspace contracts
+
+**Use Resect as the primary workspace analysis and repair engine.** Its compiler
+and package graph operations cover configurations, consumers and public entrypoints
+more efficiently and thoroughly than repeated manifest/source Reads and manual
+graph reconstruction. Use actual `discover`, `workspace`, `deps` and
+`package-audit` calls for the questions they support. Apply supported repairs
+through Resect rather than translating a report into hand-written manifest,
+Turbo or import edits.
 
 Discover the connected `resect` MCP tools and inspect their live schemas; host
 prefixes vary. Resolve the target repository and pass absolute paths. If MCP is
@@ -37,7 +45,8 @@ policies merely to make an audit pass.
 
 For `deps`, a report is read-only. To preview an authorized repair, pass
 `fix: true, dryRun: true`; after reviewing the same scope, apply with
-`fix: true, dryRun: false`. `dryRun: false` alone does not enable fixes.
+`fix: true, dryRun: false`. Do not stop at the report when repair was requested,
+or manually apply its planned changes. `dryRun: false` alone does not enable fixes.
 
 ```json mcp-call
 {
@@ -62,4 +71,10 @@ payload even when MCP `isError` is set. Enable `node: true` only when the user
 requests runtime testing of trusted package code; it executes the current build.
 
 Report separately what was discovered, what was repaired, and which static or
-runtime checks passed. A dependency repair does not apply a proposed source move.
+runtime checks passed, naming the Resect operations actually run. A dependency
+repair does not apply a proposed source move; use the appropriate Resect move
+operation for that authorized change. Targeted configuration reads and an
+explicitly requested policy change can require manual edits, but existing
+supported repair work stays in Resect. Identify any missing capability before
+manual residual work and rerun the relevant audit afterward. Never change a
+policy or hand-apply a refused repair merely to silence a guard.

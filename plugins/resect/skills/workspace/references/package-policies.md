@@ -2,6 +2,13 @@
 
 ## Consumer dependency contracts (`deps`)
 
+Use `workspace` and `deps` to discover the existing graph and repair supported
+drift. Do not reconstruct consumer requirements with repeated file reads or
+hand-edit changes already expressible by `deps`. Read the specific policy only
+to understand a reported decision; creating or changing policy needs an actual
+user requirement. Apply the reviewed repair through `deps` and retain its
+package-manager refresh, rollback and idempotence checks.
+
 A provider package declares what its consumers must depend on using
 `package.json#resect.consumerDependencies`. Entries are dependency names or
 objects with `name`, optional `section`, `specifier`, and
