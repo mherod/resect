@@ -14,7 +14,7 @@ const ENTRY = "@example/admin-web-ui/molecules";
 const CALLER = `${APP}/Dashboard.tsx`;
 const ORIGINAL_BARREL = "export const existingMolecule = true;\n";
 const JSX_SHIM =
-	"declare namespace JSX { interface IntrinsicElements { [tag: string]: unknown } }";
+	"declare namespace JSX { interface Element {} interface IntrinsicElements { [tag: string]: unknown } }";
 
 const BULK_ACTIONS = `"use client";
 export function BulkActionsBar(selectedCount: number, onClear: () => void) {
@@ -27,6 +27,12 @@ export function TaskProgress(current: number, max: number, labels: string[]) {
 	return <section><Progress value={percentage} />{labels[0].toUpperCase()}</section>;
 }
 `;
+const VIRTUAL_PROGRESS = TASK_PROGRESS.replace(
+	"@example/shared-progress",
+	"virtual:progress"
+);
+const AMBIENT_PROGRESS =
+	'declare module "virtual:progress" { export function Progress(props: { value: number }): JSX.Element; }';
 
 function config(options: Record<string, boolean>) {
 	return JSON.stringify({
@@ -38,6 +44,9 @@ function config(options: Record<string, boolean>) {
 			moduleResolution: "bundler",
 			paths: {
 				[ENTRY]: ["../../packages/admin-web-ui/src/molecules/index.ts"],
+				"@example/admin-web-ui": [
+					"../../packages/admin-web-ui/src/molecules/index.ts",
+				],
 				"@example/shared-progress": [
 					"../../packages/shared-progress/progress.tsx",
 				],
@@ -84,6 +93,34 @@ const cases = [
 		barrel:
 			'export type { CallerConfig } from "../../../../apps/main-web/Dashboard";\n',
 	},
+	{
+		name: "SpecifierTypeOnlyCallerLink",
+		source: `${BULK_ACTIONS}\nexport interface CallerConfig { enabled: boolean }\n`,
+		selector: "button",
+		barrel:
+			'export { type CallerConfig } from "../../../../apps/main-web/Dashboard";\n',
+	},
+	{
+		name: "ShorthandRootBarrel",
+		source: BULK_ACTIONS,
+		selector: "button",
+		entry: "@example/admin-web-ui",
+		files: {
+			[`${UI}/package.json`]:
+				'{"name":"@example/admin-web-ui","exports":"./src/molecules/index.ts"}',
+		},
+	},
+	{
+		name: "AmbientProgressDisplay",
+		source: VIRTUAL_PROGRESS,
+		selector: "section",
+		files: Object.fromEntries(
+			[APP, UI].map((directory) => [
+				`${directory}/virtual.d.ts`,
+				AMBIENT_PROGRESS,
+			])
+		),
+	},
 	{ name: "TaskProgressDisplay", source: TASK_PROGRESS, selector: "section" },
 	{
 		name: "CallerFailure",
@@ -104,7 +141,7 @@ for (const fixture of cases) {
 		const originalBarrel = fixture.barrel ?? ORIGINAL_BARREL;
 		const root = await makePackageFixture(
 			fixture.name,
-			{ [CALLER]: fixture.source, [BARREL]: originalBarrel },
+			{ [CALLER]: fixture.source, [BARREL]: originalBarrel, ...fixture.files },
 			fixture
 		);
 
@@ -139,7 +176,9 @@ for (const fixture of cases) {
 			}
 			expect(result.errors).toEqual([]);
 			expect(result.success).toBe(true);
-			expect(await Bun.file(options.file).text()).toContain(`from "${ENTRY}"`);
+			expect(await Bun.file(options.file).text()).toContain(
+				`from "${fixture.entry ?? ENTRY}"`
+			);
 			expect(await barrel.text()).toContain(`export { ${fixture.name} }`);
 			expect(await Bun.file(options.newFile).text()).toContain(
 				fixture.selector === "button" ? '"use client"' : "percentage: number"
@@ -167,6 +206,32 @@ const unsafeExports = [
 		reason: "dependency cycle",
 	},
 	{
+		name: "specifier-level export retained under verbatim emit",
+		barrel: 'export { type CallerConfig } from "./bridge";\n',
+		dependency:
+			'import { callerConfig } from "../../../../apps/main-web/Dashboard";\nexport type CallerConfig = typeof callerConfig;',
+		file: "bridge.ts",
+		// Retain the value import so the first attempted edge still reaches the caller.
+		verbatim: true,
+		reason: "dependency cycle",
+	},
+	{
+		name: "transitive type specifier retained by its owning project",
+		barrel: 'export { settings } from "@example/shared-progress";\n',
+		dependency:
+			'export { type CallerConfig } from "../../apps/main-web/Dashboard";\nexport const settings = {};',
+		file: "../../../../packages/shared-progress/progress.tsx",
+		source: `${BULK_ACTIONS}\nexport interface CallerConfig { enabled: boolean }\n`,
+		files: {
+			"packages/shared-progress/package.json":
+				'{"name":"@example/shared-progress"}',
+			"packages/shared-progress/tsconfig.json": config({
+				verbatimModuleSyntax: true,
+			}),
+		},
+		reason: "dependency cycle",
+	},
+	{
 		name: "generated dependency cycle back to barrel",
 		barrel: "export const existingMolecule = 10;\n",
 		dependency: `import { existingMolecule } from "${ENTRY}";
@@ -178,6 +243,16 @@ export function Progress({ value }: { value: number }) {
 		source: TASK_PROGRESS,
 		selector: "section",
 		reason: "dependency cycle",
+	},
+	{
+		name: "ambient dependency missing from destination",
+		barrel: ORIGINAL_BARREL,
+		dependency: AMBIENT_PROGRESS,
+		file: "../../../../apps/main-web/virtual.d.ts",
+		source: VIRTUAL_PROGRESS,
+		selector: "section",
+		reason:
+			"Destination project cannot resolve extracted dependency virtual:progress",
 	},
 ];
 
@@ -192,6 +267,10 @@ for (const fixture of unsafeExports) {
 			[CALLER]: source,
 			[BARREL]: fixture.barrel,
 			[dependency]: fixture.dependency,
+			...fixture.files,
+			...(fixture.verbatim && {
+				[`${UI}/tsconfig.json`]: config({ verbatimModuleSyntax: true }),
+			}),
 		});
 		try {
 			const options = {

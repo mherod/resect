@@ -1,8 +1,9 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { declarationReach } from "../core/package-boundary-references.ts";
 import { isWithinPath } from "../core/path-utils.ts";
-import { createProgram } from "../core/project.ts";
+import { createProgram, createProjectLoader } from "../core/project.ts";
 import { resolveProjectContext } from "../core/project-context.ts";
 import { calculateRelativeSpecifier } from "../core/resolver.ts";
 import { getDeclarationModuleSpecifier } from "../core/scanner.ts";
@@ -27,22 +28,48 @@ export interface PackageExtraction {
 	barrel: string;
 }
 
-function isTypeOnlyModuleEdge(statement: ts.Statement): boolean {
-	if (ts.isImportDeclaration(statement)) {
-		return statement.importClause?.isTypeOnly === true;
-	}
+function createEmitSettingsLookup() {
+	const loader = createProjectLoader();
+	const known = new Map<string, boolean>();
+	return (file: string): boolean => {
+		const cached = known.get(file);
+		if (cached !== undefined) {
+			return cached;
+		}
+		let verbatim = true;
+		try {
+			const owner = resolveProjectContext(
+				{ searchPath: path.dirname(file), targetFile: file },
+				loader
+			)?.project;
+			if (owner?.files.includes(file)) {
+				verbatim = owner.compilerOptions.verbatimModuleSyntax ?? false;
+			}
+		} catch {
+			// An unknown emit configuration cannot prove the edge is erased.
+		}
+		known.set(file, verbatim);
+		return verbatim;
+	};
+}
+
+function isErasedDependency(
+	statement: ts.Statement,
+	verbatim: () => boolean
+): boolean {
 	return (
-		(ts.isExportDeclaration(statement) ||
-			ts.isImportEqualsDeclaration(statement)) &&
-		statement.isTypeOnly
+		declarationReach(statement, false) === "type-only" &&
+		(declarationReach(statement, true) === "type-only" || !verbatim())
 	);
 }
 
 function reachesRuntimeDependency(
 	entrypoints: ts.SourceFile[],
 	targets: ReadonlySet<string>,
-	checker: ts.TypeChecker
+	program: ts.Program,
+	verbatimForFile: (file: string) => boolean
 ): boolean {
+	const checker = program.getTypeChecker();
 	const pending = [...entrypoints];
 	const visited = new Set<ts.SourceFile>();
 	for (const file of pending) {
@@ -54,7 +81,7 @@ function reachesRuntimeDependency(
 			return true;
 		}
 		for (const statement of file.statements) {
-			if (isTypeOnlyModuleEdge(statement)) {
+			if (isErasedDependency(statement, () => verbatimForFile(file.fileName))) {
 				continue;
 			}
 			const specifier = getDeclarationModuleSpecifier(statement);
@@ -95,7 +122,15 @@ function checkComponentBarrel(
 		);
 	}
 	const caller = realpathSync(source);
-	if (reachesRuntimeDependency([barrel], new Set([caller]), checker)) {
+	const verbatimForFile = createEmitSettingsLookup();
+	if (
+		reachesRuntimeDependency(
+			[barrel],
+			new Set([caller]),
+			program,
+			verbatimForFile
+		)
+	) {
 		throw new Error(
 			`Importing ${context.importSpecifier} from ${source} would introduce a dependency cycle: the barrel already depends on the caller.`
 		);
@@ -107,7 +142,8 @@ function checkComponentBarrel(
 		reachesRuntimeDependency(
 			importedModules,
 			new Set([caller, realpathSync(context.barrel)]),
-			checker
+			program,
+			verbatimForFile
 		)
 	) {
 		throw new Error(
@@ -127,8 +163,10 @@ export function resolveComponentPackage(
 		return;
 	}
 	const directory = path.dirname(targetManifest);
-	const manifest: { name?: string; exports?: Record<string, unknown> } =
-		JSON.parse(readFileSync(targetManifest, "utf8"));
+	const manifest: {
+		name?: string;
+		exports?: string | Record<string, unknown>;
+	} = JSON.parse(readFileSync(targetManifest, "utf8"));
 	const project = resolveProjectContext({
 		searchPath: path.dirname(target),
 		targetFile: target,
@@ -141,7 +179,11 @@ export function resolveComponentPackage(
 			"Component extraction requires a separate destination package tsconfig."
 		);
 	}
-	const candidates = Object.entries(manifest.exports ?? {})
+	const exports =
+		typeof manifest.exports === "string"
+			? { ".": manifest.exports }
+			: manifest.exports;
+	const candidates = Object.entries(exports ?? {})
 		.flatMap(([key, value]) => {
 			if (
 				(key !== "." && !key.startsWith("./")) ||
@@ -211,6 +253,15 @@ export function resolveComponentPackage(
 	};
 }
 
+function ambientModuleNames(project: ProjectConfig): ReadonlySet<string> {
+	return new Set(
+		createProgram(project)
+			.getTypeChecker()
+			.getAmbientModules()
+			.map((module) => module.name)
+	);
+}
+
 function resolveGeneratedRuntimeImports(
 	context: PackageExtraction,
 	target: string,
@@ -225,6 +276,10 @@ function resolveGeneratedRuntimeImports(
 		true
 	);
 	const runtimeImports: string[] = [];
+	const verbatim =
+		context.project.compilerOptions.verbatimModuleSyntax ?? false;
+	let sourceAmbient: ReadonlySet<string> | undefined;
+	let destinationAmbient: ReadonlySet<string> | undefined;
 	for (const statement of generated.statements) {
 		if (
 			!(
@@ -241,7 +296,23 @@ function resolveGeneratedRuntimeImports(
 			context.project.compilerOptions,
 			ts.sys
 		).resolvedModule;
+		const original = specifier.startsWith(".")
+			? undefined
+			: ts.resolveModuleName(
+					specifier,
+					source,
+					sourceProject.compilerOptions,
+					ts.sys
+				).resolvedModule;
 		if (!resolved) {
+			if (!(specifier.startsWith(".") || original)) {
+				sourceAmbient ??= ambientModuleNames(sourceProject);
+				destinationAmbient ??= ambientModuleNames(context.project);
+				const name = `"${specifier}"`;
+				if (sourceAmbient.has(name) && destinationAmbient.has(name)) {
+					continue;
+				}
+			}
 			throw new Error(
 				`Destination project cannot resolve extracted dependency ${specifier}.`
 			);
@@ -258,20 +329,15 @@ function resolveGeneratedRuntimeImports(
 				`Extracted dependency ${specifier} would introduce a dependency back into the source package or destination barrel.`
 			);
 		}
-		if (!specifier.startsWith(".")) {
-			const original = ts.resolveModuleName(
-				specifier,
-				source,
-				sourceProject.compilerOptions,
-				ts.sys
-			).resolvedModule;
-			if (!original || realpathSync(original.resolvedFileName) !== file) {
-				throw new Error(
-					`Extracted dependency ${specifier} resolves differently in the destination project.`
-				);
-			}
+		if (
+			!specifier.startsWith(".") &&
+			(!original || realpathSync(original.resolvedFileName) !== file)
+		) {
+			throw new Error(
+				`Extracted dependency ${specifier} resolves differently in the destination project.`
+			);
 		}
-		if (!isTypeOnlyModuleEdge(statement)) {
+		if (declarationReach(statement, verbatim) !== "type-only") {
 			runtimeImports.push(resolved.resolvedFileName);
 		}
 	}
