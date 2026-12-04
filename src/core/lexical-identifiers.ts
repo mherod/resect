@@ -21,6 +21,10 @@ export function isLexicalIdentifier(node: ts.Identifier): boolean {
 	if (!parent) {
 		return false;
 	}
+	// The identifier-shaped `const` in a const assertion is syntax, not a binding.
+	if (ts.isConstTypeReference(parent)) {
+		return false;
+	}
 	if (
 		((ts.isPropertyAccessExpression(parent) || ts.isQualifiedName(parent)) &&
 			(ts.isPropertyAccessExpression(parent) ? parent.name : parent.right) ===

@@ -22,6 +22,10 @@ import {
 	CONVERT_EXPORT_POSITIONALS,
 } from "../commands/convert-export-descriptors.ts";
 import {
+	EXTRACT_CONSTANT_OPTIONS,
+	EXTRACT_CONSTANT_POSITIONALS,
+} from "../commands/extract-constant-descriptors.ts";
+import {
 	EXTRACT_FUNCTION_OPTIONS,
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "../commands/extract-function-descriptors.ts";
@@ -53,6 +57,7 @@ import {
 	changeSignatureTool,
 	convertExportTool,
 	extractCommonTool,
+	extractConstantTool,
 	extractFunctionTool,
 	extractTypeTool,
 	inlineTool,
@@ -84,14 +89,20 @@ const extractionJournalSchema = z
 function registerRangeMutationTool(
 	server: McpServer,
 	definition: {
-		name: "extract-function" | "extract-type" | "introduce-parameter";
+		name:
+			| "extract-function"
+			| "extract-type"
+			| "extract-constant"
+			| "introduce-parameter";
 		positionals:
 			| typeof EXTRACT_FUNCTION_POSITIONALS
 			| typeof EXTRACT_TYPE_POSITIONALS
+			| typeof EXTRACT_CONSTANT_POSITIONALS
 			| typeof INTRODUCE_PARAMETER_POSITIONALS;
 		options:
 			| typeof EXTRACT_FUNCTION_OPTIONS
 			| typeof EXTRACT_TYPE_OPTIONS
+			| typeof EXTRACT_CONSTANT_OPTIONS
 			| typeof INTRODUCE_PARAMETER_OPTIONS;
 		handler: typeof extractFunctionTool;
 	}
@@ -455,6 +466,12 @@ export function registerMutationTools(server: McpServer): void {
 			})
 	);
 
+	registerRangeMutationTool(server, {
+		name: "extract-constant",
+		positionals: EXTRACT_CONSTANT_POSITIONALS,
+		options: EXTRACT_CONSTANT_OPTIONS,
+		handler: extractConstantTool,
+	});
 	registerRangeMutationTool(server, {
 		name: "extract-type",
 		positionals: EXTRACT_TYPE_POSITIONALS,

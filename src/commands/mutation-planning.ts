@@ -23,6 +23,10 @@ import type {
 	planConvertExport,
 } from "./convert-export-plan.ts";
 import type {
+	ExtractConstantPlan,
+	planExtractConstant,
+} from "./extract-constant-plan.ts";
+import type {
 	ExtractFunctionPlan,
 	planExtractFunction,
 } from "./extract-function-plan.ts";
@@ -49,6 +53,12 @@ const mutationWorkerUrl = resolveAnalysisEntrypoint(
 );
 
 export type MutationPlanningJob =
+	| {
+			kind: "extract-constant";
+			args: Parameters<typeof planExtractConstant>;
+			previewOnly?: boolean;
+			compactWrites?: boolean;
+	  }
 	| {
 			kind: "extract-type";
 			args: Parameters<typeof planExtractType>;
@@ -123,6 +133,7 @@ export interface MutationPlanningReply {
 		| MoveDeclarationPlan
 		| ExtractFunctionPlan
 		| ExtractTypePlan
+		| ExtractConstantPlan
 		| ChangeSignaturePlan
 		| IntroduceParameterPlan;
 	logs: PlanningLog[];
@@ -204,6 +215,9 @@ export function shouldUsePlanningWorker(projects: ProjectConfig[]): boolean {
 }
 
 export function runMutationPlanning(
+	job: Extract<MutationPlanningJob, { kind: "extract-constant" }>
+): Promise<ExtractConstantPlan>;
+export function runMutationPlanning(
 	job: Extract<MutationPlanningJob, { kind: "extract-type" }>
 ): Promise<ExtractTypePlan>;
 export function runMutationPlanning(
@@ -239,6 +253,7 @@ export async function runMutationPlanning(
 	| MoveDeclarationPlan
 	| ExtractFunctionPlan
 	| ExtractTypePlan
+	| ExtractConstantPlan
 	| ChangeSignaturePlan
 	| IntroduceParameterPlan
 > {
@@ -274,6 +289,7 @@ export async function loadMutationPlanningGraphs(
 		job.kind === "rename-propagation" ||
 		job.kind === "extract-function" ||
 		job.kind === "extract-type" ||
+		job.kind === "extract-constant" ||
 		job.kind === "move-declaration" ||
 		job.kind === "convert-export"
 	) {

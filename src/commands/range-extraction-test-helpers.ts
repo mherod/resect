@@ -1,4 +1,14 @@
 import {
+	type ExtractConstantResult,
+	executeExtractConstant,
+} from "./extract-constant.ts";
+import { planExtractConstant } from "./extract-constant-plan.ts";
+import {
+	CONSTANT_EXTRACTION_FILES,
+	CONSTANT_EXTRACTION_SOURCE,
+	makeConstantExtractionFixture,
+} from "./extract-constant-test-helpers.ts";
+import {
 	type ExtractFunctionResult,
 	executeExtractFunction,
 } from "./extract-function.ts";
@@ -16,9 +26,27 @@ import {
 	TYPE_EXTRACTION_SOURCE,
 } from "./extract-type-test-helpers.ts";
 
-export type RangeExtractionResult = ExtractFunctionResult | ExtractTypeResult;
+export type RangeExtractionResult =
+	| ExtractFunctionResult
+	| ExtractTypeResult
+	| ExtractConstantResult;
 
 export const RANGE_EXTRACTION_CASES = [
+	{
+		command: "extract-constant",
+		makeFixture: makeConstantExtractionFixture,
+		execute: executeExtractConstant,
+		tool: extractConstantTool,
+		conflictingName: "price",
+		plan: planExtractConstant,
+		files: CONSTANT_EXTRACTION_FILES,
+		source: CONSTANT_EXTRACTION_SOURCE,
+		result: 14,
+		appliedMarker: "const total =",
+		contextSelection: "input.value + 1",
+		contextSource:
+			'import type { Value } from "external";\nexport function run(input: Value) { return input.value + 1; }',
+	},
 	{
 		command: "extract-function",
 		makeFixture: makeFunctionExtractionFixture,
@@ -51,4 +79,8 @@ export const RANGE_EXTRACTION_CASES = [
 	},
 ] as const;
 
-import { extractFunctionTool, extractTypeTool } from "../mcp-tools/mutating.ts";
+import {
+	extractConstantTool,
+	extractFunctionTool,
+	extractTypeTool,
+} from "../mcp-tools/mutating.ts";

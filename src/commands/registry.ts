@@ -25,6 +25,8 @@ import {
 import { discoverCommand } from "./discover.ts";
 import { extractCommonCommand } from "./extract-common.ts";
 import { extractComponentCommand } from "./extract-component.ts";
+import { extractConstantCommand } from "./extract-constant.ts";
+import { EXTRACT_CONSTANT_OPTIONS } from "./extract-constant-descriptors.ts";
 import { extractFunctionCommand } from "./extract-function.ts";
 import { EXTRACT_FUNCTION_OPTIONS } from "./extract-function-descriptors.ts";
 import { extractTypeCommand } from "./extract-type.ts";
@@ -139,10 +141,15 @@ interface CommandDef {
 }
 
 function rangeMutationCommand(
-	name: "extract-function" | "extract-type" | "introduce-parameter",
+	name:
+		| "extract-function"
+		| "extract-type"
+		| "extract-constant"
+		| "introduce-parameter",
 	descriptors:
 		| typeof EXTRACT_FUNCTION_OPTIONS
 		| typeof EXTRACT_TYPE_OPTIONS
+		| typeof EXTRACT_CONSTANT_OPTIONS
 		| typeof INTRODUCE_PARAMETER_OPTIONS,
 	handler: (options: RangeMutationOptions) => Promise<void>
 ): CommandDef {
@@ -291,6 +298,11 @@ export const COMMANDS: CommandDef[] = [
 			});
 		},
 	},
+	rangeMutationCommand(
+		"extract-constant",
+		EXTRACT_CONSTANT_OPTIONS,
+		extractConstantCommand
+	),
 	rangeMutationCommand(
 		"extract-type",
 		EXTRACT_TYPE_OPTIONS,

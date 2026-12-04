@@ -18,6 +18,7 @@ import {
 } from "./commands/change-signature-test-helpers.ts";
 import type { CommandDescriptor } from "./commands/command-descriptor.ts";
 import { COMMAND_SPECS, cliHelp } from "./commands/command-spec.ts";
+import { makeConstantExtractionFixture } from "./commands/extract-constant-test-helpers.ts";
 import { makeFunctionExtractionFixture } from "./commands/extract-function-test-helpers.ts";
 import { makeParameterIntroductionFixture } from "./commands/introduce-parameter-test-helpers.ts";
 import { MCP_DESCRIPTIONS } from "./commands/mcp-descriptions.ts";
@@ -891,9 +892,10 @@ test("[BDD:SIG-006,SIG-010] registered signature schema rejects malformed nested
 for (const [command, makeRangeFixture] of [
 	["extract-function", makeFunctionExtractionFixture],
 	["extract-type", makeTypeExtractionFixture],
+	["extract-constant", makeConstantExtractionFixture],
 	["introduce-parameter", makeParameterIntroductionFixture],
 ] as const) {
-	test(`[BDD:EFUN-005,EFUN-008,IPAR-006,IPAR-009,ETYP-005,ETYP-008] registered ${command} requires numeric bounds and defaults to preview`, async () => {
+	test(`[BDD:EFUN-005,EFUN-008,IPAR-006,IPAR-009,ETYP-005,ETYP-008,LCON-005,LCON-008] registered ${command} requires numeric bounds and defaults to preview`, async () => {
 		const schema = z.object(registeredSchema(command));
 		const { fixture, options } = await makeRangeFixture();
 		const before = await Bun.file(options.file).text();

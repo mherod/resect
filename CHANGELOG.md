@@ -25,6 +25,13 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Local constant extraction**: `extract-constant <file> <name> --start <offset>
+  --end <offset>` replaces one whole return expression or single-binding const/let
+  initializer with a same-block constant immediately before its statement.
+  Preserves selected text, receiver/order/frequency and proven types/bindings;
+  refuses unsafe subexpressions, capture and changed typing before writes.
+  CLI, MCP and library share exact previews, recovery and opt-in journal/undo.
+
 - **Inline type extraction**: `extract-type <file> <name> --start <offset>
   --end <offset>` replaces one complete object, union, intersection or function
   type with a private alias in the same file. Preserves exact selected text,

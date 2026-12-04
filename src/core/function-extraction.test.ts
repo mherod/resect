@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import ts from "typescript";
 import { makeProject } from "../commands/__test-helpers.ts";
+import { evaluateExtractedSource as evaluate } from "./extraction-test-helpers.ts";
 import { planFunctionExtraction } from "./function-extraction.ts";
 import { loadProject } from "./project.ts";
 import { applyTextChanges } from "./text-changes.ts";
@@ -31,17 +31,6 @@ async function plan(marked: string, name = "extracted") {
 		project.rootDir
 	);
 	return { ...selected, fixture, result };
-}
-
-async function evaluate(content: string): Promise<unknown> {
-	const javascript = ts.transpile(content, {
-		target: ts.ScriptTarget.ESNext,
-		module: ts.ModuleKind.ESNext,
-	});
-	const module: { run: () => unknown } = await import(
-		`data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`
-	);
-	return module.run();
 }
 
 test("[BDD:EFUN-001,EFUN-003,EFUN-004] a no-output helper preserves typed inputs and side-effect order", async () => {

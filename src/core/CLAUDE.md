@@ -132,6 +132,15 @@ DON'T add a scanner reference type without updating `buildImportedBindingsMap()`
 
 Use `TextChange` plus `applyTextChanges()` and `deduplicateChanges()`; never implement text-edit application inline or printer-reserialize source files.
 
+Local type and constant extraction share the confined two-edit naming proof in
+`extraction-edits.ts` and moved declaration identities in `extraction-bindings.ts`.
+Constant extraction inserts immediately before a whole return or single-binding
+const/let initializer in its original block. Preserve selected bytes, contextual
+annotations and inferred expression, receiving binding and function types. Refuse
+subexpressions that cross unselected evaluation, suspended/assignment effects,
+anonymous naming changes or incomplete type/declaration proofs. Keep every
+compiler read and resolution probe in the resulting freshness proof.
+
 Import these from `constants.ts`:
 
 - `TSC_ERROR_PATTERN` for `": error TS"` diagnostics.

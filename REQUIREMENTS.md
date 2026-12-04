@@ -23,7 +23,7 @@ covers exported-subpath move routing, test exclusion from automatic barrel publi
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
-inline type extraction. Other
+inline type extraction and block-local constant extraction. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -83,6 +83,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-048 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/290 | Explicit parameter changes with complete resolved direct-call updates and recovery safety |
 | SRC-049 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/291 | Selected constant expression to typed parameter with complete direct-call updates |
 | SRC-050 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/293 | Exact inline type extraction with binding and assignability preservation |
+| SRC-051 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/292 | Exact local constant extraction preserving evaluation, typing and scope |
 
 ## Delivery and Decision Register
 
@@ -110,6 +111,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-020 | [Details](docs/requirements-details.md#dr-020) | DECIDED | V1 | SRC-048 | The owner expands parameter syntax, call coverage or expression evaluation with equivalent safety proof. |
 | DR-021 | [Details](docs/requirements-details.md#dr-021) | DECIDED | V1 | SRC-049 | The owner expands expression evaluation, contextual typing or call coverage with equivalent safety proof. |
 | DR-022 | [Details](docs/requirements-details.md#dr-022) | DECIDED | V1 | SRC-050 | The owner expands type selection or generic scope with equivalent safety proof. |
+| DR-023 | [Details](docs/requirements-details.md#dr-023) | DECIDED | V1 | SRC-051 | The owner expands expression placement or typing with equivalent safety proof. |
 
 ## User Roles
 
@@ -169,6 +171,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Signature changes | [Details](docs/requirements-details.md#signature-change-lifecycle) | Mapping, complete call coverage, preview, apply and recovery retain existing policies. |
 | Parameter introduction | [Details](docs/requirements-details.md#parameter-introduction-lifecycle) | Exact selection, complete calls, preview, apply, refusal and recovery retain existing policies. |
 | Type extraction | [Details](docs/requirements-details.md#type-extraction-lifecycle) | Exact selection, typed preview, apply, refusal and recovery retain existing policies. |
+| Constant extraction | [Details](docs/requirements-details.md#constant-extraction-lifecycle) | Exact selection, preview, apply, refusal and recovery retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -2214,12 +2217,168 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected inline type alias extraction.
 
+## Feature: Extract Local Constant
+
+### LCON-001 — Refactor Consumer — Extract a complete calculation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** one complete expression is selected as a supported return value or local variable initializer
+**When** a Refactor Consumer extracts it to an available constant name
+**Then** one local constant is inserted immediately before the owning statement in the same block
+**And** the selected occurrence becomes a reference without changing its evaluation order or count
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-002 — Refactor Consumer — Extract object and array expressions
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** a complete supported object or array expression has dependencies available at its statement
+**When** a Refactor Consumer extracts the expression
+**Then** the new constant evaluates the same original expression once at the same execution point
+**And** nested scopes, receiver binding and per-iteration behavior remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-003 — Refactor Consumer — Preserve binding and contextual typing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** a supported extraction has a complete original type context and accessible dependencies
+**When** a Refactor Consumer extracts the expression
+**Then** the new initializer retains the original inferred or explicitly contextual type
+**And** existing dependencies and consumer-facing types retain their meaning
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-004 — Refactor Consumer — Preserve unselected expressions and source text
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** a supported selected expression contains comments or has identical unselected occurrences
+**When** a Refactor Consumer extracts that exact expression range
+**Then** the inserted initializer preserves the selected expression text
+**And** unselected occurrences and unrelated source bytes remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-005 — Refactor Consumer — Refuse unsafe relocation
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** a selection has assignments, updates, unsafe relocation or an unprovable evaluation, typing or scope context
+**When** a Refactor Consumer attempts constant extraction, including with force
+**Then** the operation reports the unsafe boundary without a successful plan
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-006 — Refactor Consumer — Refuse invalid selections and conflicting names
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** the range is empty, partial or invalid, or the name is invalid or would capture a binding
+**When** a Refactor Consumer attempts constant extraction
+**Then** the operation reports the invalid selection or binding conflict
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-007 — Refactor Consumer — Preview the exact local constant extraction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** the expression and requested local name support a complete extraction
+**When** a Refactor Consumer requests a dry-run preview
+**Then** the report contains the exact constant insertion and selected replacement that apply would use
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-008 — Refactor Consumer — Use equivalent public constant-extraction surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** equivalent inputs select the same constant extraction through CLI, MCP or library
+**When** a Refactor Consumer requests the same execution mode
+**Then** each surface reports the same normalized plan or refusal
+**And** omitted execution mode defaults to apply for CLI and library and preview for MCP
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-009 — Refactor Consumer — Refuse stale constant-extraction inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** source, compiler inputs, configuration, membership, resolution or an affected physical path changes after planning
+**When** the operation attempts to apply the constant-extraction plan
+**Then** it refuses before its first source write
+**And** existing edits and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-010 — Refactor Consumer — Preserve the constant-extraction worktree boundary
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** a supported constant extraction targets a dirty tracked worktree and force is absent
+**When** a Refactor Consumer attempts to apply it
+**Then** the established worktree guard blocks the operation
+**And** source bytes and applied history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-011 — Refactor Consumer — Recover a failed constant extraction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** constant extraction has an enabled recovery checkpoint in a clean worktree or supported non-Git directory
+**When** a write fails or before-and-after verification detects new diagnostics or cannot complete
+**Then** the report records the failure and actual recovery outcome
+**And** successful recovery restores every changed source and creates no applied history
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-012 — Refactor Consumer — Preserve forced dirty-worktree edits after failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** force permits constant extraction on a dirty worktree and the established policy disables rollback
+**When** verification fails after source writes
+**Then** the report explicitly says rollback was disabled and the writes remain applied
+**And** no recovery action discards pre-existing user edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-013 — Refactor Consumer — Record a successful constant extraction
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** a supported constant extraction has an eligible clean tracked baseline
+**When** a Refactor Consumer applies it with journaling enabled
+**Then** one applied operation records every modified source path
+**And** the recorded content matches the successful constant insertion and selected replacement
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
+### LCON-014 — Refactor Consumer — Undo a recorded constant extraction safely
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-051
+
+**Given** an applied constant extraction is recorded in operation history
+**When** a Refactor Consumer requests undo
+**Then** unchanged recorded output is restored to the original expression and source
+**And** conflicting later edits cause a refusal that preserves those edits
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-013 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-013 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-014 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-014 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

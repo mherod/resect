@@ -29,7 +29,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			"unreadable",
 			"symlink",
 		] as const) {
-			test(`[BDD:EFUN-009,ETYP-009] stale ${change} refuses the entire extraction before writing`, async () => {
+			test(`[BDD:EFUN-009,ETYP-009,LCON-009] stale ${change} refuses the entire extraction before writing`, async () => {
 				const { fixture, project, options } = await makeExtractionFixture();
 				const plan = await planExtraction(
 					options.file,
@@ -83,7 +83,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 		}
 
 		for (const change of ["declaration", "package", "candidate"] as const) {
-			test(`[BDD:EFUN-009,ETYP-009] a changed compiler ${change} invalidates inferred types before writes`, async () => {
+			test(`[BDD:EFUN-009,ETYP-009,LCON-009] a changed compiler ${change} invalidates inferred types before writes`, async () => {
 				const statement = extraction.contextSelection;
 				const source = extraction.contextSource;
 				const fixture = await makeProject({
@@ -135,7 +135,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			});
 		}
 
-		test("[BDD:EFUN-005,EFUN-006,ETYP-005] semantic refusal never starts verification, history, or writes even with force", async () => {
+		test("[BDD:EFUN-005,EFUN-006,ETYP-005,LCON-005] semantic refusal never starts verification, history, or writes even with force", async () => {
 			const { fixture, project, options } = await makeExtractionFixture(true);
 			let verificationCalls = 0;
 			let journalCalls = 0;

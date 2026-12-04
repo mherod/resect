@@ -39,6 +39,10 @@ import {
 } from "../commands/convert-export.ts";
 import { runExtractCommon } from "../commands/extract-common.ts";
 import {
+	executeExtractConstant,
+	serializeExtractConstantOutcome,
+} from "../commands/extract-constant.ts";
+import {
 	executeExtractFunction,
 	serializeExtractFunctionOutcome,
 } from "../commands/extract-function.ts";
@@ -408,6 +412,11 @@ export const extractFunctionTool = createModuleMutationTool(
 export const extractTypeTool = createModuleMutationTool(
 	executeExtractType,
 	serializeExtractTypeOutcome
+);
+
+export const extractConstantTool = createModuleMutationTool(
+	executeExtractConstant,
+	serializeExtractConstantOutcome
 );
 
 export const changeSignatureTool = createModuleMutationTool(

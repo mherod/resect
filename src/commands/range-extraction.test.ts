@@ -6,8 +6,10 @@ import {
 	serializeStructuredEdits,
 } from "../core/text-changes.ts";
 import {
+	type ExtractConstantResult,
 	type ExtractFunctionResult,
 	type ExtractTypeResult,
+	executeExtractConstant,
 	executeExtractFunction,
 	executeExtractType,
 } from "../index.ts";
@@ -17,6 +19,7 @@ import { RANGE_EXTRACTION_CASES } from "./range-extraction-test-helpers.ts";
 type ExtractionJson = (
 	| Omit<ExtractFunctionResult, "edits">
 	| Omit<ExtractTypeResult, "edits">
+	| Omit<ExtractConstantResult, "edits">
 ) & {
 	edits: SerializedEdit[];
 	dryRun: boolean;
@@ -30,12 +33,13 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			files: fixtureFiles,
 			source,
 		} = extraction;
-		const executeExtraction =
-			extraction.command === "extract-type"
-				? executeExtractType
-				: executeExtractFunction;
+		const executeExtraction = {
+			"extract-function": executeExtractFunction,
+			"extract-type": executeExtractType,
+			"extract-constant": executeExtractConstant,
+		}[extraction.command];
 
-		test("[BDD:EFUN-007,EFUN-008,ETYP-007,ETYP-008] CLI, MCP and library expose identical typed previews without writes or history", async () => {
+		test("[BDD:EFUN-007,EFUN-008,ETYP-007,ETYP-008,LCON-007,LCON-008] CLI, MCP and library expose identical typed previews without writes or history", async () => {
 			const { fixture, project, options, args } = await makeExtractionFixture();
 			const library = await executeExtraction(
 				{ ...options, dryRun: true, journal: true },
@@ -67,13 +71,20 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 					],
 					output: { name: "total", kind: "const", type: "number" },
 				});
-			} else {
+			} else if ("extractedType" in mcp) {
 				expect(mcp.extractedType).toEqual({
 					file: "source.ts",
 					name: options.name,
 					start: options.start,
 					end: options.end,
 					typeParameters: [],
+				});
+			} else {
+				expect(mcp.extractedConstant).toEqual({
+					file: "source.ts",
+					name: options.name,
+					start: options.start,
+					end: options.end,
 				});
 			}
 			expect(mcp.edits).toEqual(
@@ -90,7 +101,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 		});
 
 		for (const surface of ["cli", "mcp", "library"] as const) {
-			test(`[BDD:EFUN-002,EFUN-004,EFUN-008,ETYP-001,ETYP-004,ETYP-007,ETYP-008] ${surface} applies exactly the preview and preserves execution`, async () => {
+			test(`[BDD:EFUN-002,EFUN-004,EFUN-008,ETYP-001,ETYP-004,ETYP-007,ETYP-008,LCON-001,LCON-004,LCON-007,LCON-008] ${surface} applies exactly the preview and preserves execution`, async () => {
 				const { fixture, project, options, args } =
 					await makeExtractionFixture();
 				const preview = await executeExtraction(
@@ -143,7 +154,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 				code: "InvalidPosition",
 			},
 		] as const) {
-			test(`[BDD:EFUN-005,EFUN-006,EFUN-008,ETYP-005,ETYP-008] ${example.code} refusal matches across surfaces even with force`, async () => {
+			test(`[BDD:EFUN-005,EFUN-006,EFUN-008,ETYP-005,ETYP-008,LCON-005,LCON-008] ${example.code} refusal matches across surfaces even with force`, async () => {
 				const { fixture, project, options } = await makeExtractionFixture();
 				const request = {
 					...options,
@@ -189,7 +200,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 		}
 
 		for (const flag of ["start", "end"]) {
-			test(`[BDD:EFUN-005,ETYP-005] CLI validates --${flag} before project loading`, async () => {
+			test(`[BDD:EFUN-005,ETYP-005,LCON-005] CLI validates --${flag} before project loading`, async () => {
 				const { fixture } = await makeExtractionFixture();
 				for (const value of [undefined, "-1", "1.5", "NaN", "Infinity"]) {
 					const args = [

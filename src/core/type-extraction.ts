@@ -1,7 +1,11 @@
 import ts from "typescript";
 import { hasModifier, isIdentifierName } from "./ast-utils.ts";
+import { extractionDeclarationErrors } from "./extraction-diagnostics.ts";
+import {
+	type LocalExtractionEdits,
+	nameExtractionEdits,
+} from "./extraction-edits.ts";
 import { identifierAt } from "./lexical-identifiers.ts";
-import { planLexicalRename, type RenameRefusal } from "./lexical-rename.ts";
 import {
 	changedCompilerContext,
 	createSourceFileFromText,
@@ -81,19 +85,12 @@ function unsupportedTypeContext(selected: ts.TypeNode): boolean {
 	return visit(selected) === true;
 }
 
-interface AliasEdits {
-	insertion: TextChange;
-	replacement: TextChange;
-	namePosition: number;
-	temporaryName: string;
-}
-
 function compilerTypeExtraction(
 	service: ts.LanguageService,
 	source: ts.SourceFile,
 	selected: ts.TypeNode,
 	parameters: ReadonlyMap<string, ts.TypeParameterDeclaration>
-): AliasEdits | undefined {
+): LocalExtractionEdits | undefined {
 	const selection = { pos: selected.getStart(source), end: selected.getEnd() };
 	const refactors = service.getApplicableRefactors(
 		source.fileName,
@@ -199,102 +196,6 @@ function compilerTypeExtraction(
 	return undefined;
 }
 
-/** Rename inside the two authorized additions only; retain every other byte. */
-function namedTypeEdits(
-	file: string,
-	content: string,
-	edits: AliasEdits,
-	name: string,
-	options: ts.CompilerOptions
-): TextChange[] | RenameRefusal {
-	const generated = applyTextChanges(content, [
-		edits.insertion,
-		edits.replacement,
-	]);
-	const renamed = planLexicalRename(
-		file,
-		generated,
-		edits.namePosition,
-		edits.temporaryName,
-		name,
-		options
-	);
-	if (renamed.error) {
-		return renamed.error;
-	}
-	const regions = [
-		{ change: edits.insertion, offset: edits.insertion.start },
-		{
-			change: edits.replacement,
-			offset: edits.replacement.start + edits.insertion.newText.length,
-		},
-	];
-	if (
-		renamed.changes.some(
-			(change) =>
-				!regions.some(
-					({ change: region, offset }) =>
-						change.start >= offset &&
-						change.end <= offset + region.newText.length
-				)
-		)
-	) {
-		return {
-			code: "NameConflict",
-			message:
-				"The alias rename would change a binding outside the extracted type.",
-		};
-	}
-	const changes = regions.map(({ change, offset }) => ({
-		...change,
-		newText: applyTextChanges(
-			change.newText,
-			renamed.changes
-				.filter(
-					(rename) =>
-						rename.start >= offset &&
-						rename.end <= offset + change.newText.length
-				)
-				.map((rename) => ({
-					...rename,
-					start: rename.start - offset,
-					end: rename.end - offset,
-				}))
-		),
-	}));
-	if (
-		applyTextChanges(content, changes) !==
-		applyTextChanges(generated, renamed.changes)
-	) {
-		return {
-			code: "OverlappingEdits",
-			message:
-				"The alias name cannot be confined to the exact insertion and replacement.",
-		};
-	}
-	return changes;
-}
-
-function declarationErrors(
-	program: ts.Program,
-	source: ts.SourceFile,
-	options: ts.CompilerOptions
-): boolean {
-	const declarationEnabled = [
-		options.declaration,
-		options.composite,
-		options.isolatedDeclarations,
-	].some((enabled) => enabled === true);
-	return Boolean(
-		declarationEnabled &&
-			program
-				.getDeclarationDiagnostics(source)
-				.some(
-					(diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error
-				)
-	);
-}
-
 export function planTypeExtraction(
 	file: string,
 	content: string,
@@ -355,7 +256,10 @@ export function planTypeExtraction(
 			);
 		}
 		const before = languageServiceErrors(scope.service, file);
-		if (before.length || declarationErrors(program, source, options)) {
+		if (
+			before.length ||
+			extractionDeclarationErrors(program, source, options)
+		) {
 			return unsupported(
 				`The selected source must have a complete valid type and declaration context: ${before[0] ?? "declaration emission is incomplete"}`
 			);
@@ -370,7 +274,13 @@ export function planTypeExtraction(
 				"The compiler cannot represent this exact selection as one private same-file alias."
 			);
 		}
-		const changes = namedTypeEdits(file, content, extracted, name, options);
+		const changes = nameExtractionEdits(
+			file,
+			content,
+			extracted,
+			name,
+			options
+		);
 		if (!Array.isArray(changes)) {
 			return { changes: [], error: changes };
 		}
@@ -405,7 +315,10 @@ export function planTypeExtraction(
 			);
 		}
 		const after = languageServiceErrors(scope.service, file);
-		if (after.length || declarationErrors(updatedProgram, updated, options)) {
+		if (
+			after.length ||
+			extractionDeclarationErrors(updatedProgram, updated, options)
+		) {
 			return unsupported(
 				`Type extraction changes the type or declaration context: ${after[0] ?? "declaration emission is incomplete"}`
 			);

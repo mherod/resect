@@ -165,6 +165,7 @@ Statement extraction exposes the complete helper and replacement; EFUN-007, EFUN
 Signature changes expose the complete parameter and resolved-call mapping; SIG-005, SIG-009, SIG-010.
 Parameter introduction exposes one selected expression and every affected call; IPAR-003, IPAR-008, IPAR-009.
 Type extraction exposes one alias insertion and one selected replacement; ETYP-004, ETYP-007, ETYP-008.
+Constant extraction exposes one local insertion and one selected replacement; LCON-004, LCON-007, LCON-008.
 
 ## API Consumer
 
@@ -190,6 +191,8 @@ Parameter introduction retains unsafe-selection, coverage, freshness and recover
 IPAR-005, IPAR-006, IPAR-007, IPAR-010, IPAR-012, IPAR-013.
 Type extraction retains invalid-scope, binding, freshness and recovery refusals;
 ETYP-005, ETYP-006, ETYP-009, ETYP-011, ETYP-012.
+Constant extraction retains invalid selection, evaluation, typing, freshness and recovery refusals;
+LCON-005, LCON-006, LCON-009, LCON-011, LCON-012.
 
 **Passive perspective**
 
@@ -504,6 +507,56 @@ replacement. Invalid selection, inaccessible types, capture and stale inputs
 refuse before writes. Opt-in history, guarded undo and clean/forced-dirty
 recovery remain explicit; DR-022.
 
+## DR-023
+
+Decision: support one caller-named, block-local constant extracted from one exact
+complete expression. The accepted issue is SRC-051. The bounded first slice
+selects the whole expression of a return statement or the whole initializer of a
+single identifier-bound const/let declaration, with the containing statement
+directly owned by a block. Insert immediately before that statement, keep the
+initializer's original text, and replace only the selected range. A supported
+nested block or loop body retains its original execution frequency.
+
+Selections inside call arguments, operands, conditional branches, short-circuit
+branches or loop headers do not move ahead of their containing evaluation.
+Multiple declarations, destructuring, expression-bodied arrows and unsupported
+statement owners refuse. Assignments, updates, await, yield, delete and dynamic
+scope hazards refuse. Bare anonymous function/class values refuse where a new
+binding could change their inferred runtime name. An entire supported expression
+retains its internal evaluation order, conditional branches and receiver calls.
+
+Preserve dependency bindings, type inference and contextual typing. Reuse an
+explicit local-variable or return type where it provides the original context;
+refuse an unrepresentable or unprovable context, including newly widened types.
+A successful compiler check or an offered native refactor alone is insufficient
+proof. Name conflicts, unknown coverage and incomplete original typing refuse
+even with force or additional project verification disabled.
+
+Preview exposes exact UTF-16 edits without writes. CLI and library apply by
+default; MCP previews. Existing selected-project scope, freshness, worktree,
+verification, recovery, forced-dirty reporting, optional journal and undo policies
+remain unchanged. No module promotion, all-occurrence replacement, new export,
+package boundary, remote service or cross-process transaction is introduced.
+
+Rationale: retaining the entire statement expression avoids crossing unselected
+runtime evaluations. Minimal source edits keep comments and expression syntax;
+strict type/binding checks protect cases that compile but change inference.
+Reversal trigger: the owner expands supported selection or execution contexts
+with equivalent binding, typing, evaluation and recovery evidence.
+
+## Constant extraction lifecycle
+
+| Phase | Scenarios | Boundary |
+|---|---|---|
+| Entry and successful apply | LCON-001, LCON-002, LCON-003, LCON-004 | One exact expression becomes one local binding. |
+| Passive preview and alternatives | LCON-007, LCON-008 | Exact edits are observable without mutation; no persistent preview transaction exists. |
+| Invalid or illegal attempt | LCON-005, LCON-006, LCON-010 | Unsafe, invalid, captured or dirty unforced inputs refuse. |
+| Failure and interruption | LCON-009, LCON-011, LCON-012 | Stale plans and failures preserve existing recovery policy. |
+| Recorded side effect and re-entry | LCON-013 | Opt-in history records successful changed paths. |
+| Reversibility and later-edit conflict | LCON-014 | Undo restores matching output or preserves conflicting later edits. |
+| Concurrent input change | LCON-009 | The pre-apply proof rejects changed inputs; no cross-process lock is promised. |
+| Time-driven transition | N/A — no scheduled transition | Decision: DR-023 |
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -596,6 +649,8 @@ Parameter introduction rejects empty ranges and can update a supported function 
 IPAR-003, IPAR-006 and DR-021.
 Type extraction refuses empty/partial ranges and existing references without creating another alias;
 ETYP-005 and DR-022.
+Constant extraction refuses empty/partial ranges, unsupported statement owners and unavailable names;
+LCON-005, LCON-006 and DR-023.
 
 ## concern-10
 
@@ -625,6 +680,8 @@ Parameter introduction preserves the same refusal and recovery boundaries;
 IPAR-005, IPAR-006, IPAR-007, IPAR-012, IPAR-013.
 Type extraction preserves complete refusal and enabled/forced-dirty recovery boundaries;
 ETYP-005, ETYP-006, ETYP-011, ETYP-012.
+Constant extraction preserves complete refusal and enabled/forced-dirty recovery boundaries;
+LCON-005, LCON-006, LCON-011, LCON-012.
 
 ## concern-11
 
@@ -661,3 +718,4 @@ Signature changes recheck source, type, configuration, membership, resolution an
 affected physical paths before their first write; SIG-011.
 Parameter introduction rechecks the selected expression and the same complete input proof; IPAR-010.
 Type extraction rechecks source, compiler inputs, membership, resolution and physical paths; ETYP-009.
+Constant extraction rechecks the same complete source and compiler-input proof; LCON-009.

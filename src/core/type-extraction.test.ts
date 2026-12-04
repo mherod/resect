@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import type ts from "typescript";
-import { makeProject } from "../commands/__test-helpers.ts";
-import { loadProject } from "./project.ts";
+import { createExtractionAnalyzer } from "./extraction-test-helpers.ts";
 import {
 	createTypeAwareLanguageService,
 	languageServiceErrors,
@@ -9,43 +7,7 @@ import {
 import { applyTextChanges } from "./text-changes.ts";
 import { planTypeExtraction } from "./type-extraction.ts";
 
-async function analyze(
-	source: string,
-	selected: string,
-	settings: {
-		name?: string;
-		files?: Record<string, string>;
-		options?: ts.CompilerOptions;
-	} = {}
-) {
-	const fixture = await makeProject({
-		name: "type-extraction-analysis",
-		files: { "source.ts": source, ...settings.files },
-		tsconfig: "bundler",
-		outsideRepo: true,
-	});
-	const project = loadProject(fixture.path("tsconfig.json"));
-	const start = source.lastIndexOf(selected);
-	const options = { ...project.compilerOptions, ...settings.options };
-	const result = planTypeExtraction(
-		fixture.path("source.ts"),
-		source,
-		start,
-		start + selected.length,
-		settings.name ?? "Named",
-		options,
-		project.rootDir
-	);
-	return {
-		fixture,
-		project,
-		options,
-		source,
-		start,
-		result,
-		updated: applyTextChanges(source, result.changes),
-	};
-}
+const analyze = createExtractionAnalyzer(planTypeExtraction, "Named");
 
 for (const selected of [
 	"{ readonly id: string; active?: boolean }",

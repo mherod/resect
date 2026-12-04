@@ -64,6 +64,13 @@ function plan(
 
 const successes = [
 	{
+		name: "const assertions retain syntax while their value binding changes",
+		source:
+			"export {}; const /*target*/count = { value: 1 } as const; const output = count.value;",
+		expected:
+			"export {}; const amount = { value: 1 } as const; const output = amount.value;",
+	},
+	{
 		name: "documented TypeScript parameter keeps JSDoc byte-identical",
 		source:
 			"/** @param count Retain count documentation. */ export function total(/*target*/count: number) { return count; }",

@@ -322,6 +322,37 @@ this-dependent scopes and decorator metadata refuse. Do not bypass a refusal
 with force or disabled verification. MCP previews by default; CLI and library
 apply by default with the shared recovery and optional journal/undo policies.
 
+## Extract one local constant
+
+`extract-constant` takes `file`, an available constant `name`, and exact UTF-16
+half-open `start`/`end` offsets. Select a whole return value or one identifier-bound
+const/let initializer directly in a block. Review the two exact edits and
+`extractedConstant` before applying. Other occurrences remain unchanged.
+
+```json mcp-call
+{
+  "name": "extract-constant",
+  "arguments": {
+    "file": "/repo/src/total.ts",
+    "name": "subtotal",
+    "start": 46,
+    "end": 55,
+    "dryRun": true,
+    "verify": true
+  }
+}
+```
+
+These offsets select `price * 2` in
+`export function total(price: number) { return price * 2; }`. Recompute them from
+current source. The constant stays immediately before the statement in its block;
+whole-expression calls preserve receiver, order and frequency. Type and binding
+proofs must preserve the expression and its receiving binding/function.
+Partial selections, conditional/loop-header subexpressions, assignment/update or
+suspended evaluation, anonymous naming changes and unprovable typing refuse.
+Do not expand the selection or force past a refusal. CLI/library apply by default;
+MCP previews, with the existing recovery and opt-in journal/undo policy.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to

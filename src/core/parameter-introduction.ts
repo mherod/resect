@@ -1,5 +1,9 @@
 import ts from "typescript";
-import { isIdentifierName, sourceComments } from "./ast-utils.ts";
+import {
+	expressionAtRange,
+	isIdentifierName,
+	sourceComments,
+} from "./ast-utils.ts";
 import { createSourceFileFromText, parentOf } from "./source-file.ts";
 import type { TextChange } from "./text-changes.ts";
 
@@ -170,27 +174,6 @@ function constantLiteral(value: Constant): string {
 	return JSON.stringify(value);
 }
 
-function exactExpression(
-	source: ts.SourceFile,
-	start: number,
-	end: number
-): ts.Expression | undefined {
-	const visit = (node: ts.Node): ts.Expression | undefined => {
-		if (start < node.getStart(source) || end > node.getEnd()) {
-			return undefined;
-		}
-		if (
-			node.getStart(source) === start &&
-			node.getEnd() === end &&
-			ts.isExpression(node)
-		) {
-			return node;
-		}
-		return ts.forEachChild(node, visit);
-	};
-	return visit(source);
-}
-
 function containingBody(node: ts.Expression): {
 	body: ts.Block;
 	name: ts.Identifier;
@@ -252,7 +235,7 @@ export function selectParameterIntroduction(
 		throw new Error("The parameter name must be an identifier.");
 	}
 	const source = createSourceFileFromText(file, content);
-	const selected = exactExpression(source, start, end);
+	const selected = expressionAtRange(source, start, end);
 	if (!selected) {
 		throw new Error(
 			"The selection must cover exactly one complete expression."

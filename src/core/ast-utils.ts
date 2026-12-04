@@ -9,6 +9,28 @@ import ts from "typescript";
 
 export { default } from "typescript";
 
+/** Select one complete expression without expanding a UTF-16 half-open range. */
+export function expressionAtRange(
+	source: ts.SourceFile,
+	start: number,
+	end: number
+): ts.Expression | undefined {
+	const visit = (node: ts.Node): ts.Expression | undefined => {
+		if (start < node.getStart(source) || end > node.getEnd()) {
+			return undefined;
+		}
+		if (
+			node.getStart(source) === start &&
+			node.getEnd() === end &&
+			ts.isExpression(node)
+		) {
+			return node;
+		}
+		return ts.forEachChild(node, visit);
+	};
+	return visit(source);
+}
+
 /** Collect comment tokens without mistaking strings for source comments. */
 export function sourceComments(text: string): string[] {
 	const scanner = ts.createScanner(

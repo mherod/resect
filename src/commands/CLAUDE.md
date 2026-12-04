@@ -74,6 +74,7 @@ bun src/cli.ts extract-function <file> <name> --start <offset> --end <offset> [-
 bun src/cli.ts change-signature <file> --position <offset> --parameters <json> [--dry-run]
 bun src/cli.ts introduce-parameter <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts extract-type <file> <name> --start <offset> --end <offset> [--dry-run]
+bun src/cli.ts extract-constant <file> <name> --start <offset> --end <offset> [--dry-run]
 bun src/cli.ts tidy src --experimental [--json]
 ```
 
@@ -280,6 +281,12 @@ DO keep typed selection and data-flow proof in core, and compose only the chosen
 source's write through the shared module mutation executor. Include every
 compiler read and resolution probe in pre-apply validation, including dependencies
 outside project source membership. Force cannot override a semantic refusal.
+
+`extract-constant` uses the same range executor and typed-source planner as
+statement/type extraction. Keep whole-expression placement, type identity and
+binding proofs in core. Return `extractedConstant` on every surface; preserve
+CLI/library apply and MCP preview defaults. A selection never expands to other
+occurrences, an enclosing expression, another block or module scope.
 
 `change-signature` and `introduce-parameter` share `signature-mutation-plan.ts`
 for source membership, physical paths, compiler-read proofs and compact writes.

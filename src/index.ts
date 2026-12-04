@@ -154,6 +154,16 @@ export {
 	toPascalCase,
 } from "./commands/extract-component.ts";
 export type {
+	ExtractConstantExecutionContext,
+	ExtractConstantOptions,
+	ExtractConstantResult,
+} from "./commands/extract-constant.ts";
+export {
+	executeExtractConstant,
+	extractConstantCommand,
+	serializeExtractConstantOutcome,
+} from "./commands/extract-constant.ts";
+export type {
 	ExtractFunctionExecutionContext,
 	ExtractFunctionOptions,
 	ExtractFunctionResult,
@@ -322,6 +332,7 @@ export {
 // ── Commands: workspace ─────────────────────────────────────────────
 export type { WorkspaceOptions } from "./commands/workspace.ts";
 export { workspaceCommand } from "./commands/workspace.ts";
+export type { ConstantExtractionSelection } from "./core/constant-extraction.ts";
 // ── Core: dependency contracts ──────────────────────────────────────
 export { analyzeDependencyContracts } from "./core/dependency-contracts.ts";
 export type {

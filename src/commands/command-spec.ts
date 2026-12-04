@@ -57,6 +57,10 @@ import {
 	WORKSPACE_POSITIONAL_DESCRIPTORS,
 } from "./directory-descriptors.ts";
 import {
+	EXTRACT_CONSTANT_OPTIONS,
+	EXTRACT_CONSTANT_POSITIONALS,
+} from "./extract-constant-descriptors.ts";
+import {
 	EXTRACT_FUNCTION_OPTIONS,
 	EXTRACT_FUNCTION_POSITIONALS,
 } from "./extract-function-descriptors.ts";
@@ -714,6 +718,47 @@ Example:
 `,
 		mcpDescription:
 			"Extract exactly one selected inline TypeScript object, union, intersection or function type into one caller-named private alias in the same file. Requires file, available name and zero-based UTF-16 start/exclusive-end offsets. Preserves original type text/comments, optional/readonly modifiers, signatures, imports and safely captured generic identities/constraints. Refuses partial ranges, existing references, unavailable names, inaccessible or changed bindings, invalid type/declaration contexts, ambient/namespace/this-type and emitDecoratorMetadata contexts, workspace expansion and stale inputs even with force or additional verification disabled. Reports extractedType, captured typeParameters, exact edits, structured refusals, diagnostics and recovery. MCP defaults dryRun:true and verify:true; CLI/library apply. Journal and guarded undo are opt-in.",
+	},
+	{
+		name: "extract-constant",
+		usage: "<file> <name> --start <offset> --end <offset>",
+		summary: "Extract one whole expression into a same-block local constant",
+		options: EXTRACT_CONSTANT_OPTIONS,
+		positionals: EXTRACT_CONSTANT_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} extract-constant <file> <name> --start <offset> --end <offset> [options]
+
+Select one whole return value or one identifier-bound const/let initializer in a
+TypeScript block. Insert a local const immediately before that statement and
+replace only the selected occurrence, preserving expression text and bindings.
+
+Options:
+  --start <offset>  Zero-based UTF-16 start of the complete expression
+  --end <offset>    Exclusive UTF-16 end of the complete expression
+  --dry-run        Preview exact edits without writes or applied history
+  --force          Allow a dirty worktree; semantic refusals still apply
+  --journal        Record a successful apply for guarded undo
+  --verify         Enable before/after project verification (default)
+  --no-verify      Disable additional project verification
+  --json           Return the structured result
+  -p, --project    Select a project directory or tsconfig
+  --verbose        Show detailed progress
+  --workspace      Unsupported; requires one selected project
+
+Whole-expression calls retain receiver, order and execution frequency. Explicit
+contextual annotations and inferred expression, binding and function types must
+remain unchanged. Refuses partial or conditional subexpressions, loop headers,
+assignments, updates, await/yield/delete, destructuring, declaration lists,
+anonymous function/class naming changes and unprovable typing or bindings.
+No all-occurrence replacement, module promotion or export is performed.
+CLI/library apply by default; MCP previews. Force and --no-verify cannot bypass
+semantic proofs. Dirty/stale guards, recovery and opt-in journal/undo apply.
+
+Example:
+  ${CLI_NAME} extract-constant src/total.ts subtotal --start 46 --end 55 --dry-run --json
+`,
+		mcpDescription:
+			"Extract exactly one complete TypeScript return expression or identifier-bound single const/let initializer into a caller-named constant immediately before the statement in the same block. Requires file, available name and zero-based UTF-16 start/exclusive-end offsets. Preserves selected text, imported/local binding identities, whole-expression receiver/order/frequency, contextual typing and inferred expression/binding/function types. Refuses partial or conditional subexpressions, loop headers, assignments, updates, await/yield/delete, destructuring, multiple declarations, anonymous name changes, invalid or unprovable typing, dynamic scope, workspace expansion and stale inputs even with force or additional verification disabled. No all-occurrence replacement or export. Returns extractedConstant, exact edits, structured refusals, diagnostics and recovery status. MCP defaults dryRun:true and verify:true; CLI/library apply. Journal and guarded undo are opt-in.",
 	},
 	{
 		name: "change-signature",

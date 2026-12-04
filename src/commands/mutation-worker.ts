@@ -6,6 +6,7 @@ import { MUTATION_SYNTAX_BATCH_SIZE } from "../core/project-scale.ts";
 import { getRuntime } from "../runtime/index.ts";
 import { planChangeSignature } from "./change-signature-plan.ts";
 import { planConvertExport } from "./convert-export-plan.ts";
+import { planExtractConstant } from "./extract-constant-plan.ts";
 import { planExtractFunction } from "./extract-function-plan.ts";
 import { planExtractType } from "./extract-type-plan.ts";
 import { planIntroduceParameter } from "./introduce-parameter-plan.ts";
@@ -113,6 +114,8 @@ async function createJobPlan(job: MutationWorkerJob) {
 			return planExtractFunction(...job.args);
 		case "extract-type":
 			return planExtractType(...job.args);
+		case "extract-constant":
+			return planExtractConstant(...job.args);
 		case "move-declaration":
 			return planMoveDeclaration(...job.args);
 		case "move":

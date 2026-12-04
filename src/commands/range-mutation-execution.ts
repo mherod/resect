@@ -25,7 +25,7 @@ type RangePlanArgs = [
 ];
 
 /** One range selection has the same worker, refusal and journal boundary across
- * statement/type extraction and parameter introduction. */
+ * statement/type/constant extraction and parameter introduction. */
 export function createRangeMutationExecutor<
 	Result extends ModuleMutationResult,
 	Options extends RangeMutationOptions = RangeMutationOptions,

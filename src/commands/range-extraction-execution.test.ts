@@ -37,7 +37,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			source,
 		} = extraction;
 
-		test("[BDD:EFUN-002,EFUN-004,ETYP-006] real before/after verification preserves observable results", async () => {
+		test("[BDD:EFUN-002,EFUN-004,ETYP-006,LCON-003] real before/after verification preserves observable results", async () => {
 			const { fixture, project, options } = await makeExtractionFixture();
 			const result = await executeExtraction(
 				{ ...options, verify: true },
@@ -50,7 +50,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			);
 		});
 
-		test("[BDD:EFUN-013,EFUN-014,ETYP-013,ETYP-014] preview writes no history and undo rejects later edits before exact restoration", async () => {
+		test("[BDD:EFUN-013,EFUN-014,ETYP-013,ETYP-014,LCON-013,LCON-014] preview writes no history and undo rejects later edits before exact restoration", async () => {
 			const { fixture, project, options } = await makeExtractionFixture(true);
 			const preview = await executeExtraction(
 				{ ...options, dryRun: true, journal: true },
@@ -90,7 +90,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 		});
 
 		for (const git of [false, true]) {
-			test(`[BDD:EFUN-011,ETYP-011] closing verification failure restores original bytes (git=${git})`, async () => {
+			test(`[BDD:EFUN-011,ETYP-011,LCON-011] closing verification failure restores original bytes (git=${git})`, async () => {
 				const { fixture, project, options } = await makeExtractionFixture(git);
 				const result = await executeExtraction(
 					{ ...options, verify: true, journal: git },
@@ -104,7 +104,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 				expect((await readOperationJournal(fixture.dir)).entries).toEqual([]);
 			});
 
-			test(`[BDD:EFUN-011,ETYP-011] a write that fails after changing the file restores it (git=${git})`, async () => {
+			test(`[BDD:EFUN-011,ETYP-011,LCON-011] a write that fails after changing the file restores it (git=${git})`, async () => {
 				const { fixture, project, options } = await makeExtractionFixture(git);
 				let failed = false;
 				setRuntime({
@@ -137,7 +137,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 		}
 
 		for (const closing of [false, true]) {
-			test(`[BDD:EFUN-011,ETYP-011] compiler exceptions leave original bytes and no history (closing=${closing})`, async () => {
+			test(`[BDD:EFUN-011,ETYP-011,LCON-011] compiler exceptions leave original bytes and no history (closing=${closing})`, async () => {
 				const { fixture, project, options } = await makeExtractionFixture(true);
 				const failure: unknown = await executeExtraction(
 					{ ...options, verify: true, journal: true },
@@ -167,7 +167,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			});
 		}
 
-		test("[BDD:EFUN-010,EFUN-012,ETYP-010,ETYP-012] dirty execution requires force and never discards user edits on failure", async () => {
+		test("[BDD:EFUN-010,EFUN-012,ETYP-010,ETYP-012,LCON-010,LCON-012] dirty execution requires force and never discards user edits on failure", async () => {
 			const { fixture, project, options } = await makeExtractionFixture(true);
 			await Bun.write(options.file, `${source}// user source edit\n`);
 			await Bun.write(fixture.path("keep.txt"), "pending human work\n");
@@ -191,7 +191,7 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 			);
 		});
 
-		test("[BDD:EFUN-007,EFUN-009,ETYP-007,ETYP-008,ETYP-009] disposable worker preserves compact typed plans and exact preview/application parity", async () => {
+		test("[BDD:EFUN-007,EFUN-009,ETYP-007,ETYP-008,ETYP-009,LCON-007,LCON-008,LCON-009] disposable worker preserves compact typed plans and exact preview/application parity", async () => {
 			const { project, options } = await makeExtractionFixture();
 			const args: Parameters<typeof planExtraction> = [
 				options.file,
@@ -201,20 +201,16 @@ for (const extraction of RANGE_EXTRACTION_CASES) {
 				project,
 			];
 			const local = await planExtraction(...args);
-			const workerPlan = async (previewOnly: boolean) =>
-				extraction.command === "extract-type"
-					? runMutationPlanning({
-							kind: "extract-type",
-							args,
-							previewOnly,
-							compactWrites: !previewOnly,
-						})
-					: runMutationPlanning({
-							kind: "extract-function",
-							args,
-							previewOnly,
-							compactWrites: !previewOnly,
-						});
+			const workerPlan = async (previewOnly: boolean) => {
+				const job = { args, previewOnly, compactWrites: !previewOnly };
+				if (extraction.command === "extract-type") {
+					return runMutationPlanning({ ...job, kind: "extract-type" });
+				}
+				if (extraction.command === "extract-constant") {
+					return runMutationPlanning({ ...job, kind: "extract-constant" });
+				}
+				return runMutationPlanning({ ...job, kind: "extract-function" });
+			};
 			const preview = await workerPlan(true);
 			const application = await workerPlan(false);
 			expect(local.result.success).toBe(true);
