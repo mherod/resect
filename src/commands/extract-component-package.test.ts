@@ -216,6 +216,22 @@ const unsafeExports = [
 		reason: "dependency cycle",
 	},
 	{
+		name: "transitive type specifier retained by its owning project",
+		barrel: 'export { settings } from "@example/shared-progress";\n',
+		dependency:
+			'export { type CallerConfig } from "../../apps/main-web/Dashboard";\nexport const settings = {};',
+		file: "../../../../packages/shared-progress/progress.tsx",
+		source: `${BULK_ACTIONS}\nexport interface CallerConfig { enabled: boolean }\n`,
+		files: {
+			"packages/shared-progress/package.json":
+				'{"name":"@example/shared-progress"}',
+			"packages/shared-progress/tsconfig.json": config({
+				verbatimModuleSyntax: true,
+			}),
+		},
+		reason: "dependency cycle",
+	},
+	{
 		name: "generated dependency cycle back to barrel",
 		barrel: "export const existingMolecule = 10;\n",
 		dependency: `import { existingMolecule } from "${ENTRY}";
@@ -251,6 +267,7 @@ for (const fixture of unsafeExports) {
 			[CALLER]: source,
 			[BARREL]: fixture.barrel,
 			[dependency]: fixture.dependency,
+			...fixture.files,
 			...(fixture.verbatim && {
 				[`${UI}/tsconfig.json`]: config({ verbatimModuleSyntax: true }),
 			}),
