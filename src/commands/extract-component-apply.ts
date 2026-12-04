@@ -14,6 +14,7 @@ import {
 	type RollbackCheckpoint,
 } from "../core/rollback.ts";
 import { applyTextChanges, type TextChange } from "../core/text-changes.ts";
+import { runWithWorkspaceTypecheckGuard } from "../core/verify.ts";
 import { getRuntime } from "../runtime/index.ts";
 import {
 	type FreeVariableReport,
@@ -23,6 +24,10 @@ import {
 	type UnliftableHook,
 } from "./extract-component-analyze.ts";
 import type { ExtractComponentOptions } from "./extract-component-locate.ts";
+import {
+	planComponentPackageExport,
+	resolveComponentPackage,
+} from "./extract-component-package.ts";
 import { collectPropTypeSymbols } from "./extract-component-type-imports.ts";
 
 /** Names derived deterministically from the destination module's basename. */
@@ -337,8 +342,9 @@ export interface ExtractComponentApplyResult {
 	componentName: string;
 	/** Absolute destination path of the generated module. */
 	newFile: string;
-	/** Relative specifier inserted into the original file's import. */
+	/** Specifier inserted into the original file's import. */
 	importSpecifier: string;
+	verificationProjects?: string[];
 	/** The `<NewComponent … />` element that replaced the extracted span. */
 	callSite: string;
 	/** Planned writes — populated even on dry-run / conflict so callers can preview. */
@@ -435,6 +441,7 @@ export function planExtractComponentWrites(params: {
 	originalFile: string;
 	newFile: string;
 	destinationExists?: boolean;
+	publicImportSpecifier?: string;
 }): {
 	writes: ExtractComponentWrite[];
 	importSpecifier: string;
@@ -448,12 +455,15 @@ export function planExtractComponentWrites(params: {
 		? `Call-site conflict: "${componentName}" is already declared or imported in ${path.basename(originalFile)}.`
 		: null;
 
-	const importSpecifier = calculateRelativeSpecifier(originalFile, newFile);
+	const importSpecifier =
+		params.publicImportSpecifier ??
+		calculateRelativeSpecifier(originalFile, newFile);
 	const callSite = buildJsxCallSite(componentName, props);
 	const importStatement = `import { ${componentName} } from "${importSpecifier}";`;
 
 	const importDecls = sourceFile.statements.filter(ts.isImportDeclaration);
-	const lastImport = importDecls.at(-1);
+	const lastImport =
+		importDecls.at(-1) ?? componentDirectives(sourceFile).at(-1)?.parent;
 	const importChange: TextChange = lastImport
 		? {
 				start: lastImport.getEnd(),
@@ -487,6 +497,60 @@ export function planExtractComponentWrites(params: {
 	};
 }
 
+function componentDirectives(source: ts.SourceFile) {
+	const directives: ts.StringLiteral[] = [];
+	for (const statement of source.statements) {
+		if (
+			!(
+				ts.isExpressionStatement(statement) &&
+				ts.isStringLiteral(statement.expression)
+			)
+		) {
+			break;
+		}
+		directives.push(statement.expression);
+	}
+	return directives;
+}
+
+export function planPreparedComponent(
+	prepared: PreparedExtractComponent,
+	newFile: string,
+	destinationExists: boolean
+) {
+	const { sourceFile, jsxNode, absolutePath, project } = prepared;
+	const target = path.resolve(newFile);
+	const destination = resolveComponentPackage(absolutePath, target, project);
+	const codegen = buildPreparedComponentModule(prepared, newFile);
+	if (
+		destination &&
+		componentDirectives(sourceFile).some(({ text }) => text === "use client")
+	) {
+		codegen.moduleText = `"use client";\n\n${codegen.moduleText}`;
+	}
+	const plan = planExtractComponentWrites({
+		sourceFile,
+		jsxNode,
+		codegen,
+		originalFile: absolutePath,
+		newFile: target,
+		destinationExists,
+		publicImportSpecifier: destination?.importSpecifier,
+	});
+	if (destination) {
+		plan.writes.push(
+			planComponentPackageExport(
+				destination,
+				target,
+				codegen,
+				absolutePath,
+				project
+			)
+		);
+	}
+	return { plan, codegen, destination };
+}
+
 /**
  * Apply an extraction end-to-end: locate + classify + codegen, then write the
  * new module and rewrite the original call site, guarded by the dirty-worktree
@@ -516,8 +580,7 @@ export async function executePreparedExtractComponent(
 ): Promise<ExtractComponentApplyResult> {
 	const dryRun = options.dryRun ?? false;
 	const force = options.force ?? false;
-	const { absolutePath, project, sourceFile, jsxNode, classification } =
-		prepared;
+	const { absolutePath, project, classification } = prepared;
 	const newFileAbs = path.resolve(options.newFile);
 	const { componentName } = componentNamesFromNewFile(options.newFile);
 
@@ -548,17 +611,13 @@ export async function executePreparedExtractComponent(
 		};
 	}
 
-	const codegen = buildPreparedComponentModule(prepared, options.newFile);
 	const rt = getRuntime();
 	const destinationExists = await rt.fs.exists(newFileAbs);
-	const plan = planExtractComponentWrites({
-		sourceFile,
-		jsxNode,
-		codegen,
-		originalFile: absolutePath,
-		newFile: newFileAbs,
-		destinationExists,
-	});
+	const { plan, destination } = planPreparedComponent(
+		prepared,
+		options.newFile,
+		destinationExists
+	);
 
 	let conflict = plan.conflict;
 	if (!(conflict || force) && destinationExists) {
@@ -584,6 +643,12 @@ export async function executePreparedExtractComponent(
 		importSpecifier: plan.importSpecifier,
 		callSite: plan.callSite,
 		writes: plan.writes,
+		...(destination && {
+			verificationProjects: [
+				project.tsconfigPath,
+				destination.project.tsconfigPath,
+			],
+		}),
 	};
 
 	if (dryRun) {
@@ -594,13 +659,15 @@ export async function executePreparedExtractComponent(
 		force,
 		dryRun,
 	});
-	if (guard.blocked) {
+	if (guard.blocked || (destination && !guard.rollbackEnabled)) {
 		return {
 			...planned,
 			success: false,
 			modifiedFiles: [],
 			errors: [
-				"Error: working tree has uncommitted changes. Commit or stash your changes first, or rerun with --force to proceed anyway.",
+				destination
+					? "Cross-package extraction requires a clean worktree so verification can roll back all writes."
+					: "Error: working tree has uncommitted changes. Commit or stash your changes first, or rerun with --force to proceed anyway.",
 			],
 		};
 	}
@@ -640,7 +707,17 @@ export async function executePreparedExtractComponent(
 			},
 			verify: "rollback",
 		},
-		{ checkRollbackSafeWorktree: async () => Promise.resolve(guard) }
+		{
+			checkRollbackSafeWorktree: async () => Promise.resolve(guard),
+			...(destination && {
+				runWithTypecheckGuard: async (_project, apply, verifyOptions) =>
+					runWithWorkspaceTypecheckGuard(
+						[project, destination.project],
+						apply,
+						verifyOptions
+					),
+			}),
+		}
 	);
 
 	const delta = outcome.delta;

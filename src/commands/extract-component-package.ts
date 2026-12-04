@@ -1,0 +1,304 @@
+import { readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { isWithinPath } from "../core/path-utils.ts";
+import { createProgram } from "../core/project.ts";
+import { resolveProjectContext } from "../core/project-context.ts";
+import { calculateRelativeSpecifier } from "../core/resolver.ts";
+import { getDeclarationModuleSpecifier } from "../core/scanner.ts";
+import type { ProjectConfig } from "../types.ts";
+import type {
+	ComponentCodegenResult,
+	ExtractComponentWrite,
+} from "./extract-component-apply.ts";
+
+function packageManifest(file: string): string | undefined {
+	return ts.findConfigFile(
+		path.dirname(file),
+		(candidate) => ts.sys.fileExists(candidate),
+		"package.json"
+	);
+}
+
+export interface PackageExtraction {
+	importSpecifier: string;
+	project: ProjectConfig;
+	sourceManifest?: string;
+	barrel: string;
+}
+
+function isTypeOnlyModuleEdge(statement: ts.Statement): boolean {
+	if (ts.isImportDeclaration(statement)) {
+		return statement.importClause?.isTypeOnly === true;
+	}
+	return (
+		(ts.isExportDeclaration(statement) ||
+			ts.isImportEqualsDeclaration(statement)) &&
+		statement.isTypeOnly
+	);
+}
+
+function reachesRuntimeDependency(
+	entrypoints: ts.SourceFile[],
+	targets: ReadonlySet<string>,
+	checker: ts.TypeChecker
+): boolean {
+	const pending = [...entrypoints];
+	const visited = new Set<ts.SourceFile>();
+	for (const file of pending) {
+		if (visited.has(file)) {
+			continue;
+		}
+		visited.add(file);
+		if (targets.has(realpathSync(file.fileName))) {
+			return true;
+		}
+		for (const statement of file.statements) {
+			if (isTypeOnlyModuleEdge(statement)) {
+				continue;
+			}
+			const specifier = getDeclarationModuleSpecifier(statement);
+			if (!specifier) {
+				continue;
+			}
+			const dependency = checker
+				.getSymbolAtLocation(specifier)
+				?.declarations?.find(ts.isSourceFile);
+			if (dependency && !dependency.isDeclarationFile) {
+				pending.push(dependency);
+			}
+		}
+	}
+	return false;
+}
+
+function checkComponentBarrel(
+	context: PackageExtraction,
+	componentName: string,
+	source: string,
+	runtimeImports: string[]
+): void {
+	const program = createProgram(context.project, [
+		context.barrel,
+		...runtimeImports,
+	]);
+	const barrel = program.getSourceFile(context.barrel);
+	if (!barrel) {
+		throw new Error(`Cannot inspect destination barrel ${context.barrel}.`);
+	}
+	const checker = program.getTypeChecker();
+	const module = checker.getSymbolAtLocation(barrel);
+	const exports = module ? checker.getExportsOfModule(module) : [];
+	if (exports.some((symbol) => symbol.name === componentName)) {
+		throw new Error(
+			`Destination barrel ${context.importSpecifier} already exports ${componentName}.`
+		);
+	}
+	const caller = realpathSync(source);
+	if (reachesRuntimeDependency([barrel], new Set([caller]), checker)) {
+		throw new Error(
+			`Importing ${context.importSpecifier} from ${source} would introduce a dependency cycle: the barrel already depends on the caller.`
+		);
+	}
+	const importedModules = runtimeImports.flatMap(
+		(file) => program.getSourceFile(file) ?? []
+	);
+	if (
+		reachesRuntimeDependency(
+			importedModules,
+			new Set([caller, realpathSync(context.barrel)]),
+			checker
+		)
+	) {
+		throw new Error(
+			`Publishing ${componentName} would introduce a dependency cycle: a generated import depends on the caller or ${context.importSpecifier}.`
+		);
+	}
+}
+
+export function resolveComponentPackage(
+	source: string,
+	target: string,
+	sourceProject: ProjectConfig
+): PackageExtraction | undefined {
+	const sourceManifest = packageManifest(source);
+	const targetManifest = packageManifest(target);
+	if (sourceManifest === targetManifest || !targetManifest) {
+		return;
+	}
+	const directory = path.dirname(targetManifest);
+	const manifest: { name?: string; exports?: Record<string, unknown> } =
+		JSON.parse(readFileSync(targetManifest, "utf8"));
+	const project = resolveProjectContext({
+		searchPath: path.dirname(target),
+		targetFile: target,
+	})?.project;
+	if (
+		!(project && isWithinPath(directory, project.tsconfigPath)) ||
+		project.tsconfigPath === sourceProject.tsconfigPath
+	) {
+		throw new Error(
+			"Component extraction requires a separate destination package tsconfig."
+		);
+	}
+	const candidates = Object.entries(manifest.exports ?? {})
+		.flatMap(([key, value]) => {
+			if (
+				(key !== "." && !key.startsWith("./")) ||
+				key.includes("*") ||
+				typeof value !== "string" ||
+				!value.startsWith("./")
+			) {
+				return [];
+			}
+			const barrel = path.resolve(directory, value);
+			if (
+				!(
+					isWithinPath(directory, barrel) &&
+					isWithinPath(path.dirname(barrel), target) &&
+					/^index\.[cm]?tsx?$/.test(path.basename(barrel)) &&
+					ts.sys.fileExists(barrel)
+				)
+			) {
+				return [];
+			}
+			return [{ key, barrel }];
+		})
+		.sort((a, b) => b.barrel.length - a.barrel.length);
+	const selected = candidates[0];
+	if (
+		!(manifest.name && selected) ||
+		candidates[1]?.barrel.length === selected.barrel.length
+	) {
+		throw new Error(
+			"Component extraction requires an unambiguous existing destination package export barrel."
+		);
+	}
+	if (
+		!(
+			sourceProject.files.includes(source) &&
+			project.files.includes(selected.barrel)
+		) ||
+		selected.barrel === target
+	) {
+		throw new Error(
+			"Cross-package extraction requires the source file and a separate destination barrel to be included by their respective tsconfigs."
+		);
+	}
+	const importSpecifier =
+		selected.key === "."
+			? manifest.name
+			: `${manifest.name}/${selected.key.slice(2)}`;
+	const resolved = ts.resolveModuleName(
+		importSpecifier,
+		source,
+		sourceProject.compilerOptions,
+		ts.sys
+	).resolvedModule;
+	if (
+		!resolved ||
+		realpathSync(resolved.resolvedFileName) !== realpathSync(selected.barrel)
+	) {
+		throw new Error(
+			`The source project cannot resolve ${importSpecifier} to ${selected.barrel}.`
+		);
+	}
+	return {
+		importSpecifier,
+		project,
+		barrel: selected.barrel,
+		sourceManifest: sourceManifest && realpathSync(sourceManifest),
+	};
+}
+
+function resolveGeneratedRuntimeImports(
+	context: PackageExtraction,
+	target: string,
+	codegen: ComponentCodegenResult,
+	source: string,
+	sourceProject: ProjectConfig
+): string[] {
+	const generated = ts.createSourceFile(
+		target,
+		codegen.moduleText,
+		ts.ScriptTarget.Latest,
+		true
+	);
+	const runtimeImports: string[] = [];
+	for (const statement of generated.statements) {
+		if (
+			!(
+				ts.isImportDeclaration(statement) &&
+				ts.isStringLiteral(statement.moduleSpecifier)
+			)
+		) {
+			continue;
+		}
+		const specifier = statement.moduleSpecifier.text;
+		const resolved = ts.resolveModuleName(
+			specifier,
+			target,
+			context.project.compilerOptions,
+			ts.sys
+		).resolvedModule;
+		if (!resolved) {
+			throw new Error(
+				`Destination project cannot resolve extracted dependency ${specifier}.`
+			);
+		}
+		const file = realpathSync(resolved.resolvedFileName);
+		const owner = packageManifest(file);
+		if (
+			file === realpathSync(context.barrel) ||
+			(context.sourceManifest &&
+				owner &&
+				realpathSync(owner) === context.sourceManifest)
+		) {
+			throw new Error(
+				`Extracted dependency ${specifier} would introduce a dependency back into the source package or destination barrel.`
+			);
+		}
+		if (!specifier.startsWith(".")) {
+			const original = ts.resolveModuleName(
+				specifier,
+				source,
+				sourceProject.compilerOptions,
+				ts.sys
+			).resolvedModule;
+			if (!original || realpathSync(original.resolvedFileName) !== file) {
+				throw new Error(
+					`Extracted dependency ${specifier} resolves differently in the destination project.`
+				);
+			}
+		}
+		if (!isTypeOnlyModuleEdge(statement)) {
+			runtimeImports.push(resolved.resolvedFileName);
+		}
+	}
+	return runtimeImports;
+}
+
+export function planComponentPackageExport(
+	context: PackageExtraction,
+	target: string,
+	codegen: ComponentCodegenResult,
+	source: string,
+	sourceProject: ProjectConfig
+): ExtractComponentWrite {
+	const runtimeImports = resolveGeneratedRuntimeImports(
+		context,
+		target,
+		codegen,
+		source,
+		sourceProject
+	);
+	checkComponentBarrel(context, codegen.componentName, source, runtimeImports);
+	const original = readFileSync(context.barrel, "utf8");
+	const specifier = calculateRelativeSpecifier(context.barrel, target);
+	const separator = original.length > 0 && !original.endsWith("\n") ? "\n" : "";
+	return {
+		file: context.barrel,
+		kind: "modify",
+		content: `${original}${separator}export { ${codegen.componentName} } from ${JSON.stringify(specifier)};\n`,
+	};
+}
