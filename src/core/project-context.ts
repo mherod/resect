@@ -180,7 +180,7 @@ function createSetupRequest(
 	options: GraphBuildOptions,
 	dependencies: Partial<ProjectContextDependencies>
 ) {
-	const graphOptions = {
+	const graphOptions: GraphBuildOptions = {
 		onProgress: options.onProgress,
 		retainProgram: options.retainProgram,
 	};
@@ -198,6 +198,7 @@ function createSetupRequest(
 	};
 	return {
 		loader,
+		graphOptions,
 		discoverWorkspace: dependencies.discoverWorkspace ?? discoverWorkspace,
 		graph,
 		async graphs(tsconfigPath: string): Promise<ProjectGraphResult[]> {
@@ -279,6 +280,15 @@ async function assembleProjectContext(
 		policy && policy.mode !== "project-configs"
 			? await request.discoverWorkspace(policy.start)
 			: null;
+	if (workspace && options.mergeWorkspaceGraphs) {
+		const packageRoots = new Map(
+			workspace.packages.map((pkg) => [pkg.name, pkg.path])
+		);
+		if (workspace.rootPackage?.name) {
+			packageRoots.set(workspace.rootPackage.name, workspace.root);
+		}
+		request.graphOptions.workspacePackageRoots = packageRoots;
+	}
 	let graphs = await buildBaseGraphs(options, request);
 	let graph: DependencyGraph | undefined;
 	if (options.mergeGraph && options.graph !== "none") {
