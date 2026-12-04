@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "d538091ba5e622387843be82a3fa08479de8895b31795a61745f7e1713801d62",
-  "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
-  "generatedAt": "2026-12-04T03:03:04Z",
+  "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
+  "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
+  "generatedAt": "2026-12-04T04:58:59Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,42 +14,43 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-014",
+      "receiptId": "STRUCT-20261204-015",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "d538091ba5e622387843be82a3fa08479de8895b31795a61745f7e1713801d62",
-      "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
-      "generatedAt": "2026-12-04T03:03:04Z",
+      "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
+      "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
+      "generatedAt": "2026-12-04T04:58:59Z",
       "counts": {
-        "checked": 218,
+        "checked": 234,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 validates 218 scenarios and 852 clauses; canonical and paired status validation are repeated after generation.",
-        "All 204 pre-existing scenario blocks are byte-identical. LCON-001 through LCON-014, SRC-051 and DR-023 add only accepted issue 292 behavior; the four-scenario critical path is unchanged.",
-        "The receipt table uses the new structural and document-quality identities. Historical migration and focused implementation audit artifacts remain unchanged."
+        "Installed validate-bdd 2.0.0 and canonical assertion validate 234 scenarios and 916 clauses; paired status validation is repeated after generation.",
+        "All 218 prior scenario blocks are byte-identical. DDEL-001 through DDEL-016, SRC-052 and DR-024 add only accepted issue 294 behavior; the four-scenario critical path is unchanged.",
+        "The document date and receipt table are synchronized with this reconciliation. Historical migration and focused implementation audit artifacts remain unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-014",
+      "receiptId": "QUALITY-20261204-015",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "d538091ba5e622387843be82a3fa08479de8895b31795a61745f7e1713801d62",
-      "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
-      "generatedAt": "2026-12-04T03:03:04Z",
+      "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
+      "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
+      "generatedAt": "2026-12-04T04:58:59Z",
       "counts": {
-        "checked": 218,
+        "checked": 234,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Issue 292's complete body and zero comments, the parent priority order and the owner's implementation instruction ground this bounded local-constant slice. The accepted source requires one exact selected expression, one local binding, preserved evaluation and typing, and the existing mutation contract.",
-        "Independent manual review confirms one observable extraction or refusal per scenario, exact Refactor Consumer membership, stable source locators and metadata ordering. Invalid and empty selections, execution boundaries, capture, direct attempts, preview, surfaces, freshness, dirty worktrees, failure, forced-dirty behavior, journal and undo are covered.",
-        "DR-023 bounds placement to a whole return value or single const/let identifier initializer directly inside a block. It preserves original initializer text, scope, evaluation frequency and contextual typing; unprovable cases refuse. No account, privilege, remote service, telemetry or cross-process lock is added.",
-        "All fourteen new scenarios contain four clauses. Existing actors, decisions, scenarios and the critical path are preserved. Lifecycle and cross-cutting references cover the new boundaries; the measured priority-skew warning is explicitly accepted.",
-        "This targeted quality review reuses prior evidence only for unchanged text. It is distinct from automated structural validation and is not a whole-document implementation audit."
+        "Issue 294's complete owner-authored body, zero comments, parent priority order and the owner's implementation instruction ground this bounded private-declaration deletion slice.",
+        "Independent manual review confirms one observable deletion or refusal per scenario, exact Refactor Consumer membership, stable source locators and metadata ordering. Explicit selection, remaining references, public and dispatched entrypoints, unsupported forms, comments, complete proof, preview, surfaces, freshness, worktree, recovery, history and undo are covered.",
+        "DR-024 selects one name position in a single private top-level function/type/interface. Self-references wholly removed with the target do not remain; references in other declarations block. Ambiguous forms, dynamic scope, incomplete typing or coverage and unknown entrypoint traces refuse even with force.",
+        "All sixteen additions have four clauses with one observation or transaction boundary. Existing scenarios, actors and decisions are preserved. Lifecycle and cross-cutting references cover the new boundaries; the measured 66.2 percent P1 skew is explicitly accepted.",
+        "DDEL-015 explicitly requires force to undo while unrelated worktree edits exist, matching the established undo guard. Default undo still refuses unrelated edits and later changes to the recorded output; no existing recovery policy is widened.",
+        "No bulk cleanup, public de-export, file deletion, new privilege, account, remote service, telemetry or cross-process lock is introduced. Prior quality evidence is reused only for unchanged text; this review is distinct from automated structure validation and is not a whole-document implementation audit."
       ]
     },
     "implementation": {
@@ -57,44 +58,44 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "d538091ba5e622387843be82a3fa08479de8895b31795a61745f7e1713801d62",
-      "sourceCommit": "bdfbb7b5ab1d506a38520193d44ec57b439634e4",
-      "generatedAt": "2026-12-04T03:03:04Z",
+      "requirementsSha256": "4415849582c3ff159e13e98dee3579f2ce67c9cf534b90047288359c4cb60578",
+      "sourceCommit": "3153d7c31a25957d7bfb66cfe195c29fc2b3ffea",
+      "generatedAt": "2026-12-04T04:58:59Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. The source baseline has no extract-constant command or selected-expression constant handler. New LCON scenarios remain MISSING until implementation evidence is audited.",
-        "Existing Fidelity metadata remains historical and source-qualified. Passing code tests or delivery does not substitute for clause-level implementation review.",
-        "Historical migration, lexical, propagation and conversion evidence retains its original revisions and hashes. Coverage metrics describe metadata, not a fresh full audit."
+        "No whole-document implementation audit is claimed. The audited source baseline has no delete-declaration command or explicit private-declaration deletion handler; the direct command attempt exits with Unknown command. DDEL scenarios remain MISSING pending implementation evidence.",
+        "Existing Fidelity metadata remains historical and source-qualified. Passing delivery tests do not substitute for clause-level implementation review.",
+        "Historical migration, lexical, propagation and conversion evidence retains its original revisions and hashes. Coverage metrics summarize metadata, not a fresh full implementation audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 218,
+    "totalScenarios": 234,
     "byDelivery": {
-      "V1": 218,
+      "V1": 234,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 218,
+      "DECIDED": 234,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 144,
-      "P2": 70,
+      "P1": 155,
+      "P2": 75,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 144,
-        "P2": 70,
+        "P1": 155,
+        "P2": 75,
         "P3": 0
       },
       "V2": {
@@ -119,14 +120,14 @@
     "byFidelity": {
       "VERIFIED": 127,
       "DRIFTED": 0,
-      "MISSING": 91,
+      "MISSING": 107,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 218,
+        "eligible": 234,
         "verified": 127,
-        "percentage": 58.3
+        "percentage": 54.3
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -167,8 +168,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 197,
-      "percentageBeforeFirstScenario": 8.2,
+      "linesBeforeFirstScenario": 200,
+      "percentageBeforeFirstScenario": 7.8,
       "warning": false,
       "disposition": null
     },
@@ -176,11 +177,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 144,
-        "total": 218,
-        "percentage": 66.1,
+        "count": 155,
+        "total": 234,
+        "percentage": 66.2,
         "warning": true,
-        "disposition": "Existing accepted priorities remain unchanged. Local constant extraction adds P2 functionality and P1 evaluation, typing, binding and mutation safety; lowering safety contracts to balance the distribution would misstate product risk."
+        "disposition": "Existing accepted priorities remain unchanged. Explicit deletion adds P2 functionality and P1 reference, public-entrypoint, coverage and recovery safeguards; lowering these safety contracts solely to balance the distribution would misstate product risk."
       }
     ]
   },

@@ -22,6 +22,10 @@ import {
 	CONVERT_EXPORT_POSITIONALS,
 } from "../commands/convert-export-descriptors.ts";
 import {
+	DELETE_DECLARATION_OPTIONS,
+	DELETE_DECLARATION_POSITIONALS,
+} from "../commands/delete-declaration-descriptors.ts";
+import {
 	EXTRACT_CONSTANT_OPTIONS,
 	EXTRACT_CONSTANT_POSITIONALS,
 } from "../commands/extract-constant-descriptors.ts";
@@ -56,6 +60,7 @@ import {
 	aliasTool,
 	changeSignatureTool,
 	convertExportTool,
+	deleteDeclarationTool,
 	extractCommonTool,
 	extractConstantTool,
 	extractFunctionTool,
@@ -424,6 +429,44 @@ export function registerMutationTools(server: McpServer): void {
 					verify: verify ?? defaults.verify ?? true,
 					verbose: verbose ?? false,
 					workspace,
+				});
+			})
+	);
+
+	server.registerTool(
+		"delete-declaration",
+		{
+			description: mcpDescription("delete-declaration"),
+			inputSchema: {
+				...toZodShape(DELETE_DECLARATION_POSITIONALS),
+				...toZodShape(DELETE_DECLARATION_OPTIONS),
+			},
+		},
+		async ({
+			file,
+			position,
+			entrypointGlobs,
+			project,
+			dryRun,
+			force,
+			journal,
+			verify,
+			verbose,
+			workspace,
+		}) =>
+			withErrorHandling(async () => {
+				const defaults = await mcpConfig("delete-declaration");
+				return deleteDeclarationTool({
+					file,
+					position,
+					entrypointGlobs,
+					project,
+					workspace,
+					dryRun: dryRun ?? true,
+					force: force ?? false,
+					journal: journal ?? false,
+					verify: verify ?? defaults.verify ?? true,
+					verbose: verbose ?? false,
 				});
 			})
 	);

@@ -353,6 +353,25 @@ suspended evaluation, anonymous naming changes and unprovable typing refuse.
 Do not expand the selection or force past a refusal. CLI/library apply by default;
 MCP previews, with the existing recovery and opt-in journal/undo policy.
 
+## Explicit private declaration deletion
+
+Use `delete-declaration` only when the user has requested removal of an explicit
+private top-level function, type alias or interface. Supply its `file` and
+zero-based UTF-16 name `position`; `entrypointGlobs` is an optional array of
+additional protected patterns. Inspect `selectedDeclaration.removedText`, exact
+edits, `coverage`, `references` and `protection` before applying.
+
+Self references inside the removed declaration disappear. Any remaining value,
+type or documentation reference blocks deletion. Exported bindings and package,
+binary, framework and custom entrypoints are protected. Out-of-project binary
+shims, incomplete source/typing proof, scripts, ambient/merged/nested declarations,
+classes, variables and whole-file removal refuse. Keep imports and unrelated
+comments. This does not infer bulk targets from `unused` advice.
+
+CLI/library apply by default; MCP previews. Use `journal: true` for optional
+history and guarded undo. Neither `force` nor disabled additional verification
+bypasses the mandatory proof. Recheck the plan after a source or manifest change.
+
 ## Barrel inlining
 
 `inline` requires a pure re-export barrel and rewrites eligible importers to

@@ -1,7 +1,7 @@
 import ts from "typescript";
 
-/** Local extraction must also preserve declaration emit when it is enabled. */
-export function extractionDeclarationErrors(
+/** Typed source transformations must preserve declaration emit when enabled. */
+export function typedSourceDeclarationErrors(
 	program: ts.Program,
 	source: ts.SourceFile,
 	options: ts.CompilerOptions

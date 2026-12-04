@@ -1,6 +1,8 @@
+import path from "node:path";
 import ts from "typescript";
 import type { ExportInfo } from "../types/analysis.ts";
 import type { ModuleReference, ReferenceType } from "../types/graph.ts";
+import type { ProjectConfig } from "../types.ts";
 import {
 	type EntrypointGlobs,
 	isConventionEntrypointFile,
@@ -10,12 +12,14 @@ import { findAllReferences } from "./graph.ts";
 import {
 	discoverPackageEntrypoints,
 	findPackagePublicApiExports,
+	type PackageEntrypointDiscovery,
 	packageEntrypointTraceReasons,
 	resolveBinReachabilityRoots,
 } from "./package-entrypoints.ts";
 import { reachableNodes } from "./reachability.ts";
 import { normalizePath } from "./resolver.ts";
 import { scanExports } from "./scanner.ts";
+import { hashPlannedContent } from "./text-changes.ts";
 
 const ALL_BINDINGS = "__all__";
 const RE_EXPORT_TYPES = new Set<ReferenceType>([
@@ -96,6 +100,89 @@ export interface EvaluateExportLivenessOptions {
 	includeWorkspacePackages?: boolean;
 }
 
+export interface DeclarationEntrypointProof {
+	file: string;
+	entrypointGlobs?: readonly string[];
+	fingerprint: string;
+}
+
+export interface DeclarationEntrypointProtection {
+	packageEntrypoint: boolean;
+	packageBinEntrypoint: boolean;
+	conventionEntrypoint: boolean;
+	traceReasons: string[];
+	proof: DeclarationEntrypointProof;
+}
+
+function entrypointProtection(
+	file: string,
+	discovery: PackageEntrypointDiscovery,
+	graph: DependencyGraph,
+	binRoots: ReadonlySet<string>,
+	entrypointGlobs?: EntrypointGlobs
+) {
+	return {
+		packageEntrypoint: discovery.files.has(file),
+		packageBinEntrypoint: binRoots.has(file),
+		conventionEntrypoint: isConventionEntrypointFile(file, entrypointGlobs),
+		traceReasons: packageEntrypointTraceReasons(file, discovery, graph),
+	};
+}
+
+/** Private deletion protects entrypoint files, including their private internals.
+ * Membership supplies plain source coverage for package/output interpretation;
+ * the mutation inventory separately owns complete reference/resolution proof. */
+export async function evaluateDeclarationEntrypoints(
+	file: string,
+	project: ProjectConfig,
+	entrypointGlobs?: readonly string[]
+): Promise<DeclarationEntrypointProtection> {
+	const files = project.files.map(normalizePath);
+	const compilerOptions = {
+		...project.compilerOptions,
+		configFilePath: project.tsconfigPath,
+	};
+	const graph: DependencyGraph = {
+		imports: new Map(files.map((source) => [source, []])),
+		importedBy: new Map(),
+		barrelFiles: new Set(),
+		barrelReExports: new Map(),
+		skippedFiles: [],
+		compilerOptions,
+		sourceMetadata: new Map(
+			files.map((source) => [source, { exports: [], compilerOptions }])
+		),
+	};
+	const discovery = await discoverPackageEntrypoints(path.dirname(file), {
+		graph,
+	});
+	const roots = resolveBinReachabilityRoots(discovery, graph);
+	const protection = entrypointProtection(
+		file,
+		discovery,
+		graph,
+		roots,
+		entrypointGlobs
+	);
+	for (const bin of discovery.binFiles) {
+		if (!graph.imports.has(bin)) {
+			protection.traceReasons.push(
+				`Binary entrypoint ${bin} is outside the selected source coverage.`
+			);
+		}
+	}
+	const fingerprint = hashPlannedContent(
+		JSON.stringify({
+			files: [...discovery.files].sort(),
+			bins: [...discovery.binFiles].sort(),
+			roots: [...roots].sort(),
+			unresolved: discovery.unresolved,
+			protection,
+		})
+	);
+	return { ...protection, proof: { file, entrypointGlobs, fingerprint } };
+}
+
 /**
  * Construct export-liveness evidence for one or many already-parsed files.
  *
@@ -138,15 +225,15 @@ export async function evaluateExportLiveness(
 			"exports" in candidate
 				? candidate.exports
 				: scanExports(candidate.sourceFile);
-		const conventionEntrypoint = isConventionEntrypointFile(
-			file,
-			entrypointGlobs
-		);
-		const publicApiTraceReasons = packageEntrypointTraceReasons(
+		const protection = entrypointProtection(
 			file,
 			packageEntrypoints,
-			graph
+			graph,
+			binRoots,
+			entrypointGlobs
 		);
+		const { conventionEntrypoint, traceReasons: publicApiTraceReasons } =
+			protection;
 		const publicApiTraceIncomplete = publicApiTraceReasons.length > 0;
 		const filePublicApiExports = findPackagePublicApiExports(
 			file,
@@ -217,7 +304,7 @@ export async function evaluateExportLiveness(
 				filePublicApiExports.length === 0 &&
 				hasNoExternalUsage(file, exports, graph),
 			externalUsageAssumed,
-			packageBinEntrypoint: binRoots.has(file),
+			packageBinEntrypoint: protection.packageBinEntrypoint,
 			conventionEntrypoint,
 		});
 	}

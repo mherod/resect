@@ -4,6 +4,7 @@ import type { ProjectConfig } from "../types.ts";
 import { isAnalysisWorkerContext } from "./analysis-context.ts";
 import { hasModifier } from "./ast-utils.ts";
 import { TS_JS_EXTENSIONS } from "./constants.ts";
+import type { DeclarationEntrypointProof } from "./export-liveness.ts";
 import {
 	type FileSystemProof,
 	observeFileSystem,
@@ -104,11 +105,33 @@ export interface ModuleMutationScope {
 	compilerContext?: CompilerContextProof;
 	createdSources?: string[];
 	plannedResolutions?: ModuleMutationResolution[];
+	declarationEntrypoints?: DeclarationEntrypointProof;
 }
 
 export interface ModuleMutationInput {
 	file: string;
 	expectedHash: string;
+}
+
+/** Merge compiler reads with the source inventory without accepting mixed snapshots. */
+export function mergeModuleMutationInputs(
+	inputs: ModuleMutationInput[],
+	typedInputs: ModuleMutationInput[],
+	operation: string
+): ModuleMutationInput[] | ModuleMutationRefusal {
+	const merged = new Map(inputs.map((input) => [input.file, input]));
+	for (const input of typedInputs) {
+		const previous = merged.get(input.file);
+		if (previous && previous.expectedHash !== input.expectedHash) {
+			return {
+				file: input.file,
+				code: "StaleSource",
+				message: `A typed dependency changed during ${operation} planning.`,
+			};
+		}
+		merged.set(input.file, input);
+	}
+	return [...merged.values()];
 }
 
 /** Explicit static consumers need one known public identity for each named binding. */
@@ -223,6 +246,30 @@ export async function validateModuleMutationInputs(
 			scope.tsconfigPath,
 			`Project configuration changed after planning: ${error instanceof Error ? error.message : String(error)}`
 		);
+	}
+	if (scope.declarationEntrypoints) {
+		try {
+			const { evaluateDeclarationEntrypoints } = await import(
+				"./export-liveness.ts"
+			);
+			const expected = scope.declarationEntrypoints;
+			const actual = await evaluateDeclarationEntrypoints(
+				expected.file,
+				current,
+				expected.entrypointGlobs
+			);
+			if (actual.proof.fingerprint !== expected.fingerprint) {
+				return stale(
+					expected.file,
+					"Entrypoint protection changed after deletion planning."
+				);
+			}
+		} catch (error) {
+			return stale(
+				scope.tsconfigPath,
+				`Entrypoint proof is unavailable: ${error instanceof Error ? error.message : String(error)}`
+			);
+		}
 	}
 	const contexts = [
 		{ probes: scope.resolutions, context: createResolutionContext(current) },

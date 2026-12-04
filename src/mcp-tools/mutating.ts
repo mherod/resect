@@ -37,6 +37,10 @@ import {
 	executeConvertExport,
 	serializeConvertExportOutcome,
 } from "../commands/convert-export.ts";
+import {
+	executeDeleteDeclaration,
+	serializeDeleteDeclarationOutcome,
+} from "../commands/delete-declaration.ts";
 import { runExtractCommon } from "../commands/extract-common.ts";
 import {
 	executeExtractConstant,
@@ -402,6 +406,11 @@ export const convertExportTool = createModuleMutationTool(
 export const moveDeclarationTool = createModuleMutationTool(
 	executeMoveDeclaration,
 	serializeMoveDeclarationOutcome
+);
+
+export const deleteDeclarationTool = createModuleMutationTool(
+	executeDeleteDeclaration,
+	serializeDeleteDeclarationOutcome
 );
 
 export const extractFunctionTool = createModuleMutationTool(

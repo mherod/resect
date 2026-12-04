@@ -18,6 +18,10 @@ import {
 } from "./commands/change-signature-test-helpers.ts";
 import type { CommandDescriptor } from "./commands/command-descriptor.ts";
 import { COMMAND_SPECS, cliHelp } from "./commands/command-spec.ts";
+import {
+	DELETION_SOURCE,
+	makeDeletionFixture,
+} from "./commands/delete-declaration-test-helpers.ts";
 import { makeConstantExtractionFixture } from "./commands/extract-constant-test-helpers.ts";
 import { makeFunctionExtractionFixture } from "./commands/extract-function-test-helpers.ts";
 import { makeParameterIntroductionFixture } from "./commands/introduce-parameter-test-helpers.ts";
@@ -832,6 +836,40 @@ const MCP_PARITY_GAPS = {
 	},
 	uncovered: ["inline", "organise", "test-relocation", "mock-cleanup"],
 };
+
+test("[BDD:DDEL-007,DDEL-008] registered deletion requires a numeric position and defaults to preview", async () => {
+	const schema = z.object(registeredSchema("delete-declaration"));
+	const { fixture, options } = await makeDeletionFixture();
+	for (const position of [
+		undefined,
+		-1,
+		0.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		"16",
+	]) {
+		expect(schema.safeParse({ ...options, position }).success).toBe(false);
+	}
+	expect(
+		schema.safeParse({ ...options, entrypointGlobs: ["hooks/**"] }).success
+	).toBe(true);
+	expect(
+		schema.safeParse({ ...options, entrypointGlobs: "hooks/**" }).success
+	).toBe(false);
+	const handler = REGISTERED_HANDLERS.get("delete-declaration");
+	if (!handler) {
+		throw new Error("Missing delete-declaration handler");
+	}
+	const report = parseMcpTextPayload<{ success: boolean; dryRun: boolean }>(
+		await handler(schema.parse({ ...options, journal: true }))
+	);
+	expect(report.success).toBe(true);
+	expect(report.dryRun).toBe(true);
+	expect(await Bun.file(options.file).text()).toBe(DELETION_SOURCE);
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
 
 const MCP_PARITY_ROWS = [
 	...COMMAND_SPECS.filter(

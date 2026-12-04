@@ -7,6 +7,7 @@ import {
 import {
 	buildModuleMutationInventory,
 	type ModuleMutationRefusal,
+	mergeModuleMutationInputs,
 } from "../core/module-mutation-inventory.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { hashPlannedContent } from "../core/text-changes.ts";
@@ -153,23 +154,15 @@ export function createTypedSourceMutationPlanner<
 			if (!(planned.result.success && planned.inputs && planned.scope)) {
 				return planned;
 			}
-			const inputs = new Map(
-				planned.inputs.map((input) => [input.file, input])
+			const inputs = mergeModuleMutationInputs(
+				planned.inputs,
+				extracted.inputs ?? [],
+				"extraction"
 			);
-			for (const input of extracted.inputs ?? []) {
-				const previous = inputs.get(input.file);
-				if (previous && previous.expectedHash !== input.expectedHash) {
-					return failed([
-						{
-							file: input.file,
-							code: "StaleSource",
-							message: "A typed dependency changed during extraction planning.",
-						},
-					]);
-				}
-				inputs.set(input.file, input);
+			if (!Array.isArray(inputs)) {
+				return failed([inputs]);
 			}
-			planned.inputs = [...inputs.values()];
+			planned.inputs = inputs;
 			planned.scope.compilerContext = extracted.compilerContext;
 			return planned;
 		} catch (error) {

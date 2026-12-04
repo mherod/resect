@@ -10,7 +10,6 @@ import {
 	type MovedRegion,
 	preservesMovedBindings,
 } from "./extraction-bindings.ts";
-import { extractionDeclarationErrors } from "./extraction-diagnostics.ts";
 import {
 	type LocalExtractionEdits,
 	nameExtractionEdits,
@@ -28,6 +27,7 @@ import {
 	hashPlannedContent,
 	refuseTextChanges,
 } from "./text-changes.ts";
+import { typedSourceDeclarationErrors } from "./typed-source-diagnostics.ts";
 import type { TypedSourcePlan } from "./typed-source-plan.ts";
 
 export interface ConstantExtractionSelection {
@@ -186,7 +186,7 @@ export function planConstantExtraction(
 		const before = languageServiceErrors(scope.service, file);
 		if (
 			before.length ||
-			extractionDeclarationErrors(program, source, options)
+			typedSourceDeclarationErrors(program, source, options)
 		) {
 			return unsupported(
 				`The selected source must have complete valid typing and declarations: ${before[0] ?? "declaration emission is incomplete"}`
@@ -248,7 +248,7 @@ export function planConstantExtraction(
 		const after = languageServiceErrors(scope.service, file);
 		if (
 			after.length ||
-			extractionDeclarationErrors(updatedProgram, updated, options)
+			typedSourceDeclarationErrors(updatedProgram, updated, options)
 		) {
 			return unsupported(
 				`Constant extraction changes the type or declaration context: ${after[0] ?? "declaration emission is incomplete"}`

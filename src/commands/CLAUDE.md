@@ -68,6 +68,7 @@ bun src/cli.ts alias <target> --prefer=<alias|relative|shortest>
 bun src/cli.ts move <source> <target> [--dry-run]
 bun src/cli.ts move --batch <moves.json> [--dry-run]
 bun src/cli.ts move-declaration <file> <target> --position <offset> [--dry-run]
+bun src/cli.ts delete-declaration <file> --position <offset> [--dry-run]
 bun src/cli.ts rename <file> <old> <new> [--dry-run]
 bun src/cli.ts convert-export <file> <old-name> <new-name> [--dry-run]
 bun src/cli.ts extract-function <file> <name> --start <offset> --end <offset> [--dry-run]
@@ -79,6 +80,12 @@ bun src/cli.ts tidy src --experimental [--json]
 ```
 
 ## Mutation safety
+
+`delete-declaration-plan.ts` composes the selected-file deletion proof, complete
+module inventory and core entrypoint protection. Keep refusal evidence in the
+result while clearing edits/writes. Use the shared module executor for worker,
+worktree, freshness, recovery and opt-in history; never infer deletion from
+unused/de-export advice or let force bypass reference/protection proof.
 
 `range-mutation-execution.ts` owns range-command preparation, semantic refusal,
 worker selection and journal arguments. `typed-source-mutation-plan.ts` composes

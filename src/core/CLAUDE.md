@@ -262,6 +262,15 @@ Bundler-owned stylesheet and SQL imports resolve as `asset`, never as TypeScript
 
 ## Performance and caching
 
+`declaration-deletion.ts` owns one explicit private top-level declaration's
+reference and typed removal proof. Keep remaining documentation references,
+export aliases, merged declarations and dynamic scope conservative. The
+`export-liveness.ts` policy owns package/bin/convention protections for both
+reporting and deletion; re-evaluate its compact entrypoint proof before writes.
+`typed-source-diagnostics.ts` and `mergeModuleMutationInputs` share declaration
+diagnostics and compiler/inventory snapshot merging with extraction.
+
+
 ### Benchmark acceptance
 
 DO verify VS Code analysis and move/rename workloads against a **2,000,000,000-byte

@@ -85,6 +85,16 @@ export {
 	convertExportCommand,
 	executeConvertExport,
 } from "./commands/convert-export.ts";
+export type {
+	DeleteDeclarationExecutionContext,
+	DeleteDeclarationOptions,
+	DeleteDeclarationResult,
+} from "./commands/delete-declaration.ts";
+export {
+	deleteDeclarationCommand,
+	executeDeleteDeclaration,
+	serializeDeleteDeclarationOutcome,
+} from "./commands/delete-declaration.ts";
 // ── Commands: deps ──────────────────────────────────────────────────
 export type {
 	DepsExecutionDependencies,
@@ -333,6 +343,10 @@ export {
 export type { WorkspaceOptions } from "./commands/workspace.ts";
 export { workspaceCommand } from "./commands/workspace.ts";
 export type { ConstantExtractionSelection } from "./core/constant-extraction.ts";
+export type {
+	DeclarationDeletionReference,
+	DeclarationDeletionSelection,
+} from "./core/declaration-deletion.ts";
 // ── Core: dependency contracts ──────────────────────────────────────
 export { analyzeDependencyContracts } from "./core/dependency-contracts.ts";
 export type {

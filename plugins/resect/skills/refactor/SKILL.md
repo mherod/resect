@@ -1,8 +1,8 @@
 ---
 name: refactor
-description: Move or rename TypeScript and JavaScript modules and exports, change named function signatures, introduce parameters, relocate declarations, convert exports, inline barrels, or extract constants, types, statements, shared code and JSX components with Resect. Use for requested structural code changes.
+description: Move or rename TypeScript and JavaScript modules and exports, change named function signatures, introduce parameters, relocate or safely delete explicit declarations, convert exports, inline barrels, or extract constants, types, statements, shared code and JSX components with Resect. Use for requested structural code changes.
 metadata:
-  resect-commands: move,move-declaration,rename,convert-export,inline,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant
+  resect-commands: move,move-declaration,delete-declaration,rename,convert-export,inline,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant
 ---
 
 # Refactor with Resect
@@ -23,6 +23,7 @@ and destination resolution before choosing a target.
 | --- | --- |
 | Move a module | `move`: `source`, `target`, and the relevant `project` |
 | Move one declaration | `move-declaration`: `file`, `target`, and UTF-16 `position` inside its name; same project/package |
+| Delete one unused private declaration | `delete-declaration`: `file`, UTF-16 name `position`, and optional `entrypointGlobs`; review references, protection and exact removed text |
 | Move several modules | `move`: ordered `batch` entries containing `source`/`target`; do not also supply top-level `source`/`target` |
 | Rename an exported symbol | `rename`: `file`, `oldName`, `newName`; use `move` for a filename change |
 | Convert a named/default export | `convert-export`: `file`, `oldName`, `newName`; exactly one name must be `default` |

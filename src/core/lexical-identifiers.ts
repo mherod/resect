@@ -70,6 +70,39 @@ export function identifierSymbol(
 	return checker.getSymbolAtLocation(node);
 }
 
+/** A private spelling can still be exposed by a local alias or export assignment. */
+export function isExportedBinding(
+	symbol: ts.Symbol,
+	source: ts.SourceFile,
+	checker: ts.TypeChecker
+): boolean {
+	const module = checker.getSymbolAtLocation(source);
+	if (
+		module &&
+		checker.getExportsOfModule(module).some((exported) => exported === symbol)
+	) {
+		return true;
+	}
+	return source.statements.some((statement) => {
+		if (
+			ts.isExportAssignment(statement) &&
+			ts.isIdentifier(statement.expression)
+		) {
+			return checker.getSymbolAtLocation(statement.expression) === symbol;
+		}
+		return !!(
+			ts.isExportDeclaration(statement) &&
+			!statement.moduleSpecifier &&
+			statement.exportClause &&
+			ts.isNamedExports(statement.exportClause) &&
+			statement.exportClause.elements.some(
+				(element) =>
+					checker.getExportSpecifierLocalTargetSymbol(element) === symbol
+			)
+		);
+	});
+}
+
 export function lexicalIdentifierIndex(
 	source: ts.SourceFile
 ): Map<number, ts.Identifier> {

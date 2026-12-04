@@ -25,6 +25,13 @@ All notable user-facing changes to this project are documented here.
 
 ### New Features
 
+- **Explicit declaration deletion**: `delete-declaration <file> --position <offset>`
+  removes one proven-unused private top-level function, type alias or interface.
+  Reports exact removed text, source coverage, references and entrypoint protection;
+  refuses remaining references, public/protected targets and incomplete proof.
+  Preserves imports and unrelated comments through shared previews, recovery,
+  optional journaling and guarded undo across CLI, MCP and library.
+
 - **Local constant extraction**: `extract-constant <file> <name> --start <offset>
   --end <offset>` replaces one whole return expression or single-binding const/let
   initializer with a same-block constant immediately before its statement.

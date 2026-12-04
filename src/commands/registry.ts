@@ -16,6 +16,8 @@ import {
 import { CLI_NAME, cliHelp } from "./command-spec.ts";
 import { convertExportCommand } from "./convert-export.ts";
 import { CONVERT_EXPORT_OPTIONS } from "./convert-export-descriptors.ts";
+import { deleteDeclarationCommand } from "./delete-declaration.ts";
+import { DELETE_DECLARATION_OPTIONS } from "./delete-declaration-descriptors.ts";
 import { depsCommand } from "./deps.ts";
 import {
 	DEPS_OPTION_DESCRIPTORS,
@@ -277,6 +279,19 @@ export const COMMANDS: CommandDef[] = [
 				newName,
 				verify: !noVerify,
 			});
+		},
+	},
+	{
+		name: "delete-declaration",
+		helpText: cliHelp("delete-declaration"),
+		options: DELETE_DECLARATION_OPTIONS.map((option) => option.name),
+		run: async ([file], values) => {
+			requireArg("delete-declaration", "<file>", file);
+			const { noVerify, ...options } = parseDeclaredOptions(
+				DELETE_DECLARATION_OPTIONS,
+				values
+			);
+			await deleteDeclarationCommand({ ...options, file, verify: !noVerify });
 		},
 	},
 	{

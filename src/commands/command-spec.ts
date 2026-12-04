@@ -49,6 +49,10 @@ import {
 	CONVERT_EXPORT_POSITIONALS,
 } from "./convert-export-descriptors.ts";
 import {
+	DELETE_DECLARATION_OPTIONS,
+	DELETE_DECLARATION_POSITIONALS,
+} from "./delete-declaration-descriptors.ts";
+import {
 	DEPS_OPTION_DESCRIPTORS,
 	DEPS_POSITIONAL_DESCRIPTORS,
 	DISCOVER_OPTION_DESCRIPTORS,
@@ -594,6 +598,42 @@ Examples:
 `,
 		mcpDescription:
 			"Convert one local export between named and default forms. Exactly one of oldName/newName must be default; the other is an explicit identifier export name. Supports named functions/classes and initialized single const declarations, including local export-list aliases. Preserves private declaration identity, live binding behavior, consumer local names, type-only/mixed imports and explicit barrel public names. Refuses unsupported roots, destination conflicts, ambiguous namespace/star/dynamic consumers, unresolved bindings and incomplete/stale project coverage even with force. Select one project; workspace is unsupported. Defaults to dryRun: true and verify: true; journal is opt-in. Returns exact edits, convertedExport, updated references, structured refusals, recovery status and diagnostic delta.",
+	},
+	{
+		name: "delete-declaration",
+		usage: "<file> --position <offset>",
+		summary: "Delete one explicitly selected unused private declaration",
+		options: DELETE_DECLARATION_OPTIONS,
+		positionals: DELETE_DECLARATION_POSITIONALS,
+		cliHelp: `
+Usage: ${CLI_NAME} delete-declaration <file> --position <offset> [options]
+
+Delete one private top-level function with a body, type alias or interface.
+Select its name by zero-based UTF-16 position. CLI and library apply by default.
+
+Arguments:
+  file       Executable TypeScript module in one configured project
+
+Options:
+${toCliHelpOptions(DELETE_DECLARATION_OPTIONS)}
+
+Safety:
+  Refuses remaining references, exports, merged/ambient/nested declarations,
+  classes, variables, dynamic scope, incomplete typing and incomplete coverage.
+  Self references entirely inside the removed declaration disappear with it.
+  Package/bin/framework and custom entrypoints remain protected. Out-of-project
+  binary shims require coverage and currently refuse. --force only permits a
+  dirty worktree; --no-verify never disables the mandatory semantic proof.
+  Keeps imports, neighbors and unrelated comments; removes only attached JSDoc.
+  Preview reports coverage, references, protection and exact removed text.
+  --journal records successful applies; undo preserves later-edit safeguards.
+
+Examples:
+  ${CLI_NAME} delete-declaration src/helpers.ts --position 9 --dry-run --json
+  ${CLI_NAME} delete-declaration src/types.ts --position 5 --journal
+`,
+		mcpDescription:
+			"Delete one explicitly selected unused private top-level TypeScript function with a body, type alias or interface. Position is a required zero-based UTF-16 offset within its name. Preserves imports, neighbors and unrelated comments; removes only unambiguously attached JSDoc. Remaining references, exports, package/bin/framework/custom entrypoints, unsupported forms and incomplete or stale proof refuse even with force or verify false. Self references entirely inside the removed declaration disappear. One project only; no bulk or whole-file deletion. Returns selectedDeclaration, coverage, references, protection, exact edits and structured refusals. MCP defaults to preview; successful apply may opt into journal and guarded undo.",
 	},
 	{
 		name: "move-declaration",

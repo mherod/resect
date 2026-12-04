@@ -166,6 +166,7 @@ Signature changes expose the complete parameter and resolved-call mapping; SIG-0
 Parameter introduction exposes one selected expression and every affected call; IPAR-003, IPAR-008, IPAR-009.
 Type extraction exposes one alias insertion and one selected replacement; ETYP-004, ETYP-007, ETYP-008.
 Constant extraction exposes one local insertion and one selected replacement; LCON-004, LCON-007, LCON-008.
+Declaration deletion exposes exact removal and reference/protection evidence; DDEL-006, DDEL-007, DDEL-008.
 
 ## API Consumer
 
@@ -193,6 +194,8 @@ Type extraction retains invalid-scope, binding, freshness and recovery refusals;
 ETYP-005, ETYP-006, ETYP-009, ETYP-011, ETYP-012.
 Constant extraction retains invalid selection, evaluation, typing, freshness and recovery refusals;
 LCON-005, LCON-006, LCON-009, LCON-011, LCON-012.
+Declaration deletion retains explicit selection, reference/protection, coverage and recovery boundaries;
+DDEL-003, DDEL-004, DDEL-005, DDEL-009, DDEL-010, DDEL-012, DDEL-013.
 
 **Passive perspective**
 
@@ -557,6 +560,63 @@ with equivalent binding, typing, evaluation and recovery evidence.
 | Concurrent input change | LCON-009 | The pre-apply proof rejects changed inputs; no cross-process lock is promised. |
 | Time-driven transition | N/A — no scheduled transition | Decision: DR-023 |
 
+## DR-024
+
+Decision: delete exactly one explicitly selected private top-level function, type
+alias or interface after proving it has no references remaining outside the
+removed declaration. The accepted issue is SRC-052. Select the declaration's name
+with a zero-based UTF-16 position in an executable TypeScript module from the
+selected project. An unused report never authorizes mutation or supplies an
+implicit bulk target.
+
+The first slice requires a single unmerged declaration, a body for a function,
+and no export or re-export identity. It excludes scripts, ambient declarations,
+overloads, merged declarations, namespaces, nested declarations, classes,
+variables, decorators, whole files and unsupported evaluation-bearing forms.
+A self-reference wholly inside the selected declaration disappears with it;
+a reference from another declaration, including mutually dependent unused code,
+blocks deletion. Semantic references include type positions and documentation.
+Dynamic scope or otherwise unprovable binding behavior refuses.
+
+Protect package public entrypoints, binary entrypoints, framework convention
+entrypoints and explicitly configured entrypoint patterns. Reuse established
+entrypoint interpretation; an unresolved or uninspectable relevant package
+entrypoint remains unknown and blocks deletion. Complete selected-project
+membership, source inspection, local module edges and required typing are
+mandatory. Neither force nor disabling additional project verification bypasses
+these proofs. External public consumption is excluded by refusing public targets.
+
+Remove only the exact declaration and documentation unambiguously attached to
+it. Preserve unrelated leading/trailing comments and all other source bytes.
+Keep imports and neighboring unused declarations, even if they become unused.
+Preview includes the explicit target, covered scope, reference/protection
+evidence and the same exact edits application uses.
+
+CLI and library apply by default; MCP previews. Existing pre-apply freshness,
+physical path, dirty-worktree, verification, recovery, forced-dirty reporting,
+optional journal and undo policies remain unchanged. No bulk cleanup, de-export
+step, dependency removal, file deletion, remote service or cross-process lock is
+introduced. A later conflicting source edit prevents undo.
+
+Rationale: explicit selection establishes authorization; complete remaining
+reference and entrypoint proof establishes eligibility. Minimal removal preserves
+source ownership and avoids evaluation changes from deleting initializers.
+Reversal trigger: the owner expands supported declaration forms or coverage with
+equivalent semantic, entrypoint and recovery evidence.
+
+## Declaration deletion lifecycle
+
+| Phase | Scenarios | Boundary |
+|---|---|---|
+| Entry and successful apply | DDEL-001, DDEL-002, DDEL-006 | One explicit declaration is removed without collateral cleanup. |
+| Passive preview and alternatives | DDEL-007, DDEL-008 | Exact edits and eligibility evidence are observable without mutation. |
+| Invalid or illegal attempt | DDEL-003, DDEL-004, DDEL-005, DDEL-009, DDEL-011 | Referenced, protected, unsupported, incomplete or dirty unforced targets refuse. |
+| Failure and interruption | DDEL-010, DDEL-012, DDEL-013 | Stale plans and failures retain established recovery boundaries. |
+| Recorded side effect and re-entry | DDEL-014 | Opt-in history records successful source changes. |
+| Reversibility and later-edit conflict | DDEL-015, DDEL-016 | Undo restores exact content or preserves conflicting later edits. |
+| Concurrent input change | DDEL-010 | Pre-apply proof rejects changed inputs; no cross-process lock is promised. |
+| Time-driven transition | N/A — no scheduled transition | Decision: DR-024 |
+
 ## Movement lifecycle
 
 **Scenario IDs**
@@ -651,6 +711,7 @@ Type extraction refuses empty/partial ranges and existing references without cre
 ETYP-005 and DR-022.
 Constant extraction refuses empty/partial ranges, unsupported statement owners and unavailable names;
 LCON-005, LCON-006 and DR-023.
+Declaration deletion refuses absent/ambiguous positions and unsupported targets; DDEL-005 and DR-024.
 
 ## concern-10
 
@@ -682,6 +743,8 @@ Type extraction preserves complete refusal and enabled/forced-dirty recovery bou
 ETYP-005, ETYP-006, ETYP-011, ETYP-012.
 Constant extraction preserves complete refusal and enabled/forced-dirty recovery boundaries;
 LCON-005, LCON-006, LCON-011, LCON-012.
+Declaration deletion retains eligibility, proof and recovery refusals; DDEL-003, DDEL-004, DDEL-005,
+DDEL-009, DDEL-012, DDEL-013.
 
 ## concern-11
 
@@ -719,3 +782,4 @@ affected physical paths before their first write; SIG-011.
 Parameter introduction rechecks the selected expression and the same complete input proof; IPAR-010.
 Type extraction rechecks source, compiler inputs, membership, resolution and physical paths; ETYP-009.
 Constant extraction rechecks the same complete source and compiler-input proof; LCON-009.
+Declaration deletion rechecks complete source, compiler and entrypoint context before removal; DDEL-010.

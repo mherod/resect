@@ -3,6 +3,7 @@ import { hasModifier, isIdentifierName } from "./ast-utils.ts";
 import {
 	identifierAt,
 	identifierSymbol,
+	isExportedBinding,
 	isLexicalIdentifier,
 	lexicalIdentifierIndex,
 } from "./lexical-identifiers.ts";
@@ -173,38 +174,6 @@ function isGlobalScriptBinding(
 		node = parentOf(node);
 	}
 	return true;
-}
-
-function isExported(
-	symbol: ts.Symbol,
-	source: ts.SourceFile,
-	checker: ts.TypeChecker
-): boolean {
-	const module = checker.getSymbolAtLocation(source);
-	if (
-		module &&
-		checker.getExportsOfModule(module).some((exported) => exported === symbol)
-	) {
-		return true;
-	}
-	return source.statements.some((statement) => {
-		if (
-			ts.isExportAssignment(statement) &&
-			ts.isIdentifier(statement.expression)
-		) {
-			return checker.getSymbolAtLocation(statement.expression) === symbol;
-		}
-		return (
-			ts.isExportDeclaration(statement) &&
-			!statement.moduleSpecifier &&
-			statement.exportClause &&
-			ts.isNamedExports(statement.exportClause) &&
-			statement.exportClause.elements.some(
-				(element) =>
-					checker.getExportSpecifierLocalTargetSymbol(element) === symbol
-			)
-		);
-	});
 }
 
 function bindingNames(name: ts.BindingName): string[] {
@@ -613,7 +582,7 @@ function selectRenameTarget(
 		) ||
 		hasForbiddenContainer(declaration, moduleBinding) ||
 		isGlobalScriptBinding(declaration, source) ||
-		(!moduleBinding && isExported(symbol, source, checker)) ||
+		(!moduleBinding && isExportedBinding(symbol, source, checker)) ||
 		hasUnsafeLexicalScope(source)
 	) {
 		return {

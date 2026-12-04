@@ -3,7 +3,7 @@
 ## Document Contract
 
 - Contract version: 2.0
-- Last updated: 2026-12-03
+- Last updated: 2026-12-04
 - Requirements owner: Repository owner
 - Canonical artifact: `REQUIREMENTS.md`; derived review evidence: `.requirements-status.json`
 
@@ -23,7 +23,7 @@ covers exported-subpath move routing, test exclusion from automatic barrel publi
 execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
-inline type extraction and block-local constant extraction. Other
+inline type extraction, block-local constant extraction and explicit private declaration deletion. Other
 behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
@@ -84,6 +84,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-049 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/291 | Selected constant expression to typed parameter with complete direct-call updates |
 | SRC-050 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/293 | Exact inline type extraction with binding and assignability preservation |
 | SRC-051 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/292 | Exact local constant extraction preserving evaluation, typing and scope |
+| SRC-052 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/294 | Explicit private declaration deletion with reference and entrypoint protection |
 
 ## Delivery and Decision Register
 
@@ -112,6 +113,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-021 | [Details](docs/requirements-details.md#dr-021) | DECIDED | V1 | SRC-049 | The owner expands expression evaluation, contextual typing or call coverage with equivalent safety proof. |
 | DR-022 | [Details](docs/requirements-details.md#dr-022) | DECIDED | V1 | SRC-050 | The owner expands type selection or generic scope with equivalent safety proof. |
 | DR-023 | [Details](docs/requirements-details.md#dr-023) | DECIDED | V1 | SRC-051 | The owner expands expression placement or typing with equivalent safety proof. |
+| DR-024 | [Details](docs/requirements-details.md#dr-024) | DECIDED | V1 | SRC-052 | The owner expands deletion forms or coverage with equivalent safety proof. |
 
 ## User Roles
 
@@ -172,6 +174,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Parameter introduction | [Details](docs/requirements-details.md#parameter-introduction-lifecycle) | Exact selection, complete calls, preview, apply, refusal and recovery retain existing policies. |
 | Type extraction | [Details](docs/requirements-details.md#type-extraction-lifecycle) | Exact selection, typed preview, apply, refusal and recovery retain existing policies. |
 | Constant extraction | [Details](docs/requirements-details.md#constant-extraction-lifecycle) | Exact selection, preview, apply, refusal and recovery retain existing policies. |
+| Declaration deletion | [Details](docs/requirements-details.md#declaration-deletion-lifecycle) | Explicit selection, preview, apply, refusal and recovery retain existing policies. |
 
 ## Cross-Cutting Applicability
 
@@ -2373,12 +2376,190 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@bdfbb7b. No evidence found: selected expression to local constant extraction.
 
+## Feature: Explicit Private Declaration Deletion
+
+### DDEL-001 — Refactor Consumer — Delete an explicitly selected private function
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** a Refactor Consumer selects a private top-level function with no references outside that declaration
+**When** the Refactor Consumer applies declaration deletion to its name position
+**Then** only the selected declaration is removed
+**And** references wholly inside the removed declaration do not prevent its deletion
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-002 — Refactor Consumer — Delete an unused private type declaration
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** a Refactor Consumer selects one unused private top-level type alias or interface
+**When** the Refactor Consumer applies declaration deletion
+**Then** the selected type declaration is removed
+**And** all other declarations remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-003 — Refactor Consumer — Refuse remaining references
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the selected declaration has a reference outside its own removed text, including a mutually dependent declaration
+**When** the Refactor Consumer requests deletion
+**Then** the operation refuses with reference evidence
+**And** no source content or applied history changes
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-004 — Refactor Consumer — Protect public and dispatched entrypoints
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the target is exported, re-exported or located in a protected package, binary or framework entrypoint
+**When** the Refactor Consumer requests deletion
+**Then** the operation refuses with the protected status
+**And** force does not override the protection
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-005 — Refactor Consumer — Refuse unsafe or ambiguous declaration forms
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the target is absent, ambiguous, nested, ambient, merged, a class, an initialized variable or another unsupported form
+**When** the Refactor Consumer requests deletion
+**Then** the operation refuses the complete plan
+**And** no evaluation-bearing declaration or whole file is removed
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-006 — Refactor Consumer — Preserve unrelated source and comments
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** an eligible declaration has adjacent comments and neighboring source
+**When** the Refactor Consumer applies deletion
+**Then** all text outside the exact declaration and its unambiguously attached documentation is preserved
+**And** ambiguous leading and trailing comments remain
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-007 — Refactor Consumer — Preview deletion evidence and exact edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the Refactor Consumer explicitly selects a deletion target
+**When** the Refactor Consumer requests a dry run
+**Then** the response describes coverage, references, protected status and exact planned removal
+**And** files and operation history remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-008 — Refactor Consumer — Use equivalent public deletion surfaces
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the same target and options are supplied through CLI, MCP or the library
+**When** the Refactor Consumer requests a deletion plan
+**Then** the surfaces expose matching options and structured outcomes
+**And** CLI and library apply by default while MCP previews by default
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-009 — Refactor Consumer — Refuse incomplete deletion proof
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** coverage, relevant consumers, binding identity or required typing cannot be proven complete
+**When** the Refactor Consumer requests deletion
+**Then** the operation refuses before mutation with the incomplete proof identified
+**And** force or disabling additional verification cannot bypass the semantic refusal
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-010 — Refactor Consumer — Refuse stale deletion inputs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** a planned deletion depends on source, configuration, resolution or physical paths that have changed
+**When** the Refactor Consumer applies the prepared operation
+**Then** the operation refuses before its first write
+**And** the newer contents remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-011 — Refactor Consumer — Preserve the deletion worktree boundary
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the worktree contains uncommitted changes and force is absent
+**When** the Refactor Consumer applies deletion
+**Then** the operation refuses before mutation
+**And** dry-run remains available without requiring a clean worktree
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-012 — Refactor Consumer — Recover a failed deletion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** deletion starts with recovery enabled and application or closing verification fails
+**When** the operation completes failure handling
+**Then** the original source is restored
+**And** the result reports failure and no applied journal entry is created
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-013 — Refactor Consumer — Preserve forced dirty-worktree edits after failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** a forced dirty-worktree deletion is applied and closing verification fails
+**When** the operation completes failure handling
+**Then** existing user edits and the applied change remain under the established disabled-rollback policy
+**And** the result truthfully reports failure and disabled rollback
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-014 — Refactor Consumer — Record a successful deletion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the Refactor Consumer applies eligible deletion with journaling enabled on a recoverable baseline
+**When** the operation succeeds
+**Then** history records the modified source and original content
+**And** omitted journaling creates no entry
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-015 — Refactor Consumer — Undo a recorded deletion
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** a recorded deletion has unchanged recorded output and unrelated edits elsewhere
+**When** the Refactor Consumer explicitly forces undo under the existing worktree policy
+**Then** the exact original source and attached documentation are restored
+**And** unrelated edits remain unchanged
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
+### DDEL-016 — Refactor Consumer — Refuse unsafe deletion undo
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-052
+
+**Given** the source changed after a recorded deletion
+**When** the Refactor Consumer applies undo
+**Then** undo refuses the conflicting restoration
+**And** the later source edits and history remain intact
+
+> **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@3153d7c. No evidence found: explicitly selected private declaration deletion.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-014 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-014 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-015 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-015 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are
