@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "4acd8dcdcd873869d23895bd5ba8b231037c3d7cfbe09920b4941d666b861051",
-  "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-  "generatedAt": "2026-12-04T08:44:55Z",
+  "requirementsSha256": "92ff728780cc358bcef773a08c8dbc19a49dc54d12ca308878c0ff95e63dc732",
+  "sourceCommit": "6050761917fda6124d6c7410187992cbebee06da",
+  "generatedAt": "2026-12-04T17:17:52Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,41 +14,39 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-019",
+      "receiptId": "STRUCT-20261204-020",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "4acd8dcdcd873869d23895bd5ba8b231037c3d7cfbe09920b4941d666b861051",
-      "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-      "generatedAt": "2026-12-04T08:44:55Z",
+      "requirementsSha256": "92ff728780cc358bcef773a08c8dbc19a49dc54d12ca308878c0ff95e63dc732",
+      "sourceCommit": "6050761917fda6124d6c7410187992cbebee06da",
+      "generatedAt": "2026-12-04T17:17:52Z",
       "counts": {
-        "checked": 311,
+        "checked": 313,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 and canonical classification validate 311 scenarios and 1224 clauses; paired status validation follows generation.",
-        "All 291 baseline scenario blocks, including PMEM-001 through PMEM-018 and LINL-001 through LINL-019, are byte-identical. CINT-001 through CINT-020, SRC-056 and DR-028 add only owner issue 299 behavior; four critical IDs and prior source locators remain unchanged."
+        "Installed validate-bdd 2.0.0 validates 313 scenarios and 1232 clauses. Paired status validation follows generation.",
+        "All 311 baseline scenario blocks are byte-identical. Only PREV-001, PREV-002, SRC-057, DR-029 and their preview coverage row are added; the four critical IDs remain unchanged."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-019",
+      "receiptId": "QUALITY-20261204-020",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "4acd8dcdcd873869d23895bd5ba8b231037c3d7cfbe09920b4941d666b861051",
-      "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-      "generatedAt": "2026-12-04T08:44:55Z",
+      "requirementsSha256": "92ff728780cc358bcef773a08c8dbc19a49dc54d12ca308878c0ff95e63dc732",
+      "sourceCommit": "6050761917fda6124d6c7410187992cbebee06da",
+      "generatedAt": "2026-12-04T17:17:52Z",
       "counts": {
-        "checked": 311,
+        "checked": 313,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Live owner issue 299, its eleven unchanged criteria and zero comments, and the owner's explicit completion instruction ground the selected class contract slice. The authenticated issue account is the repository owner; no open pull request exists.",
-        "Independent targeted review confirms one observable action and four clauses per addition, exact Refactor Consumer membership, explicit member selection, optional/readonly/type preservation, retained implements and runtime text, inferred assignability, semantic refusal and default-mode parity.",
-        "DR-028 limits extraction to selected public instance fields and implemented methods on a top-level non-generic class. Generic/inherited/ambient/merged/decorated context, unsupported selected members, unnameable types and incomplete proof refuse. Existing class bodies, comments, imports and consumer contracts remain intact.",
-        "Lifecycle and cross-cutting rows cover entry, invalid input, preview, freshness, worktree, failure, interruption, re-entry, reversible optional history and later-edit conflicts. No account, dependency, service, publication, telemetry or cross-process lock is introduced.",
-        "Prior quality evidence is reused only for byte-identical baseline scenarios. The priority-skew warning is accepted; this review does not claim a fresh whole-document implementation audit."
+        "The owner's 2026-12-04 request to fix observed refactoring friction is recorded in issue303. Manual review separately checks both new scenarios for one actor action, observable results, absence of writes and preserved semantic refusal.",
+        "DR-029 supersedes historical MCP dirty-preview compatibility only for non-mutating previews. Applied worktree guards, force behavior, stale-input proof, verification, recovery, journal and undo boundaries remain unchanged.",
+        "Prior quality evidence is reused only for byte-identical baseline scenarios. The accepted priority-skew warning is retained. No whole-document implementation audit is claimed."
       ]
     },
     "implementation": {
@@ -56,44 +54,43 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "4acd8dcdcd873869d23895bd5ba8b231037c3d7cfbe09920b4941d666b861051",
-      "sourceCommit": "a8c80dd9e7849658626ca6c9be534d3613016f04",
-      "generatedAt": "2026-12-04T08:44:55Z",
+      "requirementsSha256": "92ff728780cc358bcef773a08c8dbc19a49dc54d12ca308878c0ff95e63dc732",
+      "sourceCommit": "6050761917fda6124d6c7410187992cbebee06da",
+      "generatedAt": "2026-12-04T17:17:52Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. At baseline a8c80dd the extract-interface invocation exits 1 as unknown, and registry/library/MCP searches show no selected class contract extraction. All twenty CINT scenarios remain MISSING at this audited source.",
-        "Existing Fidelity metadata remains historical and source-qualified. Future delivery tests do not substitute for a clause-level implementation audit or rewrite historical evidence.",
-        "Historical receipts retain original revisions and hashes. Coverage metrics summarize canonical metadata, not a new whole-product implementation review."
+        "No whole-document implementation audit is claimed. Six real registered-handler regressions fail at source6050761 because MCP rejects dirty previews. PREV-001 and PREV-002 retain DRIFTED fidelity against that baseline.",
+        "Existing Fidelity metadata and historical receipts remain source-qualified. Focused regression execution of the forthcoming correction is separate delivery evidence, not a whole-product audit."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 311,
+    "totalScenarios": 313,
     "byDelivery": {
-      "V1": 311,
+      "V1": 313,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 311,
+      "DECIDED": 313,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 208,
-      "P2": 99,
+      "P1": 209,
+      "P2": 100,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 208,
-        "P2": 99,
+        "P1": 209,
+        "P2": 100,
         "P3": 0
       },
       "V2": {
@@ -117,15 +114,15 @@
     },
     "byFidelity": {
       "VERIFIED": 127,
-      "DRIFTED": 0,
+      "DRIFTED": 2,
       "MISSING": 184,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 311,
+        "eligible": 313,
         "verified": 127,
-        "percentage": 40.8
+        "percentage": 40.6
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -166,7 +163,7 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 213,
+      "linesBeforeFirstScenario": 216,
       "percentageBeforeFirstScenario": 6.2,
       "warning": false,
       "disposition": null
@@ -175,11 +172,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 208,
-        "total": 311,
-        "percentage": 66.9,
+        "count": 209,
+        "total": 313,
+        "percentage": 66.8,
         "warning": true,
-        "disposition": "Accepted baseline priorities remain unchanged. Interface extraction adds P2 capabilities and P1 semantic, freshness and recovery safeguards; safety priorities follow product risk rather than a distribution target."
+        "disposition": "Accepted baseline priorities remain unchanged. Read-only preview availability is P1 and semantic-refusal visibility P2; product risk, not a distribution target, determines priority."
       }
     ]
   },

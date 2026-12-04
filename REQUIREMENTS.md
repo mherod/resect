@@ -90,6 +90,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-054 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/297 | Position-selected private class member rename with complete symbol identity proof |
 | SRC-055 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/298 | Single-read local constant inlining with evaluation and type preservation |
 | SRC-056 | Repository owner issue | 2026-12-04 scheduling | https://github.com/mherod/resect/issues/299 | Selected public class contract extraction with type and runtime preservation |
+| SRC-057 | Repository owner request | 2026-12-04 | https://github.com/mherod/resect/issues/303 | Read-only previews on dirty worktrees without weakening apply safeguards |
 
 ## Delivery and Decision Register
 
@@ -123,6 +124,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-026 | [Details](docs/requirements-details.md#dr-026) | DECIDED | V1 | SRC-054 | The owner expands member forms or reference boundaries with equivalent identity proof. |
 | DR-027 | [Details](docs/requirements-details.md#dr-027) | DECIDED | V1 | SRC-055 | The owner expands values or evaluation boundaries with equivalent semantic proof. |
 | DR-028 | [Details](docs/requirements-details.md#dr-028) | DECIDED | V1 | SRC-056 | The owner expands member kinds or inheritance with equivalent semantic proof. |
+| DR-029 | Dirty worktrees do not block read-only refactor previews; apply safeguards remain. | DECIDED | V1 | SRC-057 | The owner changes the non-mutating preview contract. |
 
 ## User Roles
 
@@ -155,6 +157,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Passive observation | [Details](docs/requirements-details.md#passive-observation) | [Details](docs/requirements-details.md#passive-observation) |
 | Successful exit | UNDO-001, UNDO-002, MOVE-001, MOVE-004, MOVE-005, REN-001, BATCH-002, BATCH-008, NAM-002, NAM-005 | [Details](docs/requirements-details.md#successful-exit) |
 | Cancel or alternative exit | UNDO-003, BATCH-001, CLI-001 | Dry-run is the non-mutating alternative, and a downstream consumer may end a successful pipeline after receiving its requested prefix. |
+| Dirty refactor preview | PREV-001, PREV-002 | Inspect current plans and semantic refusals without committing, forcing or changing pending work; DR-029. |
 | Failure or timeout | UNDO-004, UNDO-005, MOVE-002, TIDY-001, TIDY-002, BATCH-004, BATCH-005, BATCH-007, CLI-002 | Failure paths preserve truthful outcomes. |
 | Interruption and re-entry | JOUR-001, UNDO-001, TIDY-002, ROLL-001 | Journal state survives command boundaries, and interrupted verification restores the checkpoint when enabled. |
 | Illegal transitions | UNDO-004, UNDO-005, CFG-004, BATCH-005, BATCH-007 | Invalid inputs and unsafe or unavailable reversals fail before mutation. |
@@ -3422,12 +3425,36 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — MISSING:** Search performed: src/commands/registry.ts and src/index.ts@a8c80dd. No evidence found: selected class interface extraction.
 
+## Feature: Read-only refactor previews
+
+### PREV-001 — Refactor Consumer — Preview against pending work
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** DRIFTED | **Sources:** SRC-057
+
+**Given** a supported refactor targets a Git worktree containing staged, unstaged or untracked changes
+**When** the Refactor Consumer requests a read-only preview without force, including MCP's default preview
+**Then** the operation returns its normal plan against the current source contents
+**And** existing files, directories, user edits, the Git index and operation history remain unchanged even when journaling is requested
+
+> **Fidelity note — DRIFTED:** Expected: preview remains available with pending work. Observed: MCP blocks it. Gap: adapter policy. Evidence: issue 303 at source 6050761.
+
+### PREV-002 — Refactor Consumer — Inspect semantic refusals with pending work
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** DRIFTED | **Sources:** SRC-057
+
+**Given** a proposed refactor is semantically unsafe or conflicts with current code in a dirty worktree
+**When** the Refactor Consumer requests a read-only preview without force
+**Then** the result reports the actual semantic or conflict refusal rather than requiring a clean checkout
+**And** no source, directory, index or operation-history change occurs
+
+> **Fidelity note — DRIFTED:** Expected: the semantic refusal remains visible. Observed: MCP replaces it with a worktree refusal. Gap: adapter policy. Evidence: issue 303 at source 6050761.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-019 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-019 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261204-020 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261204-020 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

@@ -154,7 +154,6 @@ export async function moveBatchTool(args: {
 					checkRollbackSafeWorktree: async (directory, guardOptions) =>
 						checkRollbackSafeWorktree(directory, {
 							...guardOptions,
-							blockDirtyDryRun: true,
 							force: args.force,
 						}),
 				},
@@ -244,7 +243,6 @@ export async function moveTool(args: {
 	const outcome = await runMutation<MoveResult>(
 		{
 			apply: runMove,
-			blockDirtyDryRun: true,
 			dryRun: args.dryRun,
 			force: args.force,
 			guardDir: project.rootDir,
@@ -371,7 +369,6 @@ export async function renameTool(args: {
 		project,
 		{
 			extraProjects,
-			blockDirtyDryRun: true,
 			guardDir: project.rootDir,
 		}
 	);
@@ -493,7 +490,6 @@ export async function aliasTool(args: {
 			return errorText("alias requires either prefer or renameSpecifiers");
 		}
 		const guard = await checkRollbackSafeWorktree(absoluteTarget, {
-			blockDirtyDryRun: true,
 			dryRun: args.dryRun,
 			force: args.force,
 		});
@@ -520,7 +516,6 @@ export async function aliasTool(args: {
 	const project = loadProject(tsconfigPath);
 
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
-		blockDirtyDryRun: true,
 		dryRun: args.dryRun,
 		force: args.force,
 	});
@@ -756,7 +751,6 @@ export async function inlineTool(args: {
 	const project = loadProject(tsconfigPath, absoluteBarrel);
 
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
-		blockDirtyDryRun: true,
 		dryRun: args.dryRun,
 		force: args.force,
 	});

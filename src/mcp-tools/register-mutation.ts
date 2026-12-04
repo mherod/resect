@@ -49,6 +49,7 @@ import {
 	INTRODUCE_PARAMETER_OPTIONS,
 	INTRODUCE_PARAMETER_POSITIONALS,
 } from "../commands/introduce-parameter-descriptors.ts";
+import { MCP_DESCRIPTIONS } from "../commands/mcp-descriptions.ts";
 import {
 	MOVE_DECLARATION_OPTIONS,
 	MOVE_DECLARATION_POSITIONALS,
@@ -352,12 +353,7 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Preview the rename without writing files (default true). Set false to apply"
 					),
-				force: z
-					.boolean()
-					.optional()
-					.describe(
-						"Override the dirty-worktree guard (default false). Use with care"
-					),
+				force: z.boolean().optional().describe(MCP_DESCRIPTIONS.force.guard),
 				journal: z
 					.boolean()
 					.optional()
@@ -818,12 +814,7 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Preview the rewrite without writing files (default true). Set false to apply"
 					),
-				force: z
-					.boolean()
-					.optional()
-					.describe(
-						"Override the dirty-worktree guard (default false). Use with care"
-					),
+				force: z.boolean().optional().describe(MCP_DESCRIPTIONS.force.guard),
 				journal: z
 					.boolean()
 					.optional()
@@ -915,12 +906,7 @@ export function registerMutationTools(server: McpServer): void {
 					.describe(
 						"Preview the extraction without writing files (default true). Set false to apply"
 					),
-				force: z
-					.boolean()
-					.optional()
-					.describe(
-						"Override the dirty-worktree guard (default false). Use with care"
-					),
+				force: z.boolean().optional().describe(MCP_DESCRIPTIONS.force.guard),
 				verify: z
 					.boolean()
 					.optional()
@@ -1048,9 +1034,7 @@ export function registerMutationTools(server: McpServer): void {
 				force: z
 					.boolean()
 					.optional()
-					.describe(
-						"Override the dirty-worktree guard (default false). Use with care — the guard prevents data loss on a clean commit boundary"
-					),
+					.describe(MCP_DESCRIPTIONS.force.commitBoundary),
 				journal: z
 					.boolean()
 					.optional()

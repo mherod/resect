@@ -4,6 +4,7 @@ import {
 	type PositionalDescriptor,
 	toRegistryOptions,
 } from "./command-descriptor.ts";
+import { MCP_DESCRIPTIONS } from "./mcp-descriptions.ts";
 import {
 	EXTENSION_POLICIES,
 	isInDomain,
@@ -42,8 +43,7 @@ const MOVE_OPTIONS = {
 		key: "force",
 		type: "boolean",
 		mcp: {
-			description:
-				"Override the dirty-worktree guard (default false). Use with care — the guard prevents data loss on a clean commit boundary",
+			description: MCP_DESCRIPTIONS.force.commitBoundary,
 		},
 	},
 	journal: {

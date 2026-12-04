@@ -61,13 +61,14 @@ async function setupProject(options?: { verification?: boolean }): Promise<{
 
 const runMcpRename = async (
 	filePath: string,
-	force: boolean
+	force: boolean,
+	dryRun = true
 ): Promise<CallToolResult> => {
 	const result = await renameTool({
 		file: filePath,
 		oldName: "formatUser",
 		newName: "combineName",
-		dryRun: true,
+		dryRun,
 		force,
 		verify: false,
 		verbose: false,
@@ -91,11 +92,14 @@ describe("MCP rename force handling", () => {
 		expect(result.success).toBe(true);
 	});
 
-	test("dirty-worktree force semantics remain unchanged", async () => {
+	test("[BDD:PREV-002] dirty previews expose conflicts while applied renames retain the worktree guard", async () => {
 		const { filePath } = await setupProject();
 		await writeFile(filePath, `${DUPLICATE_SOURCE}\n// dirty\n`);
 
-		const blocked = await runMcpRename(filePath, false);
+		const preview = parsePayload(await runMcpRename(filePath, false));
+		expect(preview.success).toBe(false);
+		expect(preview.errors[0]?.message).toContain("--force");
+		const blocked = await runMcpRename(filePath, false, false);
 		expect(blocked.isError).toBe(true);
 		expect(blocked.content[0]).toMatchObject({
 			type: "text",

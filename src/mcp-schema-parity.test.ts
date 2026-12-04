@@ -65,10 +65,11 @@ const REGISTERED_SCHEMAS = new Map(
 // receipts cover full schema descriptions/types/optionality and exact help bytes,
 // independently of descriptor derivation.
 const REPORT_BASELINE = {
-	// The schema includes workspace. MCP prose includes the post-refactor rebuild guidance.
+	// Includes workspace and #303's apply-only force description. Tool prose
+	// retains the post-refactor rebuild guidance.
 	move: {
 		help: "1a5c660e11a325b6b41942650084dc3fe0f86fd186fac7032ee50e5b9878bdeb",
-		schema: "cf05b43859758f3a8fbdcf7f883e1530502dc51db19a9d0bd3899974074c31ca",
+		schema: "154821905533e0f6bbc9e35f09d02cb6adeb4edec9a7e90ec09c09329f1fb322",
 		prose: "b9a20fb9e10c20d86e41810a79a779ce224a8197dc646d9f8123d68e7f4cbce6",
 		flags: [
 			"batch",

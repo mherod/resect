@@ -54,10 +54,11 @@ export const MCP_DESCRIPTIONS = {
 		undo: "Run a TypeScript check after applying the undo (default true). Ignored when dryRun=true",
 	},
 	force: {
-		guard: "Override the dirty-worktree guard (default false). Use with care",
+		guard:
+			"Override the dirty-worktree guard when applying (default false). Previews need no override",
 		// move/inline retain the longer warning; hygiene/undo/repair variants differ.
 		commitBoundary:
-			"Override the dirty-worktree guard (default false). Use with care — the guard prevents data loss on a clean commit boundary",
+			"Override the dirty-worktree guard when applying (default false). Previews need no override; applied changes retain the clean-commit safety boundary",
 		preview: "Override dirty-worktree guard when dryRun=false",
 		tidy: "Allow mutation when the git worktree is dirty",
 		naming:

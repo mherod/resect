@@ -28,11 +28,12 @@ const files = {
 	"keep.txt": "unchanged\n",
 };
 
-async function fixtureFor() {
+async function fixtureFor(git = false) {
 	const fixture = await makeProject({
 		name: "declaration-surfaces",
 		files,
 		tsconfig: "bundler",
+		git,
 		outsideRepo: true,
 	});
 	const options = {
@@ -89,6 +90,36 @@ test("[BDD:MDEC-011,MDEC-012] CLI, MCP and public library return identical exact
 	expect(
 		await lstat(fixture.path("nested")).catch(() => undefined)
 	).toBeUndefined();
+	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
+		false
+	);
+});
+
+test("[BDD:PREV-001,MDEC-011] dirty declaration previews agree across CLI, MCP and public library", async () => {
+	const { fixture, options, args, project } = await fixtureFor(true);
+	const dirty = `${source}// retained user edit\n`;
+	await Bun.write(options.file, dirty);
+	const library = await executeMoveDeclaration(
+		{ ...options, dryRun: true, journal: true },
+		project
+	);
+	expect(library.success).toBe(true);
+	const cli = await fixture.runJson<MovementJson>([
+		...args,
+		"--dry-run",
+		"--journal",
+	]);
+	const mcp = parseMcpTextPayload<MovementJson>(
+		await moveDeclarationTool({ ...options, journal: true })
+	);
+	expect(mcp).toEqual(cli);
+	expect(mcp.edits).toEqual(
+		serializeStructuredEdits(library.result?.edits ?? [], (file) =>
+			path.relative(project.rootDir, file)
+		)
+	);
+	expect(await Bun.file(options.file).text()).toBe(dirty);
+	expect(await Bun.file(options.target).exists()).toBe(false);
 	expect(await Bun.file(fixture.path(".resect/history.json")).exists()).toBe(
 		false
 	);

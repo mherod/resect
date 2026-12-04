@@ -81,7 +81,9 @@ target project's relevant checks after those operations. The mutating Resect
 operation must apply the returned plan; do not write its `edits` or generated
 `writes` yourself, even if the change appears small.
 
-Respect dirty-worktree and conflict refusals. Do not add `force: true`, disable
+Preview remains available with staged, unstaged or untracked work; no commit or
+`force` is needed to inspect the next plan. Actual application still respects
+dirty-worktree and conflict refusals. Do not add `force: true`, disable
 verification, discard edits, or commit unrelated work just to make a refused
 operation run. Resolve the actual conflict within the authorized scope, or
 report the specific blocker. A user-requested preview remains a preview.

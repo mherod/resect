@@ -14,7 +14,7 @@ import {
 	WORKTREE_BLOCKED_MESSAGE,
 } from "./shared.ts";
 
-/** Apply MCP preview/dirty-worktree defaults around the shared data operation. */
+/** Default to a read-only preview; the shared operation guards actual writes. */
 export function createModuleMutationTool<
 	Options extends ModuleMutationCommandOptions,
 	Result extends ModuleMutationResult,
@@ -36,7 +36,7 @@ export function createModuleMutationTool<
 		const outcome = await execute(
 			{ ...args, file, dryRun: args.dryRun ?? true },
 			context.project,
-			{ blockDirtyDryRun: true, guardDir: context.project.rootDir }
+			{ guardDir: context.project.rootDir }
 		);
 		if (outcome.blocked || !outcome.result) {
 			return errorText(WORKTREE_BLOCKED_MESSAGE);

@@ -116,8 +116,13 @@ result for batch commands), `translateBeforeFile`, `isApplySuccessful`,
 successful applies after failed verification; restored or no-op changes still
 produce no entry),
 `rollbackRequiresApplySuccess: false` (batches with per-item success, so a
-partially-failed batch still rolls back what applied), and `blockDirtyDryRun:
-true` (MCP surfaces that refuse a dirty dry run).
+partially-failed batch still rolls back what applied).
+
+DO allow read-only refactor previews on dirty worktrees across CLI, MCP and
+library. MCP defaults to preview; do not opt its adapters into
+`blockDirtyDryRun`. Preserve semantic refusals, file bytes, directories, Git
+index and history. Actual writes still require the established worktree guard;
+undo retains its separate later-edit and journal-output proof.
 
 DO pass the complete prepared extraction write scope as `journalFiles` before
 applying. Journal preflight must establish that every path is recoverable from
