@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
-import { realpath } from "node:fs/promises";
+import { mkdir, realpath, symlink } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { cleanup, makeFixture, runCli } from "./__test-helpers.ts";
@@ -331,14 +331,29 @@ test("CLI batches run each affected workspace build once in provider order", asy
 		};
 		const manifestPath = path.join(root, "changes.json");
 		await Bun.write(manifestPath, JSON.stringify(manifest));
+		// Keep this outside workspace independent of any globally installed compiler.
+		const bin = path.join(root, "fixture-bin");
+		await mkdir(bin);
+		for (const command of ["bun", "git", "node", "pnpm", "sh"]) {
+			const executable = Bun.which(command);
+			if (!executable) {
+				throw new Error(`The CLI fixture requires ${command}.`);
+			}
+			await symlink(executable, path.join(bin, command));
+		}
+		expect(Bun.which("tsc", { PATH: bin, cwd: root })).toBeNull();
 		const result = await runCli(["refactor-batch", manifestPath], {
 			cwd: root,
+			env: { PATH: bin },
 		});
 		expect(result.exitCode, `${result.stderr}\n${result.stdout}`).toBe(0);
-		expect(JSON.parse(result.stdout).rebuiltPackages).toEqual([
-			"provider",
-			"consumer",
-		]);
+		const report = JSON.parse(result.stdout);
+		expect(report.typecheck).toMatchObject({
+			success: true,
+			errorsBefore: [],
+			errorsAfter: [],
+		});
+		expect(report.rebuiltPackages).toEqual(["provider", "consumer"]);
 		expect(await Bun.file(path.join(root, "build-order")).text()).toBe(
 			"provider\nconsumer\n"
 		);
