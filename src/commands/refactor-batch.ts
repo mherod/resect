@@ -128,7 +128,7 @@ async function applyRefactorPlan(
 				verify: "rollback",
 				journalEnabled: false,
 				apply: async () => {
-					await assertBatchInputs(plan.expectedInputs);
+					await assertBatchInputs(plan);
 					report.checkpoint = await prepareRefactorRecovery(
 						root,
 						plan.writes,

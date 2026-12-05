@@ -209,7 +209,8 @@ export function moduleMutationConfigSnapshot(current: ProjectConfig): string {
  * Re-resolve edges rather than treating journal-created directories as stale. */
 export async function validateModuleMutationInputs(
 	inputs: ModuleMutationInput[],
-	scope: ModuleMutationScope
+	scope: ModuleMutationScope,
+	resolutionOverlay?: ReadonlyMap<string, string | null>
 ): Promise<ModuleMutationRefusal | undefined> {
 	if (scope.filesystem) {
 		const changed = await validateFileSystemProof(scope.filesystem);
@@ -296,12 +297,19 @@ export async function validateModuleMutationInputs(
 		}
 	}
 	const contexts = [
-		{ probes: scope.resolutions, context: createResolutionContext(current) },
+		{
+			probes: scope.resolutions,
+			context: createResolutionContext(
+				current,
+				resolutionOverlay && createOverlayResolutionHost(resolutionOverlay)
+			),
+		},
 	];
 	if (scope.plannedResolutions) {
-		const overlay = new Map<string, string | null>(
-			(scope.createdSources ?? []).map((file) => [file, ""])
-		);
+		const overlay = new Map(resolutionOverlay);
+		for (const file of scope.createdSources ?? []) {
+			overlay.set(file, "");
+		}
 		for (const file of scope.removedSources ?? []) {
 			overlay.set(file, null);
 		}

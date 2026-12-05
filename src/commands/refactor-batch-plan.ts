@@ -1,5 +1,9 @@
 import path from "node:path";
 import { mapConcurrent } from "../core/concurrency.ts";
+import {
+	type ModuleMutationScope,
+	validateModuleMutationInputs,
+} from "../core/module-mutation-inventory.ts";
 import { isWithinPath } from "../core/path-utils.ts";
 import { resolveProjectContext } from "../core/project-context.ts";
 import type { RefactorRecoveryWrite } from "../core/refactor-recovery.ts";
@@ -63,6 +67,10 @@ export async function planRefactorBatch(
 	const originals = new Map<string, string | null>();
 	const disk = new Map<string, string | null>();
 	const expectedInputs = new Map<string, string>();
+	const declarationScopes: {
+		scope: ModuleMutationScope;
+		overlay: ReadonlyMap<string, string | null>;
+	}[] = [];
 	const projects = new Map<string, ProjectConfig>();
 	const reports: RefactorBatchStepReport[] = [];
 	const measurements: {
@@ -133,8 +141,17 @@ export async function planRefactorBatch(
 								.join("\n")
 						);
 					}
+					if (!(plan.inputs && plan.scope)) {
+						throw new Error(
+							"A declaration move requires its source and scope proof."
+						);
+					}
+					declarationScopes.push({
+						scope: plan.scope,
+						overlay: new Map(current),
+					});
 					report.compatibilityExports = plan.result.compatibilityExports;
-					for (const input of plan.inputs ?? []) {
+					for (const input of plan.inputs) {
 						if (!current.has(input.file)) {
 							const earlier = expectedInputs.get(input.file);
 							if (earlier && earlier !== input.expectedHash) {
@@ -272,6 +289,7 @@ export async function planRefactorBatch(
 		writes,
 		reports,
 		expectedInputs,
+		declarationScopes,
 		measurements,
 	};
 }
@@ -297,12 +315,25 @@ export async function verifyBatchOutput(
 }
 
 export async function assertBatchInputs(
-	expectedInputs: ReadonlyMap<string, string>
+	plan: Pick<
+		Awaited<ReturnType<typeof planRefactorBatch>>,
+		"expectedInputs" | "declarationScopes"
+	>
 ): Promise<void> {
-	await mapConcurrent([...expectedInputs], async ([file, hash]) => {
+	await mapConcurrent([...plan.expectedInputs], async ([file, hash]) => {
 		const current = await readBatchFile(file);
 		if (current === null || hashPlannedContent(current) !== hash) {
 			throw new Error(`Refactor plan is stale: ${file}.`);
 		}
 	});
+	// Content hashes are checked against disk above. Replay each move's virtual
+	// resolver view while revalidating its on-disk configuration and path proof.
+	for (const { scope, overlay } of plan.declarationScopes) {
+		const stale = await validateModuleMutationInputs([], scope, overlay);
+		if (stale) {
+			throw new Error(
+				`Refactor plan is stale: ${stale.file}. ${stale.message}`
+			);
+		}
+	}
 }
