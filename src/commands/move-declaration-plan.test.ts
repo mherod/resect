@@ -6,7 +6,8 @@ import { planMoveDeclaration } from "./move-declaration-plan.ts";
 
 async function prepare(
 	files: Record<string, string>,
-	target = "nested/target.ts"
+	target = "nested/target.ts",
+	preserveSourceExport = false
 ) {
 	const fixture = await makeProject({
 		name: "declaration-move-plan",
@@ -19,7 +20,10 @@ async function prepare(
 		fixture.path("source.ts"),
 		fixture.path(target),
 		source.indexOf("selected"),
-		loadProjectDirect(fixture.path("tsconfig.json"))
+		loadProjectDirect(fixture.path("tsconfig.json")),
+		undefined,
+		undefined,
+		preserveSourceExport
 	);
 	const after = (name: string) =>
 		applyStructuredEdits(
@@ -28,6 +32,99 @@ async function prepare(
 		);
 	return { fixture, plan, after };
 }
+
+test("ordered preview moves a declaration out of an earlier virtual destination", async () => {
+	const source = "export type selected = string;";
+	const { fixture, plan } = await prepare({ "source.ts": source });
+	expect(plan.result.success).toBe(true);
+	const overlay = new Map(
+		plan.result.edits.map(({ file }) => [
+			file,
+			applyStructuredEdits(
+				file === fixture.path("source.ts") ? source : "",
+				plan.result.edits.filter((edit) => edit.file === file)
+			),
+		])
+	);
+	const firstTarget = fixture.path("nested/target.ts");
+	const finalTarget = fixture.path("final.ts");
+	const next = await planMoveDeclaration(
+		firstTarget,
+		finalTarget,
+		overlay.get(firstTarget)?.indexOf("selected") ?? -1,
+		loadProjectDirect(fixture.path("tsconfig.json")),
+		undefined,
+		overlay
+	);
+	expect(next.result.errors).toEqual([]);
+	expect(next.result.edits.some(({ file }) => file === finalTarget)).toBe(true);
+	expect(await Bun.file(firstTarget).exists()).toBe(false);
+	expect(await Bun.file(finalTarget).exists()).toBe(false);
+	expect(await Bun.file(fixture.path("source.ts")).text()).toBe(source);
+});
+
+test("opt-in compatibility aliases preserve a transitive wildcard barrel", async () => {
+	const files = {
+		"source.ts": "export function selected() { return 1; }",
+		"barrel.ts": 'export * from "./source";',
+		"public.ts": 'export * from "./barrel";',
+		"consumer.ts":
+			'import { selected } from "./public"; export function consume() { return selected(); }',
+	};
+	const { fixture, plan, after } = await prepare(files, "target.ts", true);
+	expect(plan.result.errors).toEqual([]);
+	expect(after("source.ts")).toContain('export { selected } from "./target";');
+	expect(after("target.ts")).toContain("export function selected()");
+	expect(after("barrel.ts")).toBe(files["barrel.ts"]);
+	expect(after("public.ts")).toBe(files["public.ts"]);
+	expect(after("consumer.ts")).toBe(files["consumer.ts"]);
+	expect(plan.result.compatibilityExports).toEqual([
+		{
+			name: "selected",
+			source: fixture.path("source.ts"),
+			target: fixture.path("target.ts"),
+			wildcardBarrels: [fixture.path("barrel.ts"), fixture.path("public.ts")],
+		},
+	]);
+});
+
+test("compatibility fails closed when a wildcard barrel has competing bindings", async () => {
+	const { fixture, plan } = await prepare(
+		{
+			"source.ts": "export function selected() { return 1; }",
+			"other.ts": "export function selected() { return 2; }",
+			"barrel.ts": 'export * from "./source"; export * from "./other";',
+		},
+		"target.ts",
+		true
+	);
+	expect(plan.result.errors).toEqual([
+		expect.objectContaining({
+			file: fixture.path("barrel.ts"),
+			message: expect.stringContaining('export "selected"'),
+		}),
+	]);
+	expect(plan.result.edits).toEqual([]);
+});
+
+test("compatibility refuses a wildcard whose other export source is unresolved", async () => {
+	const { fixture, plan } = await prepare(
+		{
+			"source.ts": "export function selected() { return 1; }",
+			"barrel.ts":
+				'export * from "./source"; export * from "missing-external";',
+		},
+		"target.ts",
+		true
+	);
+	expect(plan.result.errors).toEqual([
+		expect.objectContaining({
+			file: fixture.path("barrel.ts"),
+			message: expect.stringContaining('export "selected"'),
+		}),
+	]);
+	expect(plan.result.edits).toEqual([]);
+});
 
 test("[BDD:MDEC-001,MDEC-003,MDEC-004,MDEC-005,MDEC-011] previews one generic declaration, dependencies, source references and explicit consumers", async () => {
 	const files = {

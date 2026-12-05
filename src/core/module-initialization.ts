@@ -88,7 +88,12 @@ export function moduleInitializationError(
 		) {
 			continue;
 		}
-		return `Module initialization is not proven inert at line ${source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1}.`;
+		const line =
+			source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1;
+		const syntax = ts.isExpressionStatement(statement)
+			? ts.SyntaxKind[statement.expression.kind]
+			: ts.SyntaxKind[statement.kind];
+		return `Module initialization is not proven inert at line ${line} (${syntax}).`;
 	}
 	return undefined;
 }

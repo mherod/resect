@@ -5,6 +5,10 @@ import { declarationReach } from "../core/package-boundary-references.ts";
 import { isWithinPath } from "../core/path-utils.ts";
 import { createProgram, createProjectLoader } from "../core/project.ts";
 import { resolveProjectContext } from "../core/project-context.ts";
+import {
+	createOverlayCompilerHost,
+	createOverlayResolutionHost,
+} from "../core/resolution-overlay.ts";
 import { calculateRelativeSpecifier } from "../core/resolver.ts";
 import { getDeclarationModuleSpecifier } from "../core/scanner.ts";
 import type { ProjectConfig } from "../types.ts";
@@ -26,6 +30,14 @@ export interface PackageExtraction {
 	project: ProjectConfig;
 	sourceManifest?: string;
 	barrel: string;
+	overlay?: ReadonlyMap<string, string | null>;
+}
+
+function realComponentPath(
+	file: string,
+	overlay?: ReadonlyMap<string, string | null>
+): string {
+	return overlay?.has(file) ? file : realpathSync(file);
 }
 
 function createEmitSettingsLookup() {
@@ -67,7 +79,8 @@ function reachesRuntimeDependency(
 	entrypoints: ts.SourceFile[],
 	targets: ReadonlySet<string>,
 	program: ts.Program,
-	verbatimForFile: (file: string) => boolean
+	verbatimForFile: (file: string) => boolean,
+	overlay?: ReadonlyMap<string, string | null>
 ): boolean {
 	const checker = program.getTypeChecker();
 	const pending = [...entrypoints];
@@ -77,7 +90,7 @@ function reachesRuntimeDependency(
 			continue;
 		}
 		visited.add(file);
-		if (targets.has(realpathSync(file.fileName))) {
+		if (targets.has(realComponentPath(file.fileName, overlay))) {
 			return true;
 		}
 		for (const statement of file.statements) {
@@ -105,10 +118,12 @@ function checkComponentBarrel(
 	source: string,
 	runtimeImports: string[]
 ): void {
-	const program = createProgram(context.project, [
-		context.barrel,
-		...runtimeImports,
-	]);
+	const { project, overlay } = context;
+	const program = createProgram(
+		project,
+		[context.barrel, ...runtimeImports],
+		overlay && createOverlayCompilerHost(project.compilerOptions, overlay)
+	);
 	const barrel = program.getSourceFile(context.barrel);
 	if (!barrel) {
 		throw new Error(`Cannot inspect destination barrel ${context.barrel}.`);
@@ -121,14 +136,15 @@ function checkComponentBarrel(
 			`Destination barrel ${context.importSpecifier} already exports ${componentName}.`
 		);
 	}
-	const caller = realpathSync(source);
+	const caller = realComponentPath(source, overlay);
 	const verbatimForFile = createEmitSettingsLookup();
 	if (
 		reachesRuntimeDependency(
 			[barrel],
 			new Set([caller]),
 			program,
-			verbatimForFile
+			verbatimForFile,
+			overlay
 		)
 	) {
 		throw new Error(
@@ -141,9 +157,10 @@ function checkComponentBarrel(
 	if (
 		reachesRuntimeDependency(
 			importedModules,
-			new Set([caller, realpathSync(context.barrel)]),
+			new Set([caller, realComponentPath(context.barrel, overlay)]),
 			program,
-			verbatimForFile
+			verbatimForFile,
+			overlay
 		)
 	) {
 		throw new Error(
@@ -155,8 +172,10 @@ function checkComponentBarrel(
 export function resolveComponentPackage(
 	source: string,
 	target: string,
-	sourceProject: ProjectConfig
+	sourceProject: ProjectConfig,
+	overlay?: ReadonlyMap<string, string | null>
 ): PackageExtraction | undefined {
+	const host = overlay ? createOverlayResolutionHost(overlay) : ts.sys;
 	const sourceManifest = packageManifest(source);
 	const targetManifest = packageManifest(target);
 	if (sourceManifest === targetManifest || !targetManifest) {
@@ -199,7 +218,7 @@ export function resolveComponentPackage(
 					isWithinPath(directory, barrel) &&
 					isWithinPath(path.dirname(barrel), target) &&
 					/^index\.[cm]?tsx?$/.test(path.basename(barrel)) &&
-					ts.sys.fileExists(barrel)
+					host.fileExists(barrel)
 				)
 			) {
 				return [];
@@ -218,7 +237,7 @@ export function resolveComponentPackage(
 	}
 	if (
 		!(
-			sourceProject.files.includes(source) &&
+			(sourceProject.files.includes(source) || overlay?.has(source)) &&
 			project.files.includes(selected.barrel)
 		) ||
 		selected.barrel === target
@@ -235,11 +254,12 @@ export function resolveComponentPackage(
 		importSpecifier,
 		source,
 		sourceProject.compilerOptions,
-		ts.sys
+		host
 	).resolvedModule;
 	if (
 		!resolved ||
-		realpathSync(resolved.resolvedFileName) !== realpathSync(selected.barrel)
+		realComponentPath(resolved.resolvedFileName, overlay) !==
+			realComponentPath(selected.barrel, overlay)
 	) {
 		throw new Error(
 			`The source project cannot resolve ${importSpecifier} to ${selected.barrel}.`
@@ -250,6 +270,7 @@ export function resolveComponentPackage(
 		project,
 		barrel: selected.barrel,
 		sourceManifest: sourceManifest && realpathSync(sourceManifest),
+		overlay,
 	};
 }
 
@@ -276,6 +297,8 @@ function resolveGeneratedRuntimeImports(
 		true
 	);
 	const runtimeImports: string[] = [];
+	const { overlay } = context;
+	const host = overlay ? createOverlayResolutionHost(overlay) : ts.sys;
 	const verbatim =
 		context.project.compilerOptions.verbatimModuleSyntax ?? false;
 	let sourceAmbient: ReadonlySet<string> | undefined;
@@ -294,7 +317,7 @@ function resolveGeneratedRuntimeImports(
 			specifier,
 			target,
 			context.project.compilerOptions,
-			ts.sys
+			host
 		).resolvedModule;
 		const original = specifier.startsWith(".")
 			? undefined
@@ -302,7 +325,7 @@ function resolveGeneratedRuntimeImports(
 					specifier,
 					source,
 					sourceProject.compilerOptions,
-					ts.sys
+					host
 				).resolvedModule;
 		if (!resolved) {
 			if (!(specifier.startsWith(".") || original)) {
@@ -317,10 +340,10 @@ function resolveGeneratedRuntimeImports(
 				`Destination project cannot resolve extracted dependency ${specifier}.`
 			);
 		}
-		const file = realpathSync(resolved.resolvedFileName);
+		const file = realComponentPath(resolved.resolvedFileName, overlay);
 		const owner = packageManifest(file);
 		if (
-			file === realpathSync(context.barrel) ||
+			file === realComponentPath(context.barrel, overlay) ||
 			(context.sourceManifest &&
 				owner &&
 				realpathSync(owner) === context.sourceManifest)
@@ -331,7 +354,8 @@ function resolveGeneratedRuntimeImports(
 		}
 		if (
 			!specifier.startsWith(".") &&
-			(!original || realpathSync(original.resolvedFileName) !== file)
+			(!original ||
+				realComponentPath(original.resolvedFileName, overlay) !== file)
 		) {
 			throw new Error(
 				`Extracted dependency ${specifier} resolves differently in the destination project.`
@@ -350,7 +374,10 @@ export function planComponentPackageExport(
 	codegen: ComponentCodegenResult,
 	source: string,
 	sourceProject: ProjectConfig
-): ExtractComponentWrite {
+): { write: ExtractComponentWrite; original: string } {
+	const original =
+		context.overlay?.get(context.barrel) ??
+		readFileSync(context.barrel, "utf8");
 	const runtimeImports = resolveGeneratedRuntimeImports(
 		context,
 		target,
@@ -359,12 +386,14 @@ export function planComponentPackageExport(
 		sourceProject
 	);
 	checkComponentBarrel(context, codegen.componentName, source, runtimeImports);
-	const original = readFileSync(context.barrel, "utf8");
 	const specifier = calculateRelativeSpecifier(context.barrel, target);
 	const separator = original.length > 0 && !original.endsWith("\n") ? "\n" : "";
 	return {
-		file: context.barrel,
-		kind: "modify",
-		content: `${original}${separator}export { ${codegen.componentName} } from ${JSON.stringify(specifier)};\n`,
+		original,
+		write: {
+			file: context.barrel,
+			kind: "modify",
+			content: `${original}${separator}export { ${codegen.componentName} } from ${JSON.stringify(specifier)};\n`,
+		},
 	};
 }

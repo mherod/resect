@@ -314,6 +314,22 @@ export type {
 	PackageAuditReport,
 } from "./commands/package-audit.ts";
 export { auditPackage, packageAuditCommand } from "./commands/package-audit.ts";
+export type {
+	RefactorBatchJob,
+	RefactorBatchProgress,
+	RefactorBatchReport,
+} from "./commands/refactor-batch.ts";
+export {
+	executeRefactorBatch,
+	recoverRefactorBatchCommand,
+	refactorBatchCommand,
+	refactorBatchStatus,
+	startRefactorBatch,
+} from "./commands/refactor-batch.ts";
+export type {
+	RefactorBatchManifest,
+	RefactorBatchStep,
+} from "./commands/refactor-batch-input.ts";
 // ── Commands: rename ────────────────────────────────────────────────
 export type {
 	RenameExecutionContext,

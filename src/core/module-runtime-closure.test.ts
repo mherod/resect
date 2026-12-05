@@ -60,6 +60,9 @@ for (const dependency of [
 		).toMatchObject({
 			file: fixture.path("dep.ts"),
 			code: "UnsupportedTarget",
+			message: expect.stringContaining(
+				`${fixture.path("source.ts")} via "@dep" → ${fixture.path("dep.ts")}`
+			),
 		});
 	});
 }

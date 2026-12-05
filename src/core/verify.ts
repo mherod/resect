@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import ts from "typescript";
 import { logger } from "../cli-logger.ts";
@@ -21,6 +22,7 @@ import {
 
 /** Marker prefix for the synthetic "tsc fatalled with no parseable diagnostic" error string. */
 export const VERIFY_INCOMPLETE_PREFIX = "VERIFY_INCOMPLETE:";
+const TSC_EXECUTABLE = process.platform === "win32" ? "tsc.cmd" : "tsc";
 
 /**
  * Resolve a tsc diagnostic's (possibly project-relative) file path to an absolute
@@ -279,8 +281,7 @@ export interface TypeCheckOutcome {
 	incomplete: boolean;
 }
 
-function findLocalTypeScriptBinary(project: ProjectConfig): string {
-	const executable = process.platform === "win32" ? "tsc.cmd" : "tsc";
+function findLocalTypeScriptBinary(project: ProjectConfig): string | undefined {
 	const roots = [
 		path.dirname(project.tsconfigPath),
 		project.rootDir,
@@ -291,7 +292,12 @@ function findLocalTypeScriptBinary(project: ProjectConfig): string {
 		let current = path.resolve(root);
 		while (!visited.has(current)) {
 			visited.add(current);
-			const candidate = path.join(current, "node_modules", ".bin", executable);
+			const candidate = path.join(
+				current,
+				"node_modules",
+				".bin",
+				TSC_EXECUTABLE
+			);
 			if (existsSync(candidate)) {
 				return candidate;
 			}
@@ -302,7 +308,16 @@ function findLocalTypeScriptBinary(project: ProjectConfig): string {
 			current = parent;
 		}
 	}
-	return executable;
+	return undefined;
+}
+
+function findInstalledTypeScriptScript(): string | undefined {
+	try {
+		return createRequire(import.meta.url).resolve("typescript/bin/tsc");
+	} catch {
+		// Standalone builds may have no separate TypeScript CLI on disk.
+		return undefined;
+	}
 }
 
 /**
@@ -404,12 +419,23 @@ export async function runTypeCheckDetailed(
 			incomplete: true,
 		};
 	}
-	const tsc = findLocalTypeScriptBinary(project);
-
-	const result = await getRuntime().process.exec(
-		[tsc, "--noEmit", "-p", tsconfigPath, "--pretty", "false"],
+	const localTsc = findLocalTypeScriptBinary(project);
+	const args = ["--noEmit", "-p", tsconfigPath, "--pretty", "false"];
+	const runtime = getRuntime();
+	let result = await runtime.process.exec(
+		[localTsc ?? TSC_EXECUTABLE, ...args],
 		{ cwd }
 	);
+	if (!localTsc && result.termination.kind === "spawn-error") {
+		// A CLI launched from an external project can use Resect's own installed dependency.
+		const installedTsc = findInstalledTypeScriptScript();
+		if (installedTsc) {
+			result = await runtime.process.exec(
+				[process.execPath, installedTsc, ...args],
+				{ cwd }
+			);
+		}
+	}
 
 	// Abnormal or truncated termination must NEVER parse as a clean run
 	// (#245): Node used to report spawn failure as exitCode null, and

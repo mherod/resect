@@ -2,7 +2,7 @@
 name: refactor
 description: Perform TypeScript and JavaScript structural changes through actual Resect operations, from analysis and preview through verified application. Use for iterative boundary refactoring, moves, symbol renames, signature changes, declaration deletion, export conversion, inlining and extraction.
 metadata:
-  resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant,extract-interface
+  resect-commands: move,move-directory,move-declaration,delete-declaration,rename,convert-export,inline,inline-constant,extract-common,extract-component,extract-function,change-signature,introduce-parameter,extract-type,extract-constant,extract-interface,refactor-batch
 ---
 
 # Refactor with Resect

@@ -262,12 +262,15 @@ export function prepareDeclarationDependencies(
 				const imported = moduleStatementBindings(source, statement)
 					.filter((binding) => dependency.locals.includes(binding.local))
 					.map((binding) => binding.imported);
-				if (
-					!dependencySource ||
-					unresolvedStaticBinding(dependencySource, imported) !== undefined
-				) {
+				if (!dependencySource) {
 					return fail(
-						`Dependency "${oldSpecifier}" does not prove every required imported binding.`
+						`Dependency "${oldSpecifier}" resolves to "${original.target}" outside the proven inventory. Load its owning TypeScript project before moving this declaration.`
+					);
+				}
+				const unproven = unresolvedStaticBinding(dependencySource, imported);
+				if (unproven !== undefined) {
+					return fail(
+						`Dependency "${oldSpecifier}" does not expose a proven binding for "${unproven}" in "${original.target}". Check missing, conflicting, or wildcard exports for this name.`
 					);
 				}
 				nextSpecifier = declarationSpecifier(
@@ -411,19 +414,19 @@ export function declarationConsumerChanges(
 		const originalModule = environment.inventory.sources.get(
 			environment.source
 		);
-		if (
-			!originalModule ||
-			unresolvedStaticBinding(
-				originalModule,
-				bindings.map((binding) => binding.imported)
-			) !== undefined
-		) {
+		const unproven = originalModule
+			? unresolvedStaticBinding(
+					originalModule,
+					bindings.map((binding) => binding.imported)
+				)
+			: bindings[0]?.imported;
+		if (!originalModule || unproven !== undefined) {
 			return {
 				changes: [],
 				references: [],
 				error: {
 					code: "IncompleteCoverage",
-					message: `Line ${usage.line}: an affected static binding is unresolved or ambiguous before movement.`,
+					message: `Line ${usage.line}: the affected binding "${unproven ?? "(unknown)"}" from "${usage.specifier}" is unresolved or ambiguous before movement. Check that the source module exports this name exactly once.`,
 				},
 			};
 		}

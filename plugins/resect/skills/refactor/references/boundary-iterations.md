@@ -39,6 +39,81 @@ package or workspace checks. Report the verified count against the target,
 the boundaries changed, the checks and their results, and any specific blockers
 that caused a shortfall.
 
+## Apply a verified batch
+
+Use `refactor-batch` for compatible declaration moves, JSX extractions, and
+explicit named import substitutions. Supply one manifest with a workspace root
+and ordered steps. Each step sees the exact proposed source from earlier
+steps, so use offsets and selectors for that state. Review the combined writes
+before applying. Opt into `preserveSourceExport` on declaration moves that
+need to keep their old public binding, or supply the old and new module and
+export names for a `substitute-import` step. Substitution preserves the local
+binding and checks its type contract. If the old function returns a wrapper
+object and the new function returns one of its properties directly, supply
+`returnProperty` with that property name. Resect supports plain single-property
+destructuring and checks the replacement call before planning the edit.
+Inspect the reported test and story
+references before changing what they assert.
+
+```json mcp-call
+{
+  "name": "refactor-batch",
+  "arguments": {
+    "action": "preview",
+    "manifest": {
+      "root": "/repo",
+      "rebuild": true,
+      "steps": [
+        {
+          "kind": "substitute-import",
+          "file": "apps/web/status.tsx",
+          "fromModule": "./legacy-status",
+          "fromName": "useStatus",
+          "toModule": "@repo/ui/adapters",
+          "toName": "useStatus",
+          "boundary": {
+            "owner": "UI adapters",
+            "rule": "The status view uses the public adapter without depending on the legacy module.",
+            "measure": {
+              "kind": "dependency",
+              "from": "apps/web/status.tsx",
+              "to": "apps/web/legacy-status.ts"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+Use MCP `action: "start"` with the same manifest to apply on a clean
+worktree. Poll `action: "status"` with the returned `id`. Save the returned
+`checkpointPath`. The job status belongs to the running MCP server, while the
+checkpoint becomes available on disk before the first write. To run a long
+preview as a job, use `action: "start"` with `dryRun: true`. The CLI takes
+the same manifest as a JSON file and
+waits for completion. Use the optional `rebuild` setting when generated output
+needs refreshing. It runs affected workspace build scripts once in dependency
+order. The batch checks TypeScript diagnostics before and after across the
+selected projects.
+
+The evidence reports static dependency or cycle changes per requested
+measurement. Preview measurements are predictions. The verified count requires
+a successful apply and a reduction that still holds at the end of the batch
+relative to its original baseline.
+Keep the focused behavior tests in the iteration evidence.
+
+If recovery is incomplete, keep the checkpoint path and inspect the pending
+files before editing them. After resolving the disk or filesystem problem,
+use MCP `action: "recover"` with the same `root` and the `checkpoint` path, or
+run `resect refactor-batch recover <root> <checkpoint>`. Recovery restores
+source files and preserves newer edits. If a build ran before rollback,
+rebuild the packages listed in `rebuildAfterRecovery` from the restored source
+before relying on generated artifacts. When recovery loads a checkpoint from
+disk, the list includes every planned build because the checkpoint cannot tell
+which builds had started before the interruption.
+
 ## Measure boundary improvement
 
 Prefer reducing dependency violations across the intended boundary. Compare

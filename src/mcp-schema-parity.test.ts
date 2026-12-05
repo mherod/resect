@@ -767,6 +767,14 @@ const MCP_PARITY_GAPS = {
 		],
 	},
 	manual: {
+		"refactor-batch": [
+			"action",
+			"manifest",
+			"dryRun",
+			"id",
+			"root",
+			"checkpoint",
+		],
 		rename: [
 			"file",
 			"oldName",

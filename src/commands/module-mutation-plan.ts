@@ -80,6 +80,7 @@ export async function composeModuleMutationPlan<
 	},
 	options: {
 		createdFiles?: ReadonlySet<string>;
+		overlay?: ReadonlyMap<string, string | null>;
 		scope?: Pick<
 			ModuleMutationScope,
 			"filesystem" | "createdSources" | "plannedResolutions"
@@ -114,10 +115,11 @@ export async function composeModuleMutationPlan<
 		try {
 			if (created) {
 				if (
-					!options.scope?.filesystem?.observations.some(
+					options.overlay?.get(target) !== null &&
+					(!options.scope?.filesystem?.observations.some(
 						(entry) => entry.file === target && entry.kind === "absent"
 					) ||
-					(await observeFileSystem(target)).kind !== "absent"
+						(await observeFileSystem(target)).kind !== "absent")
 				) {
 					return fail({
 						file: target,
@@ -127,7 +129,9 @@ export async function composeModuleMutationPlan<
 				}
 				content = "";
 			} else {
-				content = await getRuntime().fs.readFile(target);
+				content =
+					options.overlay?.get(target) ??
+					(await getRuntime().fs.readFile(target));
 			}
 		} catch (error) {
 			return fail({

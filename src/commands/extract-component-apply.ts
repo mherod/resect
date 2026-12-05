@@ -516,11 +516,17 @@ function componentDirectives(source: ts.SourceFile) {
 export function planPreparedComponent(
 	prepared: PreparedExtractComponent,
 	newFile: string,
-	destinationExists: boolean
+	destinationExists: boolean,
+	overlay?: ReadonlyMap<string, string | null>
 ) {
 	const { sourceFile, jsxNode, absolutePath, project } = prepared;
 	const target = path.resolve(newFile);
-	const destination = resolveComponentPackage(absolutePath, target, project);
+	const destination = resolveComponentPackage(
+		absolutePath,
+		target,
+		project,
+		overlay
+	);
 	const codegen = buildPreparedComponentModule(prepared, newFile);
 	if (
 		destination &&
@@ -537,18 +543,19 @@ export function planPreparedComponent(
 		destinationExists,
 		publicImportSpecifier: destination?.importSpecifier,
 	});
-	if (destination) {
-		plan.writes.push(
-			planComponentPackageExport(
-				destination,
-				target,
-				codegen,
-				absolutePath,
-				project
-			)
+	const barrel =
+		destination &&
+		planComponentPackageExport(
+			destination,
+			target,
+			codegen,
+			absolutePath,
+			project
 		);
+	if (barrel) {
+		plan.writes.push(barrel.write);
 	}
-	return { plan, codegen, destination };
+	return { plan, codegen, destination, barrel };
 }
 
 /**

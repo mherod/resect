@@ -56,3 +56,30 @@ export function createOverlayResolutionHost(
 				: (ts.sys.realpath?.(file) ?? file),
 	};
 }
+
+/** Give the checker the same file view as planning and module resolution. */
+export function createOverlayCompilerHost(
+	options: ts.CompilerOptions,
+	overlay: ReadonlyMap<string, string | null>
+): ts.CompilerHost {
+	const base = ts.createCompilerHost(options);
+	const resolution = createOverlayResolutionHost(overlay);
+	return {
+		...base,
+		fileExists: (file) => resolution.fileExists(file),
+		readFile: (file) => resolution.readFile(file),
+		directoryExists: (directory) =>
+			resolution.directoryExists?.(directory) ?? false,
+		realpath: (file) => resolution.realpath?.(file) ?? file,
+		getSourceFile(file, languageVersion, onError, shouldCreate) {
+			const key = normalizePath(file);
+			if (overlay.has(key)) {
+				const text = overlay.get(key);
+				return text == null
+					? undefined
+					: ts.createSourceFile(file, text, languageVersion, true);
+			}
+			return base.getSourceFile(file, languageVersion, onError, shouldCreate);
+		},
+	};
+}
