@@ -61,6 +61,7 @@ import {
 } from "./option-domains.ts";
 import type { CliValues, OptionName } from "./option-flags.ts";
 import type { RangeMutationOptions } from "./range-mutation-execution.ts";
+import { refactorBatchCommand } from "./refactor-batch.ts";
 
 export type { CliValues } from "./option-flags.ts";
 
@@ -685,6 +686,16 @@ export const COMMANDS: CommandDef[] = [
 				verbose: values.verbose,
 				project: values.project,
 			});
+		},
+	},
+
+	{
+		name: "refactor-batch",
+		helpText: cliHelp("refactor-batch"),
+		options: ["dry-run"],
+		run: async ([manifest, ...args], values) => {
+			requireArg("refactor-batch", "<manifest.json>", manifest);
+			await refactorBatchCommand(manifest, args, values["dry-run"] ?? false);
 		},
 	},
 

@@ -64,8 +64,21 @@ export function validateRuntimeClosure(
 	inventory: ModuleMutationInventory,
 	roots: Iterable<string>
 ): ModuleMutationRefusal | undefined {
+	const rootFiles = new Set(roots);
+	const parentEdges = new Map<string, ModuleMutationResolution>();
+	const trace = (file: string): string => {
+		const chain = [file];
+		for (
+			let edge = parentEdges.get(file);
+			edge;
+			edge = parentEdges.get(edge.file)
+		) {
+			chain.push(`${edge.file} via "${edge.specifier}"`);
+		}
+		return ` Initialization path: ${chain.reverse().join(" → ")}.`;
+	};
 	let failure: ModuleMutationRefusal | undefined;
-	reachableNodes(roots, (file) => {
+	reachableNodes(rootFiles, (file) => {
 		if (failure) {
 			return [];
 		}
@@ -74,7 +87,7 @@ export function validateRuntimeClosure(
 			failure = {
 				file,
 				code: "IncompleteCoverage",
-				message: "A runtime dependency is outside the proven module inventory.",
+				message: `A runtime dependency is outside the proven module inventory.${trace(file)}`,
 			};
 			return [];
 		}
@@ -82,7 +95,7 @@ export function validateRuntimeClosure(
 			failure = {
 				file,
 				code: "UnsupportedTarget",
-				message: source.initializationError,
+				message: `${source.initializationError}${trace(file)}`,
 			};
 			return [];
 		}
@@ -95,9 +108,12 @@ export function validateRuntimeClosure(
 				failure = {
 					file,
 					code: "UnsupportedTarget",
-					message: `Runtime dependency "${edge.specifier}" has no proven initialization behavior.`,
+					message: `Runtime dependency "${edge.specifier}" has no proven initialization behavior.${trace(file)}`,
 				};
 				return [];
+			}
+			if (!(rootFiles.has(edge.target) || parentEdges.has(edge.target))) {
+				parentEdges.set(edge.target, edge);
 			}
 			targets.push(edge.target);
 		}

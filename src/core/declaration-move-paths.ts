@@ -89,7 +89,8 @@ function supportsEsm(
 export async function proveDeclarationPaths(
 	project: ProjectConfig,
 	source: string,
-	target: string
+	target: string,
+	overlay?: ReadonlyMap<string, string | null>
 ): Promise<{ proof?: DeclarationPathProof; error?: ModuleMutationRefusal }> {
 	const { observations, observe } = createFileSystemObserver();
 
@@ -131,20 +132,31 @@ export async function proveDeclarationPaths(
 		}
 		await inspectSourcePathAncestry(source, sourcePackage.directory, observe);
 		await inspectSourcePathAncestry(target, targetPackage.directory, observe);
-		if (observations.get(source)?.kind !== "file") {
+		const sourceState = observations.get(source);
+		const targetState = observations.get(target);
+		const virtualSource = overlay?.get(source);
+		if (
+			virtualSource === null ||
+			(virtualSource === undefined && sourceState?.kind !== "file")
+		) {
 			throw new Error("Selected source does not exist.");
 		}
 		if (
-			observations.get(source)?.identity === observations.get(target)?.identity
+			sourceState?.identity &&
+			sourceState.identity === targetState?.identity
 		) {
 			throw new Error(
 				"Source and destination refer to the same file identity."
 			);
 		}
-		if (!project.files.includes(source)) {
+		const reads = new Map<string, string | undefined>();
+		if (
+			!project.files.includes(source) &&
+			(typeof virtualSource !== "string" ||
+				!includesProposedSource(project.tsconfigPath, source, reads))
+		) {
 			throw new Error("Selected source is outside the configured project.");
 		}
-		const reads = new Map<string, string | undefined>();
 		if (!includesProposedSource(project.tsconfigPath, target, reads)) {
 			throw new Error(
 				"Destination is excluded by the selected TypeScript configuration."
@@ -174,7 +186,9 @@ export async function proveDeclarationPaths(
 		return {
 			proof: {
 				filesystem: { observations: [...observations.values()] },
-				targetExists: observations.get(target)?.kind === "file",
+				targetExists: overlay?.has(target)
+					? overlay.get(target) !== null
+					: targetState?.kind === "file",
 			},
 		};
 	} catch (error) {
@@ -192,13 +206,17 @@ export async function proveDeclarationPaths(
 export async function proveDeclarationConsumerPaths(
 	project: ProjectConfig,
 	files: Iterable<string>,
-	proof: FileSystemProof
+	proof: FileSystemProof,
+	overlay?: ReadonlyMap<string, string | null>
 ): Promise<ModuleMutationRefusal | undefined> {
 	const { observations, observe } = createFileSystemObserver(proof);
 	for (const file of files) {
 		try {
 			await inspectSourcePathAncestry(file, project.rootDir, observe);
-			if (observations.get(file)?.kind !== "file") {
+			if (
+				observations.get(file)?.kind !== "file" &&
+				typeof overlay?.get(file) !== "string"
+			) {
 				throw new Error(
 					"An affected consumer must remain an existing source file."
 				);

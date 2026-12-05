@@ -1,5 +1,10 @@
 import path from "node:path";
 import ts from "typescript";
+import {
+	type DeclarationCompatibilityExport,
+	declarationWildcardBarrels,
+	proveDeclarationCompatibility,
+} from "../core/declaration-compatibility.ts";
 import type { DeclarationMoveSelection } from "../core/declaration-move-analysis.ts";
 import { populateDeclarationDestination } from "../core/declaration-move-destination.ts";
 import {
@@ -23,6 +28,7 @@ import {
 	type ModuleMutationRefusal,
 	type ModuleMutationResolution,
 	type ModuleMutationUsage,
+	mergeModuleMutationInputs,
 	outsideModuleInputs,
 	scanModuleMutationEdges,
 } from "../core/module-mutation-inventory.ts";
@@ -66,7 +72,10 @@ export function refusedDeclarationMove(
 	);
 }
 
-function selectConsumers(environment: DeclarationMoveEnvironment): {
+function selectConsumers(
+	environment: DeclarationMoveEnvironment,
+	preserveSourceExport: boolean
+): {
 	files: Map<string, ModuleMutationUsage[]>;
 	errors: ModuleMutationRefusal[];
 } {
@@ -95,7 +104,8 @@ function selectConsumers(environment: DeclarationMoveEnvironment): {
 	for (const usage of inventory.consumers.get(source) ?? []) {
 		if (
 			usage.type === "require-resolve" ||
-			usage.type === "import-side-effect"
+			usage.type === "import-side-effect" ||
+			(preserveSourceExport && usage.type === "export-all" && !usage.nested)
 		) {
 			continue;
 		}
@@ -107,7 +117,10 @@ function selectConsumers(environment: DeclarationMoveEnvironment): {
 			errors.push({
 				file: usage.file,
 				code: "IncompleteCoverage",
-				message: `Line ${usage.line}: affected ${usage.type} cannot prove the moved declaration's complete identity.`,
+				message:
+					usage.type === "export-all"
+						? `Line ${usage.line}: wildcard re-export from "${usage.specifier}" obscures the public path for "${selection.name}". Select a verified compatibility re-export to keep this public name or make the wildcard explicit.`
+						: `Line ${usage.line}: affected ${usage.type} from "${usage.specifier}" cannot prove the complete identity of "${selection.name}".`,
 			});
 			continue;
 		}
@@ -122,13 +135,14 @@ function selectConsumers(environment: DeclarationMoveEnvironment): {
 
 function sourceImportBack(
 	content: string,
-	environment: DeclarationMoveEnvironment
+	environment: DeclarationMoveEnvironment,
+	compatibility: boolean
 ): string {
 	const { source, target, selection, project } = environment;
 	const newline =
 		content.match(/\r?\n/u)?.[0] ?? selection.text.match(/\r?\n/u)?.[0] ?? "\n";
 	let updated = content;
-	if (selection.sourceReferences) {
+	if (selection.sourceReferences || compatibility) {
 		const runtimeEsm =
 			project.compilerOptions.module === ts.ModuleKind.Node16 ||
 			project.compilerOptions.module === ts.ModuleKind.NodeNext;
@@ -140,8 +154,13 @@ function sourceImportBack(
 			source,
 			target
 		);
-		const statement = `import${selection.typeOnly ? " type" : ""} { ${selection.name} } from ${JSON.stringify(specifier)};`;
-		updated += (updated.endsWith("\n") ? "" : newline) + statement + newline;
+		const binding = `${selection.typeOnly ? " type" : ""} { ${selection.name} } from ${JSON.stringify(specifier)};`;
+		if (selection.sourceReferences) {
+			updated += `${updated.endsWith("\n") ? "" : newline}import${binding}${newline}`;
+		}
+		if (compatibility) {
+			updated += `${updated.endsWith("\n") ? "" : newline}export${binding}${newline}`;
+		}
 	}
 	if (!ts.isExternalModule(createSourceFileFromText(source, updated))) {
 		updated += `${updated.endsWith("\n") ? "" : newline}export {};${newline}`;
@@ -154,11 +173,13 @@ async function prepareMove(
 	target: string,
 	position: number,
 	project: ProjectConfig,
-	additionalPositions?: readonly number[]
+	additionalPositions?: readonly number[],
+	overlay?: ReadonlyMap<string, string | null>,
+	preserveSourceExport = false
 ): Promise<MoveDeclarationPlan> {
 	const refuseBeforeSelection = (errors: ModuleMutationRefusal[]) =>
 		refusedDeclarationMove(source, target, position, errors);
-	const paths = await proveDeclarationPaths(project, source, target);
+	const paths = await proveDeclarationPaths(project, source, target, overlay);
 	if (!paths.proof) {
 		return refuseBeforeSelection(
 			paths.error
@@ -176,12 +197,14 @@ async function prepareMove(
 	const inventory = await buildModuleMutationInventory(
 		project,
 		"declaration movement",
-		created
+		created,
+		overlay
 	);
 	if (inventory.errors.length > 0) {
 		return refuseBeforeSelection(inventory.errors);
 	}
-	const content = await getRuntime().fs.readFile(source);
+	const content =
+		overlay?.get(source) ?? (await getRuntime().fs.readFile(source));
 	if (hashPlannedContent(content) !== inventory.sources.get(source)?.hash) {
 		return refuseBeforeSelection([
 			{
@@ -239,7 +262,10 @@ async function prepareMove(
 		resolution: createResolutionContext(
 			project,
 			createOverlayResolutionHost(
-				new Map([...created].map((file) => [file, ""]))
+				new Map([
+					...(overlay ?? []),
+					...[...created].map((file) => [file, ""] as const),
+				])
 			)
 		),
 	};
@@ -248,7 +274,10 @@ async function prepareMove(
 		errors: [],
 	};
 	for (const member of selections) {
-		const selected = selectConsumers({ ...environment, selection: member });
+		const selected = selectConsumers(
+			{ ...environment, selection: member },
+			preserveSourceExport
+		);
 		consumers.errors.push(...selected.errors);
 		for (const [file, usages] of selected.files) {
 			const entries = consumers.files.get(file) ?? [];
@@ -266,7 +295,8 @@ async function prepareMove(
 	const unsafeConsumer = await proveDeclarationConsumerPaths(
 		project,
 		consumers.files.keys(),
-		paths.proof.filesystem
+		paths.proof.filesystem,
+		overlay
 	);
 	if (unsafeConsumer) {
 		return refuse([unsafeConsumer]);
@@ -296,8 +326,19 @@ async function prepareMove(
 		rewritten.push({ ...member, text: references.text });
 	}
 	environment.selections = rewritten;
+	const compatibility: DeclarationCompatibilityExport[] = preserveSourceExport
+		? selections
+				.filter((member) => member.exported)
+				.map(({ name }) => ({
+					name,
+					source,
+					target,
+					wildcardBarrels: declarationWildcardBarrels(inventory, source),
+				}))
+		: [];
 	const proposed = new Map<string, ModuleMutationUsage[]>();
 	const plannedResolutions: ModuleMutationResolution[] = [];
+	const compatibilityContents = new Map(overlay);
 	const plan = await composeModuleMutationPlan<MoveDeclarationResult>(
 		project,
 		inventory,
@@ -339,10 +380,11 @@ async function prepareMove(
 					})),
 				]);
 				for (const member of selections) {
-					updated = sourceImportBack(updated, {
-						...environment,
-						selection: member,
-					});
+					updated = sourceImportBack(
+						updated,
+						{ ...environment, selection: member },
+						preserveSourceExport && member.exported
+					);
 				}
 			} else if (file === target) {
 				const destination = populateDeclarationDestination(
@@ -355,6 +397,9 @@ async function prepareMove(
 					return { changes: [], error: destination.error };
 				}
 				updated = destination.content;
+			}
+			if (compatibility.length > 0) {
+				compatibilityContents.set(file, updated);
 			}
 			const scope = createFileScopeLanguageService(
 				file,
@@ -400,6 +445,7 @@ async function prepareMove(
 		},
 		{
 			createdFiles: created,
+			overlay,
 			scope: {
 				filesystem: paths.proof.filesystem,
 				createdSources: [...created],
@@ -411,7 +457,39 @@ async function prepareMove(
 		return plan;
 	}
 	const cycle = introducedModuleCycle(inventory, proposed);
-	return cycle ? refuseModuleMutation(plan.result, [cycle]) : plan;
+	if (cycle) {
+		return refuseModuleMutation(plan.result, [cycle]);
+	}
+	if (compatibility.length === 0) {
+		return plan;
+	}
+	const before = proveDeclarationCompatibility(
+		project,
+		compatibility,
+		overlay ?? new Map(),
+		false
+	);
+	const after = proveDeclarationCompatibility(
+		project,
+		compatibility,
+		compatibilityContents,
+		true
+	);
+	const error = before.error ?? after.error;
+	if (error) {
+		return refuseModuleMutation(plan.result, [error]);
+	}
+	const inputs = mergeModuleMutationInputs(
+		plan.inputs ?? [],
+		[...before.inputs, ...after.inputs],
+		"declaration compatibility"
+	);
+	if (!Array.isArray(inputs)) {
+		return refuseModuleMutation(plan.result, [inputs]);
+	}
+	plan.inputs = inputs;
+	plan.result.compatibilityExports = compatibility;
+	return plan;
 }
 
 export async function planMoveDeclaration(
@@ -419,7 +497,9 @@ export async function planMoveDeclaration(
 	targetPath: string,
 	position: number,
 	project: ProjectConfig,
-	additionalPositions?: readonly number[]
+	additionalPositions?: readonly number[],
+	overlay?: ReadonlyMap<string, string | null>,
+	preserveSourceExport = false
 ): Promise<MoveDeclarationPlan> {
 	const source = normalizePath(path.resolve(filePath));
 	const target = normalizePath(path.resolve(targetPath));
@@ -429,7 +509,9 @@ export async function planMoveDeclaration(
 			target,
 			position,
 			project,
-			additionalPositions
+			additionalPositions,
+			overlay,
+			preserveSourceExport
 		);
 	} catch (error) {
 		return refusedDeclarationMove(source, target, position, [

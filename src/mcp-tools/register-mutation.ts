@@ -67,6 +67,13 @@ import {
 	EXTENSION_POLICIES,
 	PREFER_STRATEGIES,
 } from "../commands/option-domains.ts";
+import {
+	executeRefactorBatch,
+	recoverRefactorBatchCommand,
+	refactorBatchStatus,
+	startRefactorBatch,
+} from "../commands/refactor-batch.ts";
+import { refactorBatchManifestSchema } from "../commands/refactor-batch-input.ts";
 import { executeUndo } from "../commands/undo.ts";
 import { parseSignatureParameters } from "../core/signature-change-input.ts";
 import {
@@ -171,6 +178,55 @@ function registerRangeMutationTool(
 
 /** Register every mutation tool on the server. */
 export function registerMutationTools(server: McpServer): void {
+	server.registerTool(
+		"refactor-batch",
+		{
+			description: mcpDescription("refactor-batch"),
+			inputSchema: {
+				action: z.enum(["preview", "start", "status", "recover"]).optional(),
+				manifest: refactorBatchManifestSchema.optional(),
+				dryRun: z.boolean().optional(),
+				id: z.string().optional(),
+				root: z.string().optional(),
+				checkpoint: z.string().optional(),
+			},
+		},
+		async ({ action, manifest, dryRun, id, root, checkpoint }) =>
+			withErrorHandling(async () => {
+				const operation = action ?? (dryRun === false ? "start" : "preview");
+				if (
+					dryRun !== undefined &&
+					operation !== "start" &&
+					!(dryRun && operation === "preview")
+				) {
+					return errorText(
+						"dryRun and action must request the same operation."
+					);
+				}
+				switch (operation) {
+					case "preview":
+						return manifest
+							? jsonText(await executeRefactorBatch(manifest))
+							: errorText("manifest is required.");
+					case "start":
+						return manifest
+							? jsonText(startRefactorBatch(manifest, dryRun))
+							: errorText("manifest is required.");
+					case "status": {
+						const job = id && refactorBatchStatus(id);
+						return job
+							? jsonText(job)
+							: errorText("Unknown refactor batch job.");
+					}
+					case "recover":
+						return root && checkpoint
+							? jsonText(await recoverRefactorBatchCommand(root, checkpoint))
+							: errorText("root and checkpoint are required.");
+					default:
+						return errorText("Unknown refactor batch action.");
+				}
+			})
+	);
 	server.registerTool(
 		"extract-component",
 		{

@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { DeclarationCompatibilityExport } from "../core/declaration-compatibility.ts";
 import type { DeclarationMoveSelection } from "../core/declaration-move-analysis.ts";
 import type { DeclarationDependencyGroup } from "../core/declaration-move-group.ts";
 import type { ModuleMutationRefusal } from "../core/module-mutation-inventory.ts";
@@ -38,6 +39,7 @@ export interface MoveDeclarationResult {
 		kind?: DeclarationMoveSelection["kind"];
 	};
 	createdDestination: boolean;
+	compatibilityExports?: DeclarationCompatibilityExport[];
 	dependencyGroup?: DeclarationDependencyGroup;
 	edits: StructuredEdit[];
 	updatedReferences: UpdatedReference[];

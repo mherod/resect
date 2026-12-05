@@ -13,8 +13,10 @@ import {
 import type { RenameRefusal } from "./lexical-rename.ts";
 import { moduleInitializationError } from "./module-initialization.ts";
 import { declarationReach } from "./package-boundary-references.ts";
+import { isWithinPath } from "./path-utils.ts";
 import { loadProjectDirect } from "./project.ts";
 import { MUTATION_SYNTAX_BATCH_SIZE } from "./project-scale.ts";
+import { includesProposedSource } from "./project-source-membership.ts";
 import { createOverlayResolutionHost } from "./resolution-overlay.ts";
 import {
 	createResolutionContext,
@@ -644,10 +646,11 @@ export function scanModuleMutationEdges(
 async function scanModuleMutationSource(
 	file: string,
 	project: ProjectConfig,
-	context: ResolutionContext
+	context: ResolutionContext,
+	overlayContent?: string
 ): Promise<ModuleMutationSource | ModuleMutationRefusal> {
 	try {
-		const content = await getRuntime().fs.readFile(file);
+		const content = overlayContent ?? (await getRuntime().fs.readFile(file));
 		const result: ModuleMutationSource = {
 			file,
 			hash: hashPlannedContent(content),
@@ -720,16 +723,24 @@ async function scanModuleMutationSource(
 export async function buildModuleMutationInventory(
 	project: ProjectConfig,
 	operation = "propagation",
-	expectedAbsentSources: ReadonlySet<string> = new Set()
+	expectedAbsentSources: ReadonlySet<string> = new Set(),
+	overlay?: ReadonlyMap<string, string | null>
 ): Promise<ModuleMutationInventory> {
 	const sources = new Map<string, ModuleMutationSource>();
 	const consumers = new Map<string, ModuleMutationUsage[]>();
 	const errors: ModuleMutationRefusal[] = [];
-	const context = createResolutionContext(project);
+	const context = createResolutionContext(
+		project,
+		overlay && createOverlayResolutionHost(overlay)
+	);
+	const files = new Set(project.files.map(normalizePath));
 	const configSnapshot = moduleMutationConfigSnapshot(project);
 	try {
 		for (const file of expectedAbsentSources) {
-			if ((await observeFileSystem(file)).kind !== "absent") {
+			if (
+				overlay?.get(file) !== null &&
+				(await observeFileSystem(file)).kind !== "absent"
+			) {
 				errors.push({
 					file,
 					code: "StaleSource",
@@ -747,6 +758,18 @@ export async function buildModuleMutationInventory(
 				message: `The supplied project membership or compiler settings are stale; reload the project before ${operation}.`,
 			});
 		}
+		for (const [file, content] of overlay ?? []) {
+			if (content === null) {
+				files.delete(file);
+			} else if (
+				!files.has(file) &&
+				TS_JS_EXTENSIONS.test(file) &&
+				isWithinPath(project.rootDir, file) &&
+				includesProposedSource(project.tsconfigPath, file)
+			) {
+				files.add(file);
+			}
+		}
 	} catch (error) {
 		errors.push({
 			file: project.tsconfigPath,
@@ -755,7 +778,7 @@ export async function buildModuleMutationInventory(
 		});
 	}
 	let parsed = 0;
-	for (const file of [...new Set(project.files.map(normalizePath))].sort()) {
+	for (const file of [...files].sort()) {
 		if (errors.length > 0) {
 			break;
 		}
@@ -769,7 +792,12 @@ export async function buildModuleMutationInventory(
 		) {
 			Bun.gc(true);
 		}
-		const scanned = await scanModuleMutationSource(file, project, context);
+		const scanned = await scanModuleMutationSource(
+			file,
+			project,
+			context,
+			overlay?.get(file) ?? undefined
+		);
 		if ("code" in scanned) {
 			errors.push(scanned);
 			break;

@@ -1155,6 +1155,25 @@ Examples:
 		),
 	},
 	{
+		name: "refactor-batch",
+		usage: "<manifest.json> [--dry-run]",
+		summary: "Plan and verify an ordered refactor batch with durable recovery",
+		cliHelp: `
+Usage: ${CLI_NAME} refactor-batch <manifest.json> [--dry-run]
+       ${CLI_NAME} refactor-batch recover <root> <checkpoint>
+
+Plan ordered declaration moves, JSX extractions and named import substitutions.
+The JSON manifest contains root, steps and an optional rebuild boolean. Step
+paths are relative to root or absolute. Positions and JSX selectors refer to
+the proposed source after earlier steps. Apply requires a clean worktree.
+
+Options:
+  --dry-run            Return the combined plan without writing
+`,
+		mcpDescription:
+			"Plan an ordered batch of declaration moves, component extractions and named import substitutions. Preview is read-only. Start returns a job ID and continues independently of the request. Poll status for progress and verification. Recovery resumes from a durable checkpoint path; never retry the mutation over an incomplete rollback.",
+	},
+	{
 		name: "extract-component",
 		usage: "<file> <selector> <new-file>",
 		summary: "Locate a JSX/TSX subtree to extract into a sub-component",

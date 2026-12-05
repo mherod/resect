@@ -2,6 +2,7 @@ import path from "node:path";
 import ts from "typescript";
 import { createProgram } from "../core/project.ts";
 import { resolveProjectContext } from "../core/project-context.ts";
+import { createOverlayCompilerHost } from "../core/resolution-overlay.ts";
 import {
 	type ExtractComponentOptions,
 	resolveJsxTsNode,
@@ -241,7 +242,8 @@ export function classifyFreeVariables(
 
 /** Resolve and classify a JSX subtree once for a single extraction. */
 export function prepareExtractComponent(
-	options: Pick<ExtractComponentOptions, "file" | "project" | "selector">
+	options: Pick<ExtractComponentOptions, "file" | "project" | "selector">,
+	overlay?: ReadonlyMap<string, string | null>
 ) {
 	const absolutePath = path.resolve(options.file);
 	const context = resolveProjectContext({
@@ -253,7 +255,11 @@ export function prepareExtractComponent(
 		throw new Error("Could not find tsconfig.json");
 	}
 	const { project } = context;
-	const program = createProgram(project, [absolutePath]);
+	const program = createProgram(
+		project,
+		[absolutePath],
+		overlay && createOverlayCompilerHost(project.compilerOptions, overlay)
+	);
 	const sourceFile = program.getSourceFile(absolutePath);
 	if (!sourceFile) {
 		throw new Error(`Could not parse file: ${absolutePath}`);
