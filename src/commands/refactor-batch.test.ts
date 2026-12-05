@@ -283,7 +283,8 @@ test("CLI batches run each affected workspace build once in provider order", asy
 	const root = await makeFixture(
 		"batch-builds",
 		{
-			"package.json": '{"private":true,"workspaces":["packages/*"]}',
+			"package.json": '{"private":true}',
+			"pnpm-workspace.yaml": "packages:\n  - packages/*\n",
 			"packages/consumer/package.json":
 				'{"name":"consumer","dependencies":{"middle":"*"},"scripts":{"build":"node build.cjs"}}',
 			"packages/middle/package.json":
@@ -333,7 +334,7 @@ test("CLI batches run each affected workspace build once in provider order", asy
 		const result = await runCli(["refactor-batch", manifestPath], {
 			cwd: root,
 		});
-		expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+		expect(result.exitCode, `${result.stderr}\n${result.stdout}`).toBe(0);
 		expect(JSON.parse(result.stdout).rebuiltPackages).toEqual([
 			"provider",
 			"consumer",
