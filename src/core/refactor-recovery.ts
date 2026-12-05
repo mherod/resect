@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import type { Stats } from "node:fs";
 import {
 	link,
 	lstat,
@@ -7,20 +8,28 @@ import {
 	readFile,
 	realpath,
 	rename,
+	rmdir,
 	statfs,
 	unlink,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { isWithinPath } from "./path-utils.ts";
+import {
+	DEFAULT_REFACTOR_CHECKPOINT_DIRECTORY,
+	isPrivateRefactorCheckpointFile,
+	prepareRefactorCheckpointDirectory,
+	validateRefactorCheckpointDirectory,
+} from "./refactor-checkpoint-storage.ts";
 
 const CHECKPOINT_FILE = /^resect-refactor-([0-9a-f-]{36})\.json$/iu;
-const CHECKPOINT_DIRECTORY = path.join(tmpdir(), "resect-refactor-recovery");
 const CHECKPOINT_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
 const FILE_MODE = 0o666;
 const PERMISSIONS_MASK = 0o777;
+const GROUP_AND_OTHER_PERMISSIONS = 0o100;
+const PARTIAL_STAGE = "partial";
+const COMPLETE_STAGE = "contents";
 const hash = (contents: string): string =>
 	createHash("sha256").update(contents).digest("hex");
 
@@ -35,6 +44,7 @@ const checkpointSchema = z.object({
 	id: z.uuid(),
 	root: z.string(),
 	writes: z.array(checkpointEntrySchema),
+	plannedBuilds: z.array(z.string()).optional(),
 });
 type CheckpointEntry = z.infer<typeof checkpointEntrySchema>;
 type StagingPhase = "apply" | "restore";
@@ -48,6 +58,7 @@ export interface RefactorRecoveryWrite {
 export interface RefactorRecoveryResult {
 	restored: string[];
 	pending: { file: string; reason: string }[];
+	rebuildAfterRecovery?: string[];
 }
 
 function hasCode(error: unknown, ...codes: string[]): boolean {
@@ -213,31 +224,43 @@ async function replaceContents(
 		return;
 	}
 	await createDurableParents(root, relative, snapshot.parent, directory);
-	const tempFile = stagedFile(directory, relative, options.id, options.phase);
-	await writeSynced(
-		tempFile,
-		after,
-		options.restoreMode ?? mode ?? FILE_MODE,
-		options.restoreMode !== undefined || mode !== null
+	const stage = stagingDirectory(
+		directory,
+		relative,
+		options.id,
+		options.phase
 	);
+	await mkdir(stage, { mode: DIRECTORY_MODE });
+	const partial = path.join(stage, PARTIAL_STAGE);
+	const complete = path.join(stage, COMPLETE_STAGE);
 	try {
+		await writeSynced(
+			partial,
+			after,
+			options.restoreMode ?? mode ?? FILE_MODE,
+			options.restoreMode !== undefined || mode !== null
+		);
+		await rename(partial, complete);
+		await syncDirectory(stage);
 		const current = await readSnapshot(root, relative);
 		if (current.contents !== before || current.mode !== mode) {
 			throw new Error(`Refactor target changed since it was checked: ${file}.`);
 		}
 		if (before === null) {
 			// A link commits a new file exclusively, so a concurrent create survives.
-			await link(tempFile, file);
+			await link(complete, file);
 		} else {
-			await rename(tempFile, file);
+			await rename(complete, file);
 		}
 	} finally {
-		await unlinkIfPresent(tempFile);
+		await unlinkIfPresent(partial);
+		await unlinkIfPresent(complete);
+		await rmdir(stage);
 	}
 	await syncDirectory(directory);
 }
 
-function stagedFile(
+function stagingDirectory(
 	directory: string,
 	relative: string,
 	id: string,
@@ -278,25 +301,18 @@ async function requireSpace(directory: string, bytes: bigint): Promise<void> {
 export async function prepareRefactorRecovery(
 	root: string,
 	writes: readonly RefactorRecoveryWrite[],
-	checkpointDirectory = CHECKPOINT_DIRECTORY,
-	id: string = randomUUID()
+	checkpointDirectory = DEFAULT_REFACTOR_CHECKPOINT_DIRECTORY,
+	id: string = randomUUID(),
+	plannedBuilds?: readonly string[]
 ): Promise<{ id: string; path: string }> {
 	const canonicalRoot = await realpath(root);
 	const rootInfo = await lstat(canonicalRoot);
 	if (!rootInfo.isDirectory()) {
 		throw new Error(`Refactor workspace is not a directory: ${root}.`);
 	}
-	await mkdir(checkpointDirectory, { recursive: true, mode: DIRECTORY_MODE });
-	const checkpointInfo = await lstat(checkpointDirectory);
-	if (!checkpointInfo.isDirectory()) {
-		throw new Error(
-			`Recovery checkpoint location is not a regular directory: ${checkpointDirectory}.`
-		);
-	}
-	const checkpointPath = refactorCheckpointPath(
-		id,
-		await realpath(checkpointDirectory)
-	);
+	const storage = await prepareRefactorCheckpointDirectory(checkpointDirectory);
+	const checkpointInfo = await lstat(storage);
+	const checkpointPath = refactorCheckpointPath(id, storage);
 	const entries: CheckpointEntry[] = [];
 	const paths = new Set<string>();
 	let stagingBytes = 0n;
@@ -338,13 +354,14 @@ export async function prepareRefactorRecovery(
 		id,
 		root: canonicalRoot,
 		writes: entries,
+		plannedBuilds,
 	});
 	const checkpointBytes = BigInt(Buffer.byteLength(data)) + blockSize;
 	if (rootInfo.dev === checkpointInfo.dev) {
 		await requireSpace(canonicalRoot, stagingBytes + checkpointBytes);
 	} else {
 		await requireSpace(canonicalRoot, stagingBytes);
-		await requireSpace(checkpointDirectory, checkpointBytes);
+		await requireSpace(storage, checkpointBytes);
 	}
 	await writeSynced(checkpointPath, data, CHECKPOINT_MODE);
 	try {
@@ -358,7 +375,7 @@ export async function prepareRefactorRecovery(
 
 export function refactorCheckpointPath(
 	id: string,
-	checkpointDirectory = CHECKPOINT_DIRECTORY
+	checkpointDirectory = DEFAULT_REFACTOR_CHECKPOINT_DIRECTORY
 ): string {
 	return path.resolve(
 		checkpointDirectory,
@@ -377,14 +394,86 @@ async function assertNoStagedFiles(
 		return;
 	}
 	for (const phase of ["apply", "restore"] as const) {
-		const stage = stagedFile(directory, relative, id, phase);
+		const stage = stagingDirectory(directory, relative, id, phase);
 		if (await statIfPresent(stage)) {
 			throw new Error(`Refactor staging path already exists: ${stage}.`);
 		}
 	}
 }
 
-/** Identify completed staging data even if two directory entries survived a crash. */
+async function cleanStagingDirectory(
+	stage: string,
+	target: string,
+	expectedHash: string | null
+): Promise<void> {
+	const info = await statIfPresent(stage);
+	if (!info) {
+		return;
+	}
+	const uid = process.getuid?.();
+	if (
+		!info.isDirectory() ||
+		(uid !== undefined &&
+			(info.uid !== uid || info.mode % GROUP_AND_OTHER_PERMISSIONS !== 0))
+	) {
+		throw new Error(
+			`Cannot prove ownership of refactor staging path: ${stage}.`
+		);
+	}
+	const partial = path.join(stage, PARTIAL_STAGE);
+	const complete = path.join(stage, COMPLETE_STAGE);
+	const unfinished = await statIfPresent(partial);
+	const finished = await statIfPresent(complete);
+	if (unfinished) {
+		if (
+			!(expectedHash && unfinished.isFile() && unfinished.nlink === 1) ||
+			finished
+		) {
+			throw new Error(
+				`Unexpected data in refactor staging directory: ${stage}.`
+			);
+		}
+		// Only Resect's private scratch file can be incomplete. It was never linked or renamed into place.
+		await unlink(partial);
+	}
+	if (finished) {
+		await unlinkCompletedStage(complete, finished, target, expectedHash);
+	}
+	await rmdir(stage);
+	await syncDirectory(path.dirname(stage));
+}
+
+async function unlinkCompletedStage(
+	complete: string,
+	finished: Stats,
+	target: string,
+	expectedHash: string | null
+): Promise<void> {
+	const live = await statIfPresent(target);
+	const paired =
+		live?.isFile() &&
+		live.dev === finished.dev &&
+		live.ino === finished.ino &&
+		finished.nlink === 2;
+	if (
+		!(expectedHash && finished.isFile() && (finished.nlink === 1 || paired))
+	) {
+		throw new Error(
+			`Cannot prove ownership of interrupted refactor staging file: ${complete}.`
+		);
+	}
+	const actualHash = createHash("sha256")
+		.update(await readFile(complete))
+		.digest("hex");
+	if (actualHash !== expectedHash) {
+		throw new Error(
+			`Interrupted refactor staging contents do not match the checkpoint: ${complete}.`
+		);
+	}
+	await unlink(complete);
+}
+
+/** Discard private scratch writes and verify any complete data left by an interrupted install. */
 async function removeInterruptedStaging(
 	root: string,
 	entry: CheckpointEntry,
@@ -403,43 +492,23 @@ async function removeInterruptedStaging(
 		},
 	] as const;
 	for (const { phase, expectedHash } of stages) {
-		const stage = stagedFile(directory, entry.file, id, phase);
-		const staged = await statIfPresent(stage);
-		if (!staged) {
-			continue;
-		}
-		const live = await statIfPresent(target);
-		const paired =
-			live?.isFile() &&
-			live.dev === staged.dev &&
-			live.ino === staged.ino &&
-			staged.nlink === 2;
-		if (!(expectedHash && staged.isFile() && (staged.nlink === 1 || paired))) {
-			throw new Error(
-				`Cannot prove ownership of interrupted refactor staging file: ${stage}.`
-			);
-		}
-		const actualHash = createHash("sha256")
-			.update(await readFile(stage))
-			.digest("hex");
-		if (actualHash !== expectedHash) {
-			throw new Error(
-				`Interrupted refactor staging contents do not match the checkpoint: ${stage}.`
-			);
-		}
-		await unlink(stage);
-		await syncDirectory(directory);
+		const stage = stagingDirectory(directory, entry.file, id, phase);
+		await cleanStagingDirectory(stage, target, expectedHash);
 	}
 }
 
 async function readCheckpoint(checkpointPath: string, root: string) {
-	const name = CHECKPOINT_FILE.exec(path.basename(checkpointPath));
-	const info = await lstat(checkpointPath);
-	if (!(name && info.isFile() && info.nlink === 1)) {
+	const storage = await validateRefactorCheckpointDirectory(
+		path.dirname(checkpointPath)
+	);
+	const storedCheckpoint = path.join(storage, path.basename(checkpointPath));
+	const name = CHECKPOINT_FILE.exec(path.basename(storedCheckpoint));
+	const info = await lstat(storedCheckpoint);
+	if (!(name && isPrivateRefactorCheckpointFile(info))) {
 		throw new Error("Invalid refactor checkpoint file.");
 	}
 	const data = checkpointSchema.parse(
-		JSON.parse(await readFile(checkpointPath, "utf8"))
+		JSON.parse(await readFile(storedCheckpoint, "utf8"))
 	);
 	const canonicalRoot = await realpath(root);
 	if (data.id !== name[1] || data.root !== canonicalRoot) {
@@ -455,7 +524,7 @@ async function readCheckpoint(checkpointPath: string, root: string) {
 		}
 		files.add(entry.file);
 	}
-	return data;
+	return { ...data, storedCheckpoint };
 }
 
 /** Retry individual restores without replacing content that appeared after the batch. */
@@ -497,14 +566,18 @@ export async function recoverRefactorBatch(
 			});
 		}
 	}
-	return { restored, pending };
+	const report: RefactorRecoveryResult = { restored, pending };
+	if (data.plannedBuilds?.length) {
+		report.rebuildAfterRecovery = data.plannedBuilds;
+	}
+	return report;
 }
 
 export async function finalizeRefactorRecovery(
 	checkpointPath: string,
 	root: string
 ): Promise<void> {
-	await readCheckpoint(checkpointPath, root);
-	await unlink(checkpointPath);
-	await syncDirectory(path.dirname(checkpointPath));
+	const { storedCheckpoint } = await readCheckpoint(checkpointPath, root);
+	await unlink(storedCheckpoint);
+	await syncDirectory(path.dirname(storedCheckpoint));
 }

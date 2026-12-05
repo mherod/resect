@@ -50,9 +50,16 @@ export async function planRefactorBuilds(
 	if (!workspace) {
 		throw new Error("Package rebuilds require a detected workspace.");
 	}
+	// The resolver takes the first match, so check nested packages before their parents.
+	const packagesByPath = {
+		...workspace,
+		packages: workspace.packages.toSorted(
+			(left, right) => right.path.length - left.path.length
+		),
+	};
 	const affected = new Set(
 		files.flatMap(
-			(file) => findPackageForPath(file, workspace)?.packageName ?? []
+			(file) => findPackageForPath(file, packagesByPath)?.packageName ?? []
 		)
 	);
 	const packages = new Map(workspace.packages.map((pkg) => [pkg.name, pkg]));

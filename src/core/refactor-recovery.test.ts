@@ -88,12 +88,14 @@ test("resumes after an interrupted exclusive link during apply and restoration",
 	expect(await realpath(discovered)).toBe(checkpoint.path);
 
 	const applyStage = interruptedStagePath(created, id, "apply");
+	await mkdir(path.dirname(applyStage), { mode: 0o700 });
 	await Bun.write(applyStage, contents);
 	await link(applyStage, created);
 	expect((await stat(created)).nlink).toBe(2);
 
 	await writeRefactorFile(root, deleteWrite, id);
 	const restoreStage = interruptedStagePath(deleted, id, "restore");
+	await mkdir(path.dirname(restoreStage), { mode: 0o700 });
 	await Bun.write(restoreStage, contents);
 	await link(restoreStage, deleted);
 	expect((await stat(deleted)).nlink).toBe(2);
@@ -109,17 +111,87 @@ test("resumes after an interrupted exclusive link during apply and restoration",
 	expect(await Bun.file(restoreStage).exists()).toBe(false);
 });
 
+test("reports which packages to rebuild when resuming recovery from disk", async () => {
+	const { root, recovery } = await fixture();
+	const file = path.join(root, "created.ts");
+	const writes = [{ file, before: null, after: "new\n" }];
+	const builds = ["provider", "consumer"];
+	const id = randomUUID();
+	const checkpoint = await prepareRefactorRecovery(
+		root,
+		writes,
+		recovery,
+		id,
+		builds
+	);
+	const report = await recoverRefactorBatch(checkpoint.path, root);
+	expect(report).toEqual({
+		restored: [file],
+		pending: [],
+		rebuildAfterRecovery: builds,
+	});
+});
+
 function interruptedStagePath(
 	file: string,
 	id: string,
-	phase: "apply" | "restore"
+	phase: "apply" | "restore",
+	filename = "contents"
 ): string {
 	const suffix = createHash("sha256").update(path.basename(file)).digest("hex");
 	return path.join(
 		path.dirname(file),
-		`.resect-refactor-${id}-${suffix}-${phase}.tmp`
+		`.resect-refactor-${id}-${suffix}-${phase}.tmp`,
+		filename
 	);
 }
+
+test("resumes after interrupted apply and restore writes leave partial bytes", async () => {
+	const { root, recovery } = await fixture();
+	const existing = path.join(root, "existing.ts");
+	const created = path.join(root, "created.ts");
+	const original = "export const existing = 'before';\n";
+	const updated = "export const existing = 'after';\n";
+	await Bun.write(existing, original);
+	const update = { file: existing, before: original, after: updated };
+	const create = {
+		file: created,
+		before: null,
+		after: "export const created = true;\n",
+	};
+	const checkpoint = await prepareRefactorRecovery(
+		root,
+		[update, create],
+		recovery
+	);
+	await writeRefactorFile(root, update, checkpoint.id);
+	const partialApply = interruptedStagePath(
+		created,
+		checkpoint.id,
+		"apply",
+		"partial"
+	);
+	const partialRestore = interruptedStagePath(
+		existing,
+		checkpoint.id,
+		"restore",
+		"partial"
+	);
+	for (const partial of [partialApply, partialRestore]) {
+		await mkdir(path.dirname(partial), { mode: 0o700 });
+		await Bun.write(partial, "export const");
+	}
+
+	expect(await recoverRefactorBatch(checkpoint.path, root)).toEqual({
+		restored: [created, existing],
+		pending: [],
+	});
+	expect(await Bun.file(existing).text()).toBe(original);
+	expect(await Bun.file(created).exists()).toBe(false);
+	for (const partial of [partialApply, partialRestore]) {
+		await assert.rejects(stat(path.dirname(partial)), { code: "ENOENT" });
+	}
+});
 
 test("leaves unknown staging data and existing checkpoints in place", async () => {
 	const { root, recovery } = await fixture();
@@ -135,6 +207,7 @@ test("leaves unknown staging data and existing checkpoints in place", async () =
 	expect(await Bun.file(checkpoint.path).text()).toBe(savedCheckpoint);
 
 	const stage = interruptedStagePath(target, id, "apply");
+	await mkdir(path.dirname(stage), { mode: 0o700 });
 	await Bun.write(stage, "unknown\n");
 	await assert.rejects(writeRefactorFile(root, write, id), /EEXIST/u);
 	expect(await recoverRefactorBatch(checkpoint.path, root)).toEqual({
@@ -186,7 +259,7 @@ test("refuses stale inputs, metadata paths, and symlink escapes before writing",
 	const { root, recovery } = await fixture();
 	const file = path.join(root, "src.ts");
 	await Bun.write(file, "already changed");
-	await mkdir(recovery);
+	await mkdir(recovery, { mode: 0o700 });
 	await symlink(recovery, path.join(root, "linked"), "dir");
 	await assert.rejects(
 		prepareRefactorRecovery(

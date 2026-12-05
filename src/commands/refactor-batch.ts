@@ -9,6 +9,7 @@ import {
 	runMutation,
 } from "../core/mutation-pipeline.ts";
 import { withRefactorBatchLock } from "../core/refactor-batch-lock.ts";
+import { validateRefactorCheckpointDirectory } from "../core/refactor-checkpoint-storage.ts";
 import {
 	finalizeRefactorRecovery,
 	prepareRefactorRecovery,
@@ -132,7 +133,8 @@ async function applyRefactorPlan(
 						root,
 						plan.writes,
 						undefined,
-						jobId
+						jobId,
+						report.builds.map((build) => build.name)
 					);
 					onProgress({ phase: "checkpoint", detail: report.checkpoint.path });
 					for (const write of plan.writes) {
@@ -282,8 +284,8 @@ export async function recoverRefactorBatchCommand(
 	const id = name?.[1];
 	if (
 		!id ||
-		(await realpath(path.dirname(checkpoint))) !==
-			(await realpath(path.dirname(refactorCheckpointPath(id))))
+		(await validateRefactorCheckpointDirectory(path.dirname(checkpoint))) !==
+			(await validateRefactorCheckpointDirectory())
 	) {
 		throw new Error(
 			"Recovery requires a checkpoint in Resect's recovery directory."

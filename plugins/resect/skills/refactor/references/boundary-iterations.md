@@ -110,7 +110,9 @@ use MCP `action: "recover"` with the same `root` and the `checkpoint` path, or
 run `resect refactor-batch recover <root> <checkpoint>`. Recovery restores
 source files and preserves newer edits. If a build ran before rollback,
 rebuild the packages listed in `rebuildAfterRecovery` from the restored source
-before relying on generated artifacts.
+before relying on generated artifacts. When recovery loads a checkpoint from
+disk, the list includes every planned build because the checkpoint cannot tell
+which builds had started before the interruption.
 
 ## Measure boundary improvement
 
