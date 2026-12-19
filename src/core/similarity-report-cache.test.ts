@@ -3,8 +3,8 @@ import { mkdtemp, rename, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { initializeGitRepository } from "../commands/__test-helpers.ts";
+import { similarTool } from "../mcp-tools/analysis.ts";
 import { runIsolatedReadOnlyTool } from "../mcp-tools/isolated-read-only.ts";
-import { similarTool } from "../mcp-tools/read-only.ts";
 import { analyzeSimilarity } from "./similarity.ts";
 
 test("large reports refresh exclusions, contents and source membership without exposing cached objects", async () => {

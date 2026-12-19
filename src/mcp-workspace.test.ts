@@ -7,8 +7,8 @@ import {
 	parseMcpTextPayload,
 } from "./commands/__test-helpers.ts";
 import { auditCommand } from "./commands/audit.ts";
+import { auditTool } from "./mcp-tools/analysis.ts";
 import { renameTool } from "./mcp-tools/mutating.ts";
-import { auditTool } from "./mcp-tools/read-only.ts";
 
 const fixtureDirs: string[] = [];
 

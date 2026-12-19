@@ -1,11 +1,9 @@
 /**
- * Registrations for the read-only analysis tools (#187).
+ * Registrations for analysis, discovery and dependency tools (#187).
  *
- * These tools only report: they never write to the worktree, so none of them
- * takes a `dryRun`/`force` pair. Implementations live in `./read-only.ts`
- * (plus `analyzeImpact`/`affected`, which are called directly); this module
- * owns their names, descriptions, and Zod input schemas. It must not import
- * `../mcp-server.ts` — the dependency direction stays one-way, as in #185/#186.
+ * Implementations live in `./analysis.ts` except for direct command calls.
+ * Dependency fixes default to preview. Keep registration independent of
+ * the server so adapters can also run in an analysis worker.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -58,7 +56,7 @@ import {
 	similarTool,
 	unusedTool,
 	workspaceTool,
-} from "./read-only.ts";
+} from "./analysis.ts";
 import { jsonText, mcpConfig, withErrorHandling } from "./shared.ts";
 
 /** Register every analysis tool on the server. */
@@ -120,9 +118,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...AFFECTED_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ files, project, workspace }) => {
+		async (options) => {
 			return withErrorHandling(async () => {
-				return jsonText(await affected({ files, project, workspace }));
+				return jsonText(await affected(options));
 			});
 		}
 	);
@@ -168,9 +166,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...DEPS_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ directory, fix, dryRun, force, strict }) => {
+		async ({ directory, ...options }) => {
 			return withErrorHandling(async () => {
-				return depsTool(directory, { fix, dryRun, force, strict });
+				return depsTool(directory, options);
 			});
 		}
 	);
@@ -201,24 +199,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...AUDIT_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({
-			directory,
-			project,
-			workspace,
-			fanOutThreshold,
-			fanInThreshold,
-			exportThreshold,
-			includeIgnored,
-		}) => {
+		async ({ directory, ...options }) => {
 			return withErrorHandling(async () => {
-				return auditTool(directory, {
-					project,
-					workspace,
-					fanOutThreshold,
-					fanInThreshold,
-					exportThreshold,
-					includeIgnored,
-				});
+				return auditTool(directory, options);
 			});
 		}
 	);
@@ -232,13 +215,9 @@ export function registerAnalysisTools(server: McpServer): void {
 				...BARREL_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({ directory, project, workspace, includeIgnored }) => {
+		async ({ directory, ...options }) => {
 			return withErrorHandling(async () => {
-				return barrelTool(directory, {
-					project,
-					workspace,
-					includeIgnored,
-				});
+				return barrelTool(directory, options);
 			});
 		}
 	);
@@ -252,22 +231,12 @@ export function registerAnalysisTools(server: McpServer): void {
 				...UNUSED_OPTION_DESCRIPTORS,
 			]),
 		},
-		async ({
-			directory,
-			project,
-			ignore,
-			entrypointGlobs,
-			workspace,
-			includeIgnored,
-		}) => {
+		async ({ directory, ...options }) => {
 			return withErrorHandling(async () => {
 				const defaults = await mcpConfig("unused");
 				return unusedTool(directory, {
-					project,
-					ignore: ignore ?? defaults.ignore,
-					entrypointGlobs,
-					workspace,
-					includeIgnored,
+					...options,
+					ignore: options.ignore ?? defaults.ignore,
 				});
 			});
 		}

@@ -41,8 +41,7 @@ test("each registration imports tool wrappers from its own domain", async () => 
 	const mutation = await ownersOf("./register-mutation.ts");
 	expect(hygiene).toEqual(new Set(["./hygiene.ts"]));
 	expect(mutation).toEqual(new Set(["./mutating.ts"]));
-	expect(analysis.size).toBe(1);
-	expect(new Set([...analysis, ...hygiene, ...mutation]).size).toBe(3);
+	expect(analysis).toEqual(new Set(["./analysis.ts"]));
 
 	// The runtime dispatcher and its type-only parameter tuples share the analysis owner.
 	expect(await ownersOf("./read-only-worker.ts")).toEqual(analysis);
@@ -56,4 +55,34 @@ test("aliased wrappers from a second module are visible to the ownership check",
 			import { namingTool as execute } from "./mixed.ts";
 		`)
 	).toEqual(new Set(["./hygiene.ts", "./mixed.ts"]));
+});
+
+test("adapters, workers and compatibility exports import without a transport", async () => {
+	const child = Bun.spawn(
+		[
+			process.execPath,
+			"--eval",
+			`
+				import { analyzeTool, unusedTool } from "./analysis.ts";
+				import "./hygiene.ts";
+				import "./mutating.ts";
+				import "./read-only-worker.ts";
+				import * as server from "../mcp-server.ts";
+				if (server.analyzeTool !== analyzeTool || server.unusedTool !== unusedTool) {
+					throw new Error("Server compatibility exports changed");
+				}
+			`,
+		],
+		{ cwd: import.meta.dir, stdin: "ignore", stdout: "pipe", stderr: "pipe" }
+	);
+	const [stdout, stderr, status] = await Promise.all([
+		new Response(child.stdout).text(),
+		new Response(child.stderr).text(),
+		child.exited,
+	]);
+	expect({ stdout, stderr, status }).toEqual({
+		stdout: "",
+		stderr: "",
+		status: 0,
+	});
 });

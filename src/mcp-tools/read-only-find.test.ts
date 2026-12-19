@@ -5,7 +5,7 @@ import {
 	makeFixture,
 	parseMcpTextPayload,
 } from "../commands/__test-helpers.ts";
-import { findTool } from "./read-only.ts";
+import { findTool } from "./analysis.ts";
 
 interface FindPayload {
 	query: string;

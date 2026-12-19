@@ -370,7 +370,7 @@ describe("barrel command coverage", () => {
 
 	test("MCP barrel analysis serializes the shared report", async () => {
 		const toolSource = await Bun.file(
-			path.resolve(import.meta.dir, "../mcp-tools/read-only.ts")
+			path.resolve(import.meta.dir, "../mcp-tools/analysis.ts")
 		).text();
 		expect(toolSource).toContain(
 			"const { report, baseDir } = await analyzeBarrels({"

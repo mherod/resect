@@ -116,7 +116,7 @@ describe("unused command", () => {
 
 	test("unused MCP tool returns orphan files", async () => {
 		const toolSource = await Bun.file(
-			path.resolve(import.meta.dir, "../mcp-tools/read-only.ts")
+			path.resolve(import.meta.dir, "../mcp-tools/analysis.ts")
 		).text();
 
 		expect(toolSource).toContain("orphanFiles: report.orphanFiles.map");

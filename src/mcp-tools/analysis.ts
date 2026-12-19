@@ -1,4 +1,7 @@
-/** Analysis, discovery and dependency adapters for register-analysis.ts. */
+/**
+ * Analysis, discovery and dependency adapters for register-analysis.ts.
+ * The worker imports these functions without starting a server.
+ */
 
 import path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";

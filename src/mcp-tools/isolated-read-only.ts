@@ -17,7 +17,7 @@ import type {
 	findTool,
 	similarTool,
 	unusedTool,
-} from "./read-only.ts";
+} from "./analysis.ts";
 
 export type ReadOnlyWorkerJob =
 	| { kind: "analyze"; args: Parameters<typeof analyzeTool> }

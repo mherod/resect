@@ -9,7 +9,7 @@
  *
  *  - `register-analysis.ts`, `register-hygiene.ts`, `register-mutation.ts` own
  *    the tool names, descriptions, and Zod input schemas (#187).
- *  - `read-only.ts` (#185) and `mutating.ts` (#186) own the implementations.
+ *  - `analysis.ts`, `hygiene.ts` and `mutating.ts` own the tool adapters.
  *  - `shared.ts` owns the guard, result, and error-handling helpers.
  *
  * None of those modules imports this one, so the dependency direction stays
@@ -53,13 +53,9 @@ import { registerHygieneTools } from "./mcp-tools/register-hygiene.ts";
 import { registerMutationTools } from "./mcp-tools/register-mutation.ts";
 import { withCancellationSignal } from "./runtime/cancellation.ts";
 
-// Re-exported for the tests that import these from the server entry:
-// `src/mcp-entrypoints.test.ts`, `src/mcp-rename.test.ts`, and
-// `src/mcp-schema-parity.test.ts`. The definitions live in
-// `./mcp-tools/read-only.ts` (#185), `./mcp-tools/mutating.ts` (#186), and
-// `./mcp-tools/register-mutation.ts` (#187).
+// Keep the server entry's compatibility exports bound to their domain owners.
+export { analyzeTool, unusedTool } from "./mcp-tools/analysis.ts";
 export { renameTool } from "./mcp-tools/mutating.ts";
-export { analyzeTool, unusedTool } from "./mcp-tools/read-only.ts";
 export { renameSpecifierInputSchema } from "./mcp-tools/register-mutation.ts";
 
 // ── Server wiring ───────────────────────────────────────────────────

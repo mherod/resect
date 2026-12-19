@@ -1,11 +1,11 @@
-import type { ReadOnlyWorkerJob } from "./isolated-read-only.ts";
 import {
 	analyzeTool,
 	auditTool,
 	findTool,
 	similarTool,
 	unusedTool,
-} from "./read-only.ts";
+} from "./analysis.ts";
+import type { ReadOnlyWorkerJob } from "./isolated-read-only.ts";
 
 export async function runProcessJob(job: ReadOnlyWorkerJob) {
 	switch (job.kind) {

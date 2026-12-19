@@ -9,7 +9,7 @@ import {
 	exportIndexSize,
 } from "../../src/core/export-index.ts";
 import { discoverProject } from "../../src/core/tsconfig-discovery.ts";
-import { findTool } from "../../src/mcp-tools/read-only.ts";
+import { findTool } from "../../src/mcp-tools/analysis.ts";
 import { withCancellationSignal } from "../../src/runtime/cancellation.ts";
 import { outputHash } from "./process.ts";
 import { toolText, validateFixture } from "./vscode.ts";
