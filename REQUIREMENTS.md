@@ -25,8 +25,8 @@ execution safety, exception recovery, explicit MCP source selection, component e
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
 inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation, position-selected private member rename and
-selected local constant inlining and selected class interface extraction. Other
-behaviours remain outside this baseline until they receive source-backed scenarios. The host
+selected local constant inlining, selected class interface extraction, package-local organisation advice and verified
+workspace mock cleanup. Other behaviours remain outside this baseline until they receive source-backed scenarios. The host
 operating system controls filesystem and process access; resect adds validation, dirty-worktree
 protection, dry-run previews, path-scoped Git staging, pre-execution trust warnings, bounded local
 operation history, and verification boundaries but has no account, tenant, or remote session model.
@@ -72,7 +72,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-035 | Repository owner issue | 2026-09-18 | https://github.com/mherod/resect/issues/257 | Exact named TypeScript configuration scope in MCP find |
 | SRC-036 | Repository owner issue | 2026-10-21 | https://github.com/mherod/resect/issues/262 | Valid destination-package self-imports after a move |
 | SRC-037 | Repository owner issue | 2026-10-21 | https://github.com/mherod/resect/issues/263 | Declared folder-barrel routing for cross-package moves |
-| SRC-038 | Repository owner issue | 2026-08-12 | https://github.com/mherod/resect/issues/222 | Deferred organise and mock-cleanup workspace scope |
+| SRC-038 | Repository owner issue | 2026-08-12 | https://github.com/mherod/resect/issues/222 | Organise and mock-cleanup workspace scope |
 | SRC-039 | Repository owner issue | 2026-10-23 acceptance | https://github.com/mherod/resect/issues/273 | Test/spec exclusion from automatic barrel exports during moves |
 | SRC-040 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/276 | Undo for retained moves after failed verification and truthful journal failure reporting |
 | SRC-041 | Repository owner issue | 2026-12-03 acceptance | https://github.com/mherod/resect/issues/296 | Successful extraction history, recoverable targets, and exact previews |
@@ -99,6 +99,8 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-062 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/278 | Source-only mocks and dynamic imports during cross-package moves |
 | SRC-063 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/280 | Single workspace move preview, sibling resolution and verification failure |
 | SRC-064 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/282 | Module-local helper calls and rendered output in extracted JSX |
+| SRC-065 | Workspace proposal | 2026-12-19 | https://github.com/mherod/resect/issues/267 | Report boundaries and package coverage |
+| SRC-066 | Repository owner decision | 2026-12-19 | [Workspace decision](docs/requirements-details.md#dr-010) | Verified workspace mock cleanup and recovery |
 
 ## Delivery and Decision Register
 
@@ -113,7 +115,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-007 | [Details](docs/requirements-details.md#dr-007) | DECIDED | V1 | SRC-019 | A repository-owner decision makes index mutation opt-in or expands staging beyond moved paths. |
 | DR-008 | [Details](docs/requirements-details.md#dr-008) | DECIDED | V1 | [Details](docs/requirements-details.md#dr-008) | The owner changes the cited safety or scope outcomes. |
 | DR-009 | Literal re-export provenance preserves export membership. | DECIDED | V1 | SRC-029 | The owner changes the metadata contract. |
-| DR-010 | [Details](docs/requirements-details.md#dr-010) | OPEN | LATER | SRC-038 | The owner decides the workspace mutation and verification boundary. |
+| DR-010 | [Details](docs/requirements-details.md#dr-010) | DECIDED | V1 | SRC-038, SRC-065, SRC-066 | The owner changes workspace selection, fixes or recovery. |
 | DR-011 | Exclude tests from automatic move-barrel exports; retain explicit exports. | DECIDED | V1 | SRC-039 | The owner changes test-publication policy. |
 | DR-012 | Journal retained failed plain moves only when opted in. | DECIDED | V1 | SRC-040 | The owner changes move recovery or journaling policy. |
 | DR-013 | Journal successful extractions only when every changed path is recoverable. | DECIDED | V1 | SRC-041 | The owner changes extraction recovery or the Git-backed history contract. |
@@ -152,6 +154,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Naming Consumer | Operator; API Consumer | Callers that do not invoke the naming surface |
 | Analysis Consumer | Operator; API Consumer | Callers that do not invoke audit, naming, unused, or barrel analysis |
 | Refactor Consumer | Operator; API Consumer | Callers that do not invoke the CLI, MCP, or library refactoring surfaces |
+| Workspace Consumer | Operator; API Consumer | Callers outside organise and mock cleanup |
 
 ## V1 Launch Critical Path
 
@@ -207,6 +210,7 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Private member rename | [Details](docs/requirements-details.md#private-member-rename-lifecycle) | Position selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
 | Local constant inlining | [Details](docs/requirements-details.md#local-constant-inlining-lifecycle) | Selection, exact preview, apply, refusal, recovery and undo retain existing policies. |
 | Class interface extraction | [Details](docs/requirements-details.md#class-interface-extraction-lifecycle) | Selection, preview, apply, refusal, recovery and undo retain existing policies. |
+| Workspace reports and fixes | [Details](docs/requirements-details.md#workspace-hygiene-lifecycle) | Report scope, preview, refusal, verified mock changes and recovery share DR-010. |
 
 ## Cross-Cutting Applicability
 
@@ -3628,12 +3632,279 @@ operation history, and verification boundaries but has no account, tenant, or re
 
 > **Fidelity note — DRIFTED:** Expected: the semantic refusal remains visible. Observed: MCP replaces it with a worktree refusal. Gap: adapter policy. Evidence: issue 303 at source 6050761.
 
+## Feature: Workspace organisation and mock cleanup
+
+### WSH-001 — Workspace Consumer — Retain single-project behavior
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** VERIFIED | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a project belongs to a workspace
+**When** the Workspace Consumer requests organise or mock cleanup without enabling workspace mode
+**Then** the command retains its single-project scope, report shape and defaults
+**And** single-project mock fixes keep their existing verification and recovery policy
+
+### WSH-002 — Workspace Consumer — Use workspace context within a requested directory
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a sibling package supplies usage or target information for a source under the requested directory
+**When** the Workspace Consumer requests a workspace report for that directory
+**Then** the report uses sibling evidence and lists findings only inside the requested directory
+**And** the report identifies its absolute normalized directory and workspace root
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: use workspace context within a requested directory.
+
+### WSH-003 — Workspace Consumer — Select a project anchor
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** the requested directory and an explicit project directory or configuration file are inside the same workspace
+**When** the Workspace Consumer requests a workspace report from that project
+**Then** discovery starts at the project directory or the configuration file’s directory
+**And** the selected project and declared members contribute their applicable configurations and references
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: select a project anchor.
+
+### WSH-004 — Workspace Consumer — Reject invalid selection
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** an explicit project is invalid, workspace discovery fails or the requested directory is outside the selected workspace
+**When** the Workspace Consumer requests a workspace report
+**Then** the result explains the failure without switching workspaces or reporting a clean scan
+**And** no file changes
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: reject invalid selection.
+
+### WSH-005 — Workspace Consumer — Scan members without a root configuration
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a workspace has no root configuration and its members have usable configurations
+**When** the Workspace Consumer requests a report at the workspace root
+**Then** the report includes findings from all member packages
+**And** a missing root configuration alone does not reduce coverage
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: scan members without a root configuration.
+
+### WSH-006 — Workspace Consumer — Identify fallback coverage
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a valid project has no enclosing workspace or belongs to a workspace with no declared members
+**When** the Workspace Consumer requests a workspace report
+**Then** the report identifies the single-project fallback and its reason
+**And** the workspace root is absent when no workspace was discovered
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: identify fallback coverage.
+
+### WSH-007 — Workspace Consumer — Account for overlapping sources
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** multiple selected configurations include the same file
+**When** the Workspace Consumer repeats an unchanged workspace report
+**Then** canonical package and configuration paths appear in stable path order with status and unique scanned-file counts
+**And** findings appear once in source path, position and finding-key order
+**And** identities and totals remain stable across scans
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: account for overlapping sources.
+
+### WSH-008 — Workspace Consumer — Distinguish a clean scan
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** every selected package and configuration can be scanned and there are no findings
+**When** the Workspace Consumer requests a workspace report
+**Then** the report confirms complete coverage and zero findings
+**And** the command succeeds
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: distinguish a clean scan.
+
+### WSH-009 — Workspace Consumer — Explain partial coverage
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** one project can be scanned and a selected package or configuration cannot be fully scanned
+**When** the Workspace Consumer requests a workspace report
+**Then** the partial result keeps usable findings and identifies each omission or failure by path and reason
+**And** an unreadable or nameless package remains identifiable by its manifest path
+**And** the result signals incomplete coverage separately from unsupported mock factories
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: explain partial coverage.
+
+### WSH-010 — Workspace Consumer — Report total failure
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** none of the selected projects can be analysed
+**When** the Workspace Consumer requests a workspace report
+**Then** the result reports failure with the available coverage and causes
+**And** it never presents zero findings as a clean scan
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: report total failure.
+
+### WSH-011 — Workspace Consumer — Expose incomplete outcomes on every surface
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a workspace scan is partial or fails
+**When** the Workspace Consumer reads the result
+**Then** the CLI exits nonzero and preserves structured evidence when JSON was requested
+**And** MCP returns an error with the available evidence
+**And** the library exposes the incomplete outcome or a descriptive input error
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: expose incomplete outcomes on every surface.
+
+### WSH-012 — Workspace Consumer — Keep organisation advice package-local
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P2 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** different packages contain files with the same basename and share an importer
+**When** the Workspace Consumer requests workspace organisation advice
+**Then** matching names across packages alone cause no collision warning
+**And** any suggested relocation stays in the owning package and respects existing exclusions
+**And** incomplete consumer coverage prevents unconditional relocation advice
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: keep organisation advice package-local.
+
+### WSH-013 — Workspace Consumer — Check mocks against sibling exports
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a supported mock inside the directory targets a sibling module with known exports
+**When** the Workspace Consumer requests workspace mock cleanup
+**Then** the report keeps keys exported by that target and identifies only proven orphan keys
+**And** unsupported factories keep their distinct skip reasons
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: check mocks against sibling exports.
+
+### WSH-014 — Workspace Consumer — Preserve uncertain mock keys
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** the target of a mock is missing or cannot be analysed reliably
+**When** the Workspace Consumer requests workspace mock cleanup
+**Then** the result explains why the target could not be assessed
+**And** the report makes no orphan claim for that target
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: preserve uncertain mock keys.
+
+### WSH-015 — Workspace Consumer — Preview without writing
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a workspace contains a mock factory with a proven orphan key
+**When** the Workspace Consumer requests a report or a dry run, including the default MCP request
+**Then** the result identifies the orphan without changing files, the Git index or operation history
+**And** an explicit request to disable fixing always preserves the files
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: preview without writing.
+
+### WSH-016 — Workspace Consumer — Refuse unsafe workspace fixes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** coverage is incomplete, a selected target is uncertain or a workspace fix would lack verification
+**When** the Workspace Consumer requests workspace mock fixes
+**Then** the result explains the refusal before any write
+**And** force cannot override the refusal
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: refuse unsafe workspace fixes.
+
+### WSH-017 — Workspace Consumer — Protect pending changes
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a workspace has pending changes or cannot establish a rollback-safe worktree
+**When** the Workspace Consumer requests workspace mock fixes even with force
+**Then** the operation refuses before writing and preserves the caller’s files and index
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: protect pending changes.
+
+### WSH-018 — Workspace Consumer — Reject stale or out-of-scope edits
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a proposed mock edit no longer matches its source or escapes the requested directory or owning package
+**When** the Workspace Consumer applies a workspace cleanup plan
+**Then** the operation rejects the unsafe plan before writing
+**And** unrelated files and edits stay intact
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: reject stale or out-of-scope edits.
+
+### WSH-019 — Workspace Consumer — Apply proven mock repairs
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a clean workspace has complete coverage and supported mock orphans inside the requested directory
+**When** the Workspace Consumer explicitly applies workspace mock cleanup
+**Then** only proven orphan keys inside that directory are removed
+**And** verification compares diagnostics before and after in each selected configuration and tolerates unchanged pre-existing errors
+**And** the successful result identifies every changed file and verification outcome
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: apply proven mock repairs.
+
+### WSH-020 — Workspace Consumer — Require baseline verification
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a selected configuration cannot complete its baseline type check
+**When** the Workspace Consumer applies workspace mock cleanup
+**Then** the operation reports incomplete verification and writes no file
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: require baseline verification.
+
+### WSH-021 — Workspace Consumer — Recover a failed workspace write
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a later mock write will fail after another file has been changed
+**When** the Workspace Consumer applies workspace mock cleanup
+**Then** the operation restores its changed files across packages and identifies the write failure
+**And** unrelated edits remain intact
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: recover a failed workspace write.
+
+### WSH-022 — Workspace Consumer — Recover from a regression
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a proposed mock cleanup would introduce a new diagnostic in a selected configuration
+**When** the Workspace Consumer applies workspace mock cleanup
+**Then** the operation restores all files changed by the cleanup
+**And** the result identifies the affected configuration and new diagnostic
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: recover from a regression.
+
+### WSH-023 — Workspace Consumer — Recover from incomplete verification
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a selected configuration cannot complete the post-write type check
+**When** the Workspace Consumer applies workspace mock cleanup
+**Then** the operation restores all files changed by the cleanup
+**And** the result identifies the incomplete check and reports recovery status
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: recover from incomplete verification.
+
+### WSH-024 — Workspace Consumer — Disclose incomplete recovery
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** MISSING | **Sources:** SRC-038, SRC-065, SRC-066
+
+**Given** a cleanup failure leaves a file that cannot be safely restored
+**When** the Workspace Consumer applies workspace mock cleanup
+**Then** the operation reports the original failure and each unrestored path
+**And** it preserves intervening user changes and makes no claim of complete rollback
+
+> **Fidelity note — MISSING:** Search performed: organise and mock cleanup on CLI, MCP and library at be2c45b8b9. No evidence found: disclose incomplete recovery.
+
 ## Validation Receipts
 
 | Layer | Status | Receipt | Current artifact |
 |---|---|---|---|
-| Structure | PASS | STRUCT-20261204-021 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
-| Document quality | PASS | QUALITY-20261204-021 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
+| Structure | PASS | STRUCT-20261219-024 | [.requirements-status.json](.requirements-status.json) `validation.structure` |
+| Document quality | PASS | QUALITY-20261219-024 | [.requirements-status.json](.requirements-status.json) `validation.documentQuality` |
 | Implementation | NOT RUN | — | [.requirements-status.json](.requirements-status.json) `validation.implementation` |
 
 The canonical validator, manual product-contract review, and implementation audit are

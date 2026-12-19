@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
-  "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
-  "generatedAt": "2026-12-19T05:41:13Z",
+  "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
+  "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
+  "generatedAt": "2026-12-19T19:12:02Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,39 +14,38 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261219-023",
+      "receiptId": "STRUCT-20261219-024",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
-      "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
-      "generatedAt": "2026-12-19T05:41:13Z",
+      "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
+      "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
+      "generatedAt": "2026-12-19T19:12:02Z",
       "counts": {
-        "checked": 329,
+        "checked": 353,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "validate-bdd 2.0.0 checked 329 scenarios and 1,299 clauses. The listed and computed four critical IDs agree.",
-        "All 320 original scenario blocks are unchanged. Added MOVE-009 through MOVE-016 and EXTR-005 under SRC-060 through SRC-064 and DR-030 through DR-032."
+        "validate-bdd 2.0.0 checked 353 scenarios and 1398 clauses. The four listed and computed critical IDs agree.",
+        "The baseline of 329 scenario blocks is unchanged. WSH-001 through WSH-024 cover workspace reports and verified mock cleanup under DR-010, SRC-038, SRC-065 and SRC-066."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261219-023",
+      "receiptId": "QUALITY-20261219-024",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
-      "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
-      "generatedAt": "2026-12-19T05:41:13Z",
+      "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
+      "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
+      "generatedAt": "2026-12-19T19:12:02Z",
       "counts": {
-        "checked": 329,
+        "checked": 353,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Reviewed the nine additions against the repository owner’s expected outcomes in issues 275, 277, 278, 280 and 282. Each has one actor action. Preview, successful application, verification failure and independent call forms are separately observable.",
-        "The same local actor and access limits apply. Lifecycle rows cover preservation, read-only preview and error reporting. No new service, retention or permission is introduced. DR-010 remains open for organise and mock-cleanup.",
-        "The prior review applies to the 320 unchanged blocks. The expanded scope preserves all existing behavior. The P1 concentration is justified in the priority receipt."
+        "Reviewed the workspace decision, selection, coverage, CLI, MCP and library outcomes and the distinction between package-local advice and explicit fixes. Each addition describes one observation or operation.",
+        "The same two local actors retain host access limits. Unknown targets, unsuccessful writes and incomplete restoration have separate observable outcomes. Prior review is retained for the 329 unchanged blocks. The priority skew is recorded separately."
       ]
     },
     "implementation": {
@@ -54,42 +53,42 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
-      "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
-      "generatedAt": "2026-12-19T05:41:13Z",
+      "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
+      "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
+      "generatedAt": "2026-12-19T19:12:02Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit ran. The nine added scenarios were checked at the source commit in the focused evidence below. Historical evidence and remaining metadata retain their original scope and dates."
+        "No whole-document implementation audit ran. The workspace review below covers only WSH-001 through WSH-024. Earlier records retain their original scope and dates."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 329,
+    "totalScenarios": 353,
     "byDelivery": {
-      "V1": 329,
+      "V1": 353,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 329,
+      "DECIDED": 353,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 224,
-      "P2": 101,
+      "P1": 240,
+      "P2": 109,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 224,
-        "P2": 101,
+        "P1": 240,
+        "P2": 109,
         "P3": 0
       },
       "V2": {
@@ -112,16 +111,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 136,
+      "VERIFIED": 137,
       "DRIFTED": 10,
-      "MISSING": 183,
+      "MISSING": 206,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 329,
-        "verified": 136,
-        "percentage": 41.3
+        "eligible": 353,
+        "verified": 137,
+        "percentage": 38.8
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -162,8 +161,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 232,
-      "percentageBeforeFirstScenario": 6.4,
+      "linesBeforeFirstScenario": 236,
+      "percentageBeforeFirstScenario": 6,
       "warning": false,
       "disposition": null
     },
@@ -171,11 +170,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 224,
-        "total": 329,
-        "percentage": 68.1,
+        "count": 240,
+        "total": 353,
+        "percentage": 68,
         "warning": true,
-        "disposition": "Retain prior priorities. These P1 cases prevent invalid exports, runtime type imports, misdirected references, false verification success or changed rendering. They extend existing safety guarantees without changing the launch-critical set."
+        "disposition": "Retain existing priorities. Workspace P1 scenarios cover unsafe inputs, unsupported verdicts, partial results, failed verification and recovery. The four launch-critical scenarios remain unchanged."
       }
     ]
   },
@@ -295,5 +294,14 @@
         "result": "The child receives the original module-local helper and preserves the call. The generated component typechecks and renders the same result."
       }
     ]
+  },
+  "workspaceImplementationEvidence": {
+    "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
+    "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
+    "generatedAt": "2026-12-19T19:12:02Z",
+    "scope": "WSH-001 through WSH-024",
+    "status": "PARTIAL",
+    "defaultEvidence": "WSH-001 preserves existing single-project scopes in src/commands/organise.ts, src/commands/mock-cleanup.ts and the registered preview and dirty-worktree tests. No workspace mode is enabled by default.",
+    "gaps": "WSH-002 through WSH-024 lack workspace execution in both CLI and MCP registrations and the two report builders. The existing application path accepts only one verification project."
   }
 }

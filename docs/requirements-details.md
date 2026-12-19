@@ -80,14 +80,46 @@ SRC-030, SRC-031, SRC-032, SRC-033, SRC-034, SRC-035, SRC-036, SRC-037
 
 ## DR-010
 
-**Decision under review**
+**Decision**
 
-The owner requested workspace support for organise and mock-cleanup alongside internal context
-consolidation in SRC-038. Preserve that product request as separate deferred work. The repository
-owner must decide cross-project report identity, partial-failure behavior, fix scope, and verification
-before mutation support becomes ready. Internal context consolidation alone does not approve those
-outcomes. Review when [the workspace-scope issue #267](https://github.com/mherod/resect/issues/267)
-records the owner's decision. #222 remains the durable source and parent link.
+The repository owner selected workspace reporting and verified mock fixes on 2026-12-19.
+SRC-038 names both commands. [The workspace proposal](https://github.com/mherod/resect/issues/267)
+supplies the reporting boundary. The decision here replaces its proposed blanket refusal of fixes.
+
+On the CLI, MCP and library, workspace mode is opt-in. Resolve the reporting directory once.
+Discover from the explicit project directory or the parent of its valid configuration, otherwise
+from the report directory. A selected workspace must contain that directory. Include declared
+packages and the base project when present. Include non-solution configurations and their
+references, using the selected configuration as a fallback where needed. Deduplicate canonical
+configuration and source paths. A root configuration is optional. A valid standalone project or
+an empty workspace can supply a clearly identified fallback report.
+
+Use the absolute normalized directory as the report root. Identify the workspace separately and
+order coverage by normalized path. Identify a package by its root or manifest, with its name
+as display information. Give packages and configurations a status, unique scanned-file count and
+reason for any omission or failure. Keep failed manifests visible. Preserve existing ignore,
+framework and test rules. A usable scan with omissions is partial. Invalid selection, discovery
+failure or no usable project is a failure. Return the available evidence on every surface.
+
+Organise provides package-local advice only. Mock cleanup uses sibling exports as evidence,
+keeps unknown targets distinct from unsupported factories and edits only proven orphan keys
+inside the requested directory and owning package. Require explicit application through CLI
+or library fix intent or MCP dryRun=false. Dry runs, fix=false and default MCP calls never write.
+
+Before applying, require complete coverage, a rollback-safe clean worktree, fresh inputs and
+a complete diagnostic baseline for every selected configuration. Force cannot waive these
+requirements and verification cannot be disabled. Compare each configuration after the writes
+against its own baseline. A failed write, incomplete check or new diagnostic fails the whole
+operation. Restore the files changed by this invocation across all packages, protect intervening
+edits and identify any unrestored paths with the original failure. Leave unrelated files and
+the index alone. Single-project fixes retain their existing policy.
+
+## Workspace hygiene lifecycle
+
+- WSH-001 through WSH-006 cover entry, selection and fallback.
+- WSH-007 through WSH-014 describe coverage, partial results, advice and target evidence.
+- WSH-015 through WSH-020 cover preview, direct refusal, freshness, application and verification.
+- WSH-021 through WSH-024 cover failed writes, regression, incomplete checks and recovery failure.
 
 ## DR-017
 
@@ -134,6 +166,7 @@ SRC-045
 
 **Limitation and direct-attempt coverage**
 
+Workspace fixes require complete coverage and a clean, verified operation under WSH-016 through WSH-024.
 Fatal writes, invalid config, malformed manifests, unprotected dirty mutations, unsafe undo
 attempts, no-op or framework-reserved naming moves, false delete advice for convention or package
 entrypoints, and unexpected stream failures are refused, excluded, or reported; MOVE-002, CFG-004,
@@ -177,6 +210,7 @@ results.
 
 **Limitation and direct-attempt coverage**
 
+Direct workspace application retains the same checks and recovery as the CLI under WSH-016 through WSH-024.
 Invalid or empty batch input and unsafe undo attempts are rejected before mutation; BATCH-007,
 UNDO-004.
 Inline conflicts and exceptional mutation recovery share the refactor boundary; INLN-003,
@@ -917,6 +951,7 @@ Privacy, consent, and trust boundaries
 
 **Scenario IDs**
 
+WSH-015, WSH-016, WSH-017, WSH-018, WSH-024,
 UNDO-004, MOVE-002, MOVE-005, TIDY-001, TRNS-003, BATCH-004, BATCH-008, JOUR-006, REN-011, REN-012,
 EXPC-006, EXPC-007, MDEC-006, MDEC-007, MDEC-008, MDEC-009, MDEC-010
 
@@ -933,6 +968,7 @@ Declaration movement also preserves nearest-package, path and initialization bou
 
 **Scenario IDs**
 
+WSH-002, WSH-003, WSH-004, WSH-005, WSH-006, WSH-007, WSH-012, WSH-013, WSH-014,
 CFG-001, CFG-005, NAM-004, AUDIT-001, ANLY-001, ANLY-003, ANLY-004, ANLY-005, ANLY-006, ANLY-007,
 ANLY-008, ANLY-009, ANLY-010, ANLY-011, ANLY-012, BARL-001, FIND-001, EXPT-001, EXPT-002, EXPT-003,
 EXPC-001, EXPC-002, MDEC-001, MDEC-002, MDEC-006, MDEC-010
@@ -946,6 +982,7 @@ stylesheet-asset, and module-reachability boundaries are discovered and applied.
 
 **Scenario IDs**
 
+WSH-006, WSH-008, WSH-010,
 UNDO-005, CFG-006, BATCH-005, BATCH-007, REN-015, EXPC-001, MDEC-001
 
 **Reason or decision**
@@ -976,6 +1013,7 @@ Errors, degraded states, retry, and recovery
 
 **Scenario IDs**
 
+WSH-009, WSH-010, WSH-011, WSH-016, WSH-017, WSH-020, WSH-021, WSH-022, WSH-023, WSH-024,
 UNDO-004, UNDO-005, MOVE-002, TIDY-001, TIDY-002, ROLL-001, BATCH-004, CLI-001, CLI-002,
 INLN-003, ROLL-002, ROLL-003, ROLL-004, REN-011, REN-012, REN-016,
 EXPC-006, EXPC-007, EXPC-010, MDEC-006, MDEC-007, MDEC-008, MDEC-009, MDEC-010,
@@ -1018,6 +1056,7 @@ Performance, freshness, and stale-data behavior
 
 **Scenario IDs**
 
+WSH-007, WSH-018, WSH-019,
 CFG-001, BATCH-002, BATCH-003, NAM-004, AUDIT-001, AUDIT-002, AUDIT-003, ANLY-001, ANLY-003,
 ANLY-004, ANLY-005, ANLY-006, ANLY-007, ANLY-010, ANLY-012, BARL-001, BARL-002, CLI-003, REN-016,
 EXPC-010, MDEC-013,
