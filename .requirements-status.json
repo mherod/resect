@@ -2,9 +2,9 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
-  "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
-  "generatedAt": "2026-12-19T19:12:02Z",
+  "requirementsSha256": "30bc8c6c57e8f373680c1fd6d2b35b44d5b77d9086efd023fe57886815d04046",
+  "sourceCommit": "1bf92351bbf71cd5b2b286603d892c3b33efb2f1",
+  "generatedAt": "2026-12-19T23:00:10Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
@@ -14,12 +14,12 @@
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261219-024",
+      "receiptId": "STRUCT-20261219-025",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
-      "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
-      "generatedAt": "2026-12-19T19:12:02Z",
+      "requirementsSha256": "30bc8c6c57e8f373680c1fd6d2b35b44d5b77d9086efd023fe57886815d04046",
+      "sourceCommit": "1bf92351bbf71cd5b2b286603d892c3b33efb2f1",
+      "generatedAt": "2026-12-19T23:00:10Z",
       "counts": {
         "checked": 353,
         "errors": 0,
@@ -32,12 +32,12 @@
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261219-024",
+      "receiptId": "QUALITY-20261219-025",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
-      "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
-      "generatedAt": "2026-12-19T19:12:02Z",
+      "requirementsSha256": "30bc8c6c57e8f373680c1fd6d2b35b44d5b77d9086efd023fe57886815d04046",
+      "sourceCommit": "1bf92351bbf71cd5b2b286603d892c3b33efb2f1",
+      "generatedAt": "2026-12-19T23:00:10Z",
       "counts": {
         "checked": 353,
         "errors": 0,
@@ -53,9 +53,9 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
-      "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
-      "generatedAt": "2026-12-19T19:12:02Z",
+      "requirementsSha256": "30bc8c6c57e8f373680c1fd6d2b35b44d5b77d9086efd023fe57886815d04046",
+      "sourceCommit": "1bf92351bbf71cd5b2b286603d892c3b33efb2f1",
+      "generatedAt": "2026-12-19T23:00:10Z",
       "counts": {
         "checked": 0,
         "errors": 0,
@@ -111,16 +111,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 137,
+      "VERIFIED": 160,
       "DRIFTED": 10,
-      "MISSING": 206,
+      "MISSING": 183,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
         "eligible": 353,
-        "verified": 137,
-        "percentage": 38.8
+        "verified": 160,
+        "percentage": 45.3
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -162,7 +162,7 @@
     "orphanAnchorIds": [],
     "preamble": {
       "linesBeforeFirstScenario": 236,
-      "percentageBeforeFirstScenario": 6,
+      "percentageBeforeFirstScenario": 6.1,
       "warning": false,
       "disposition": null
     },
@@ -296,12 +296,14 @@
     ]
   },
   "workspaceImplementationEvidence": {
-    "requirementsSha256": "78221b5eed66459dcb410cc303efa085144e475f22932800036ddc70f1937ba7",
-    "sourceCommit": "be2c45b8b9299ed9d501b90e51cffcc44cbd21e9",
-    "generatedAt": "2026-12-19T19:12:02Z",
+    "requirementsSha256": "30bc8c6c57e8f373680c1fd6d2b35b44d5b77d9086efd023fe57886815d04046",
+    "sourceCommit": "1bf92351bbf71cd5b2b286603d892c3b33efb2f1",
+    "generatedAt": "2026-12-19T23:00:10Z",
     "scope": "WSH-001 through WSH-024",
-    "status": "PARTIAL",
-    "defaultEvidence": "WSH-001 preserves existing single-project scopes in src/commands/organise.ts, src/commands/mock-cleanup.ts and the registered preview and dirty-worktree tests. No workspace mode is enabled by default.",
-    "gaps": "WSH-002 through WSH-024 lack workspace execution in both CLI and MCP registrations and the two report builders. The existing application path accepts only one verification project."
+    "status": "PASS",
+    "reports": "WSH-001 through WSH-012. src/core/workspace-coverage.test.ts, src/commands/organise-workspace.test.ts, src/commands/project-context-consumers.test.ts and src/mcp-schema-parity.test.ts check opt-in scope, selection, fallback, deduplication, full and incomplete results, and package-local advice.",
+    "repairs": "WSH-013 through WSH-020. src/commands/mock-cleanup-workspace.test.ts and src/core/workspace-mutation.test.ts check export evidence, unknown targets, explicit intent, dirty or stale inputs, scoped repairs and per-project baselines.",
+    "recovery": "WSH-021 through WSH-024. src/core/workspace-mutation.test.ts, src/core/workspace-verification.test.ts and src/commands/mock-cleanup-workspace.test.ts cover write failures, new diagnostics, incomplete checks, intervening changes and incomplete restoration.",
+    "results": "55 passing scenario-tagged cases account for all 24 workspace IDs in the 329-test focused run. 45 further assertions compare the installed CLI and MCP stdio server with the library, including refusal, application and subsequent analysis."
   }
 }
