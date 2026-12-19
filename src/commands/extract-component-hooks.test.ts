@@ -10,7 +10,7 @@ import {
 	executeExtractComponent,
 	previewExtractComponent,
 } from "../index.ts";
-import { extractComponentTool } from "../mcp-tools/read-only.ts";
+import { extractComponentTool } from "../mcp-tools/mutating.ts";
 import { makeProject, parseMcpTextPayload } from "./__test-helpers.ts";
 import { extractionFixture } from "./extraction-test-helpers.ts";
 

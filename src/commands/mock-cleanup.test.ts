@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import { readRegistrationSource } from "../mcp-tools/registration-test-helpers.ts";
+import { z } from "zod";
+import { recordRegisteredTools } from "../mcp-tools/registration-test-helpers.ts";
 import {
 	CLI,
 	captureOutput,
 	cleanup,
 	initializeGitRepository,
 	makeFixture,
+	parseMcpTextPayload,
 	runCli,
 } from "./__test-helpers";
 import { mockCleanupCommand } from "./mock-cleanup.ts";
@@ -244,18 +246,35 @@ describe("mock-cleanup command", () => {
 		}
 	});
 
-	test("MCP tool is registered with dryRun default behavior", async () => {
-		// Registrations moved to per-domain modules in #187; they sit inside
-		// `register<Domain>Tools(server)`, hence the extra tab.
-		const registrationSource = await readRegistrationSource();
-		const toolSource = await Bun.file(
-			path.resolve(import.meta.dir, "../mcp-tools/read-only.ts")
-		).text();
-
-		expect(registrationSource).toContain(
-			'\tserver.registerTool(\n\t\t"mock-cleanup"'
-		);
-		expect(toolSource).toContain("const dryRun = options.dryRun ?? true");
+	test("registered MCP mock-cleanup previews real orphans by default", async () => {
+		const tool = recordRegisteredTools().get("mock-cleanup");
+		if (!tool) {
+			throw new Error("Missing mock-cleanup registration");
+		}
+		const mock = 'vi.mock("./mod", () => ({ foo: 1, stale: 2 }));\n';
+		const directory = await makeMockFixture("mcp-preview", {
+			"mod.ts": "export const foo = 1;\n",
+			"mod.test.ts": mock,
+		});
+		try {
+			const schema = z.object(tool.inputSchema);
+			for (const args of [
+				{ directory },
+				{ directory, fix: false, dryRun: false },
+			]) {
+				const response = await tool.handler(schema.parse(args));
+				expect(response.isError).not.toBeTrue();
+				expect(parseMcpTextPayload<unknown>(response)).toMatchObject({
+					dryRun: true,
+					report: { orphans: [{ orphanKey: "stale" }] },
+				});
+				expect(await Bun.file(path.join(directory, "mod.test.ts")).text()).toBe(
+					mock
+				);
+			}
+		} finally {
+			await cleanup(directory);
+		}
 	});
 
 	test("missing directory argument exits with error", async () => {

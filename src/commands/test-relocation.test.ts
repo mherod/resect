@@ -252,7 +252,7 @@ describe("test-relocation command", () => {
 		// `register<Domain>Tools(server)`, hence the extra tab.
 		const registrationSource = await readRegistrationSource();
 		const toolSource = await readFile(
-			path.resolve(import.meta.dir, "../mcp-tools/read-only.ts"),
+			path.resolve(import.meta.dir, "../mcp-tools/hygiene.ts"),
 			"utf8"
 		);
 		expect(registrationSource).toContain(

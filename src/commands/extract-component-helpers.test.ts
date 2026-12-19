@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import path from "node:path";
 import ts from "typescript";
-import { extractComponentTool } from "../mcp-tools/read-only.ts";
+import { extractComponentTool } from "../mcp-tools/mutating.ts";
 import {
 	createProjectFixtures,
 	parseMcpTextPayload,

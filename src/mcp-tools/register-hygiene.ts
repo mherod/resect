@@ -1,10 +1,8 @@
 /**
  * Registrations for the codebase-hygiene tools (#187).
  *
- * Each of these can apply fixes but defaults to `dryRun: true`, so the caller
- * always previews first; that defaulting lives here, beside the schema that
- * documents it. Implementations live in `./read-only.ts`. This module must not
- * import `../mcp-server.ts` — the dependency direction stays one-way.
+ * Fixes default to previews. Keep those defaults here beside the schemas.
+ * Implementations live in `./hygiene.ts` and stay independent of the server.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -21,7 +19,7 @@ import {
 	organiseTool,
 	testRelocationTool,
 	tidyTool,
-} from "./read-only.ts";
+} from "./hygiene.ts";
 import { mcpConfig, withErrorHandling } from "./shared.ts";
 
 /** Register every hygiene tool on the server. */

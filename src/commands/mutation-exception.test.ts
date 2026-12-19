@@ -44,7 +44,7 @@ test.each([
 	const target = path.join(dir, "Part.tsx");
 	const runtimeModule = path.resolve(import.meta.dir, "../runtime/index.ts");
 	const commandModule = path.resolve(import.meta.dir, "extract-component.ts");
-	const mcpModule = path.resolve(import.meta.dir, "../mcp-tools/read-only.ts");
+	const mcpModule = path.resolve(import.meta.dir, "../mcp-tools/mutating.ts");
 	const sharedModule = path.resolve(import.meta.dir, "../mcp-tools/shared.ts");
 	const script = `
 import { bunRuntime, setRuntime } from ${JSON.stringify(runtimeModule)};

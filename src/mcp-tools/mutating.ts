@@ -7,12 +7,11 @@
  * `convertExportTool`, `moveDeclarationTool`, `aliasTool`, `moveBatchTool`, and `inlineTool` route
  * guard/journal/verify/rollback through the shared `runMutation` pipeline
  * (#221, #226, #229). Registrations live in `register-mutation.ts`; this module
- * must not import the server (#186), keeping the dependency direction one-way
- * exactly as `./read-only.ts` does.
+ * must not import the server (#186), keeping the dependency direction one-way.
  *
  * These functions deliberately call the data-returning library functions
  * (`moveModule`, `executeRename`, `executeConvertExport`, `executeMoveDeclaration`, `normalizeImports`,
- * `runExtractCommon`, `inlineBarrel`) rather than the `*Command` wrappers, which
+ * `runExtractCommon`, `executeExtractComponent`, `inlineBarrel`) rather than the `*Command` wrappers, which
  * print to stdout and call `process.exit()` — both fatal inside a stdio MCP server.
  */
 
@@ -42,6 +41,10 @@ import {
 	serializeDeleteDeclarationOutcome,
 } from "../commands/delete-declaration.ts";
 import { runExtractCommon } from "../commands/extract-common.ts";
+import {
+	executeExtractComponent,
+	previewExtractComponent,
+} from "../commands/extract-component.ts";
 import {
 	executeExtractConstant,
 	serializeExtractConstantOutcome,
@@ -635,6 +638,64 @@ function aliasToolResponse(
 		})),
 		typecheck: delta,
 		journalEntryId: outcome?.journalEntry?.id,
+	});
+}
+
+export async function extractComponentTool(
+	file: string,
+	selector: string,
+	newFile: string,
+	options: {
+		project?: string;
+		dryRun?: boolean;
+		force?: boolean;
+		journal?: boolean;
+	} = {}
+): Promise<CallToolResult> {
+	const absolutePath = path.resolve(file);
+	// Default to a preview so callers always see the plan before any write.
+	const dryRun = options.dryRun ?? true;
+	const {
+		report,
+		classification,
+		classificationError,
+		generatedModule,
+		writes,
+	} = previewExtractComponent({
+		file: absolutePath,
+		selector,
+		newFile,
+		project: options.project,
+	});
+
+	if (dryRun) {
+		return jsonText({
+			...report,
+			dryRun: true,
+			classification,
+			classificationError,
+			generatedModule,
+			writes,
+		});
+	}
+
+	// Mutate: write the new module + rewrite the call site, with the
+	// dirty-worktree guard, conflict detection, and tsc verify/rollback.
+	const result = await executeExtractComponent({
+		file: absolutePath,
+		selector,
+		newFile,
+		project: options.project,
+		dryRun: false,
+		force: options.force,
+		journal: options.journal,
+	});
+	return jsonText({
+		...report,
+		dryRun: false,
+		classification,
+		classificationError,
+		result,
 	});
 }
 

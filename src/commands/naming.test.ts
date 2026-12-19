@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { namingTool } from "../mcp-tools/read-only.ts";
+import { namingTool } from "../mcp-tools/hygiene.ts";
 import { readRegistrationSource } from "../mcp-tools/registration-test-helpers.ts";
 import type { NamingReport } from "../types/naming.ts";
 import {
@@ -1123,7 +1123,7 @@ describe("naming command", () => {
 		// `register<Domain>Tools(server)`, hence the extra tab.
 		const registrationSource = await readRegistrationSource();
 		const toolSource = await readFile(
-			path.resolve(import.meta.dir, "../mcp-tools/read-only.ts"),
+			path.resolve(import.meta.dir, "../mcp-tools/hygiene.ts"),
 			"utf8"
 		);
 		expect(registrationSource).toContain(

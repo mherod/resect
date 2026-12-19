@@ -5,9 +5,8 @@
  * and `verify: true`, and that defaulting is applied at the registration so it
  * stays visible beside the schema documenting it — `BATCH-006` and
  * `BATCH-007` in `REQUIREMENTS.md` are schema-level guarantees owned by this
- * file. Implementations live in `./mutating.ts` (plus `extractComponentTool`
- * from `./read-only.ts` and `executeUndo`). This module must not import
- * `../mcp-server.ts` — the dependency direction stays one-way.
+ * file. Implementations live in `./mutating.ts` except for `executeUndo`.
+ * Keep the dependency direction one-way by avoiding server imports.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -82,6 +81,7 @@ import {
 	convertExportTool,
 	deleteDeclarationTool,
 	extractCommonTool,
+	extractComponentTool,
 	extractConstantTool,
 	extractFunctionTool,
 	extractInterfaceTool,
@@ -95,7 +95,6 @@ import {
 	moveTool,
 	renameTool,
 } from "./mutating.ts";
-import { extractComponentTool } from "./read-only.ts";
 import { errorText, jsonText, mcpConfig, withErrorHandling } from "./shared.ts";
 
 /**

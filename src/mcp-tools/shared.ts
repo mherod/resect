@@ -1,9 +1,8 @@
 /**
  * Shared helpers for the resect MCP tool implementations.
  *
- * This module is a dependency of both `src/mcp-tools/read-only.ts` and
- * `src/mcp-server.ts`, so it must never import the server — keeping the
- * dependency direction one-way avoids an import cycle (#185).
+ * The domain adapters and server both depend on these helpers. Keep them
+ * independent of the server to prevent a cycle (#185).
  */
 
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
