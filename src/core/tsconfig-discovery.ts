@@ -50,6 +50,8 @@ export interface TsConfigInfo {
 }
 
 export interface ProjectDiscovery {
+	/** Configs present in the scan that could not be read or parsed. */
+	failedConfigs?: string[];
 	/** All discovered tsconfig files */
 	configs: TsConfigInfo[];
 	/** Map from file path to the tsconfig that owns it */
@@ -77,7 +79,11 @@ function discoveryCacheWeight({
 	mtimes,
 	tsconfigPaths,
 }: DiscoveryCacheEntry): number {
-	let weight = discovery.fileOwnership.size + mtimes.size + tsconfigPaths.size;
+	let weight =
+		discovery.fileOwnership.size +
+		mtimes.size +
+		tsconfigPaths.size +
+		(discovery.failedConfigs?.length ?? 0);
 	for (const config of discovery.configs) {
 		// Count overlapping config membership and allow for the scoped ownership
 		// map that discoverProjectInput may create for each config.
@@ -111,7 +117,10 @@ export function setDiscoveryReglobThrottleMs(ms: number): void {
  * Discover all tsconfig files in a directory and build ownership maps.
  * Results are cached per resolved path for the lifetime of the process.
  */
-export function discoverProject(projectDir: string): ProjectDiscovery {
+export function discoverProject(
+	projectDir: string,
+	options?: { freshMembership?: boolean }
+): ProjectDiscovery {
 	const absoluteDir = path.resolve(projectDir);
 	const cached = discoveryCache.get(absoluteDir);
 	if (cached && mtimesUnchanged(cached.mtimes)) {
@@ -119,7 +128,10 @@ export function discoverProject(projectDir: string): ProjectDiscovery {
 		// brand-new tsconfig needs a directory re-glob; throttle it so tight
 		// discoverProject loops (unused/audit) don't pay a tree walk per call.
 		const now = Date.now();
-		if (now - cached.lastReglobAt < reglobThrottleMs) {
+		if (
+			!options?.freshMembership &&
+			now - cached.lastReglobAt < reglobThrottleMs
+		) {
 			return cached.discovery;
 		}
 		cached.lastReglobAt = now;
@@ -134,6 +146,7 @@ export function discoverProject(projectDir: string): ProjectDiscovery {
 		// tsconfig set changed (addition) — fall through to rebuild.
 	}
 	const configs: TsConfigInfo[] = [];
+	const failedConfigs: string[] = [];
 	const fileOwnership = new Map<string, TsConfigInfo>();
 
 	// Find all tsconfig files
@@ -163,6 +176,8 @@ export function discoverProject(projectDir: string): ProjectDiscovery {
 		const info = parseTsConfig(tsconfigPath, mtimes, watchedDirectories);
 		if (info) {
 			configs.push(info);
+		} else {
+			failedConfigs.push(tsconfigPath);
 		}
 	}
 
@@ -188,6 +203,9 @@ export function discoverProject(projectDir: string): ProjectDiscovery {
 		configs.find((c) => c.path === path.join(absoluteDir, "tsconfig.json"));
 
 	const result: ProjectDiscovery = { configs, fileOwnership, rootConfig };
+	if (failedConfigs.length > 0) {
+		result.failedConfigs = failedConfigs;
+	}
 	const entry = {
 		discovery: result,
 		mtimes,
@@ -243,10 +261,10 @@ export function discoverProjectInput(
 			discovery: discoverProject(absolute),
 		};
 	}
-	const config =
-		discoverProject(path.dirname(absolute)).configs.find(
-			(candidate) => path.resolve(candidate.path) === absolute
-		) ?? parseTsConfig(absolute, new Map(), new Set());
+	const config = selectedConfig(
+		absolute,
+		discoverProject(path.dirname(absolute))
+	);
 	if (!config) {
 		return {
 			kind: "invalid-config",
@@ -264,6 +282,20 @@ export function discoverProjectInput(
 		configScopeCache.set(config, discovery);
 	}
 	return { kind: "config", path: absolute, discovery };
+}
+
+/** Reuse a known selection or parse a nonstandard config name without widening it. */
+export function selectedConfig(
+	absolute: string,
+	discovery: ProjectDiscovery
+): TsConfigInfo | null {
+	const config = discovery.configs.find(
+		(candidate) => path.resolve(candidate.path) === absolute
+	);
+	if (config || discovery.failedConfigs?.includes(absolute)) {
+		return config ?? null;
+	}
+	return parseTsConfig(absolute, new Map(), new Set());
 }
 
 /** First read or parse diagnostic for a config that parseTsConfig rejected. */
@@ -593,9 +625,10 @@ function parseTsConfig(
 		circular: ref.circular,
 	}));
 
-	const extendsPath = configFile.config.extends
-		? path.resolve(rootDir, configFile.config.extends)
-		: undefined;
+	const extendsPath =
+		typeof configFile.config.extends === "string"
+			? path.resolve(rootDir, configFile.config.extends)
+			: undefined;
 
 	// A solution config typically has references but no include/files of its own
 	const isSolution =

@@ -370,10 +370,9 @@ test("public component analysis and code generation still return synchronously",
 	expect(await Bun.file(options.newFile).exists()).toBe(false);
 });
 
-test("command graph failures preserve skip/throw policy without invoking load-error callbacks", async () => {
+test("command graph and sibling load failures preserve skip/throw policy", async () => {
 	const fixture = await makeWorkspace("context-graph-errors");
 	const failure = new Error("Sibling graph unavailable");
-	const loadErrors: unknown[] = [];
 	const dependencies = {
 		buildDependencyGraph: async (
 			project: Parameters<typeof buildDependencyGraph>[0],
@@ -393,8 +392,6 @@ test("command graph failures preserve skip/throw policy without invoking load-er
 		workspace: "projects" as const,
 		workspaceStart: fixture.dir,
 		mergeWorkspaceGraphs: true,
-		onWorkspaceProjectError: (_pkg: unknown, error: unknown) =>
-			loadErrors.push(error),
 	};
 	const skipped = await setupProjectContext(options, dependencies);
 	expect(skipped?.extraProjects).toHaveLength(1);
@@ -404,7 +401,22 @@ test("command graph failures preserve skip/throw policy without invoking load-er
 		dependencies
 	).catch((error: unknown) => error);
 	expect(thrown).toBe(failure);
-	expect(loadErrors).toEqual([]);
+	const invalid = {
+		loadProjectDirect(config: string) {
+			if (config === fixture.path("packages/b/tsconfig.json")) {
+				throw failure;
+			}
+			return loadProjectDirect(config);
+		},
+	};
+	const missing = await setupProjectContext(options, invalid);
+	expect(missing?.extraProjects).toHaveLength(0);
+	expect(missing?.graphs).toHaveLength(1);
+	const loadError = await setupProjectContext(
+		{ ...options, workspaceProjectErrors: "throw" },
+		invalid
+	).catch((error: unknown) => error);
+	expect(loadError).toBe(failure);
 });
 
 test("reporting skips the whole failing package while retaining successful siblings", async () => {

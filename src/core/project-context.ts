@@ -1,5 +1,7 @@
+import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import type { ProgressCallback } from "../types/progress.ts";
+import type { WorkspaceCoverage } from "../types/workspace-coverage.ts";
 import type { ProjectConfig } from "../types.ts";
 import { mapConcurrent } from "./concurrency.ts";
 import {
@@ -15,11 +17,15 @@ import {
 	type ProjectLoader,
 	type ProjectLoaderDependencies,
 } from "./project.ts";
+import { discoverProject } from "./tsconfig-discovery.ts";
+import { discoverWorkspace, type WorkspaceInfo } from "./workspace.ts";
 import {
-	discoverWorkspace,
-	type WorkspaceInfo,
-	type WorkspacePackage,
-} from "./workspace.ts";
+	finishCoverage,
+	initialCoverage,
+	packageOwner,
+	reportDirectory,
+	selectReportConfigs,
+} from "./workspace-coverage.ts";
 
 export type ProjectGraphMode = "none" | "project" | "project-configs";
 export type ProjectWorkspaceMode = "none" | "discover" | "projects";
@@ -47,11 +53,6 @@ export interface ProjectContextOptions {
 	workspaceFromProjectRoot?: boolean;
 	mergeWorkspaceGraphs?: boolean;
 	workspaceProjectErrors?: WorkspaceProjectErrorMode;
-	/** Reports sibling load failures; graph failures retain their separate policy. */
-	onWorkspaceProjectError?: (
-		workspacePackage: WorkspacePackage,
-		error: unknown
-	) => void;
 	onProgress?: ProgressCallback;
 }
 
@@ -193,7 +194,6 @@ interface WorkspacePolicy {
 	mode: Exclude<ProjectWorkspaceMode, "none"> | "project-configs";
 	start: string;
 	errors: WorkspaceProjectErrorMode;
-	onLoadError?: ProjectContextOptions["onWorkspaceProjectError"];
 }
 
 interface AssemblyOptions {
@@ -289,7 +289,6 @@ async function loadWorkspaceProjects(
 		try {
 			return loader.load(pkg.tsconfigPath);
 		} catch (error) {
-			policy.onLoadError?.(pkg, error);
 			if (policy.errors === "throw") {
 				throw error;
 			}
@@ -299,6 +298,120 @@ async function loadWorkspaceProjects(
 	return projects.filter(
 		(project): project is ProjectConfig => project !== null
 	);
+}
+
+function workspacePackageRoots(
+	workspace: WorkspaceInfo,
+	rejectDuplicates = false
+) {
+	const roots = new Map<string, string>();
+	const add = (name: string, root: string) => {
+		if (rejectDuplicates && roots.has(name) && roots.get(name) !== root) {
+			throw new Error(`Duplicate workspace package name: ${name}`);
+		}
+		roots.set(name, root);
+	};
+	for (const pkg of workspace.packages) {
+		add(pkg.name, pkg.path);
+	}
+	if (workspace.rootPackage?.name) {
+		add(workspace.rootPackage.name, workspace.root);
+	}
+	return roots;
+}
+
+export interface WorkspaceReportContext extends ProjectGraphContext {
+	coverage: WorkspaceCoverage;
+	scannedSources: ReadonlySet<string>;
+	projects: ProjectConfig[];
+	ownerOf: (file: string) => string | undefined;
+}
+
+export interface WorkspaceReportOptions {
+	directory: string;
+	project?: string;
+	onProgress?: ProgressCallback;
+}
+
+/** A workspace report must account for every member, even when no root config exists. */
+export async function prepareWorkspaceReport(
+	options: WorkspaceReportOptions,
+	dependencies: Partial<ProjectContextDependencies> = {}
+): Promise<WorkspaceReportContext> {
+	const coverage = initialCoverage(options.directory);
+	let scannedSources = new Set<string>();
+	const graphs: ProjectGraphResult[] = [];
+	const projects: ProjectConfig[] = [];
+	try {
+		coverage.reportRoot = reportDirectory(options.directory);
+		const project =
+			options.project === undefined ? undefined : realpathSync(options.project);
+		const directoryAnchor = project && statSync(project).isDirectory();
+		const start = directoryAnchor
+			? project
+			: reportDirectory(
+					projectWorkspaceSearchDirectory(project, coverage.reportRoot)
+				);
+		const loader = createProjectLoader({
+			...dependencies,
+			discoverProject: (dir) =>
+				(dependencies.discoverProject ?? discoverProject)(dir, {
+					freshMembership: true,
+				}),
+		});
+		const resolved = loader.resolve(
+			directoryAnchor ? undefined : project,
+			start
+		);
+		const request = createSetupRequest(
+			loader,
+			{ retainProgram: false, onProgress: options.onProgress },
+			dependencies
+		);
+		const unavailable: string[] = [];
+		const workspace = await request.discoverWorkspace(start, {
+			onUnavailableManifest: (manifest) => unavailable.push(manifest),
+		});
+		const entries = selectReportConfigs(
+			coverage,
+			loader,
+			workspace,
+			unavailable,
+			resolved,
+			project !== undefined
+		);
+		if (workspace) {
+			request.graphOptions.workspacePackageRoots = workspacePackageRoots(
+				workspace,
+				true
+			);
+		}
+		// Keep graph setup bounded, preserving config and progress order across failures.
+		for (const { project: config, receipt } of entries) {
+			if (!config) {
+				continue;
+			}
+			try {
+				const graph = await request.graph(config);
+				graphs.push({ tsconfigPath: config.tsconfigPath, graph });
+				projects.push(config);
+			} catch (error) {
+				receipt.status = "failed";
+				receipt.reason = String(error);
+			}
+		}
+		scannedSources = finishCoverage(coverage, entries, graphs);
+	} catch (error) {
+		coverage.errors.push(String(error));
+	}
+	return {
+		coverage,
+		scannedSources,
+		graphs,
+		projects,
+		workspaceRoot: coverage.workspaceRoot,
+		ownerOf: packageOwner(coverage.packages),
+	};
 }
 
 async function assembleProjectContext(
@@ -313,13 +426,8 @@ async function assembleProjectContext(
 			? await request.discoverWorkspace(policy.start)
 			: null;
 	if (workspace && options.mergeWorkspaceGraphs) {
-		const packageRoots = new Map(
-			workspace.packages.map((pkg) => [pkg.name, pkg.path])
-		);
-		if (workspace.rootPackage?.name) {
-			packageRoots.set(workspace.rootPackage.name, workspace.root);
-		}
-		request.graphOptions.workspacePackageRoots = packageRoots;
+		request.graphOptions.workspacePackageRoots =
+			workspacePackageRoots(workspace);
 	}
 	let graphs = await buildBaseGraphs(options, request);
 	let graph: DependencyGraph | undefined;
@@ -420,7 +528,6 @@ function commandWorkspacePolicy(
 		mode: options.workspace,
 		start,
 		errors: options.workspaceProjectErrors ?? "skip",
-		onLoadError: options.onWorkspaceProjectError,
 	};
 }
 

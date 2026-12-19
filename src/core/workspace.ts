@@ -14,7 +14,7 @@ import { mapConcurrent } from "./concurrency.ts";
 import { EXPORT_STATEMENT_PATTERN } from "./constants.ts";
 import { subpathBarrelCandidates } from "./package-export-targets.ts";
 import { readPackageJson, readPackageJsonWithSize } from "./package-json.ts";
-import { fileMtimeMs, samePathSet } from "./path-utils.ts";
+import { fileMtimeMs, isWithinPath, samePathSet } from "./path-utils.ts";
 
 export interface WorkspacePackage {
 	/** Package name from package.json */
@@ -230,7 +230,8 @@ function workspacePathsUnchanged(
 }
 
 async function getCachedWorkspace(
-	root: string
+	root: string,
+	manifests?: readonly string[]
 ): Promise<WorkspaceInfo | undefined> {
 	const cached = workspaceRootCache.get(root);
 	if (!cached) {
@@ -242,12 +243,17 @@ async function getCachedWorkspace(
 	}
 
 	const now = Date.now();
-	if (now - cached.lastReglobAt >= WORKSPACE_PACKAGE_REGLOB_INTERVAL_MS) {
+	if (
+		manifests ||
+		now - cached.lastReglobAt >= WORKSPACE_PACKAGE_REGLOB_INTERVAL_MS
+	) {
 		cached.lastReglobAt = now;
-		const currentManifests = await findWorkspacePackageManifests(
-			cached.workspace.root,
-			cached.workspace.patterns
-		);
+		const currentManifests =
+			manifests ??
+			(await findWorkspacePackageManifests(
+				cached.workspace.root,
+				cached.workspace.patterns
+			));
 		if (!samePathSet(currentManifests, cached.manifestPaths)) {
 			// A concurrent discovery may have installed a newer entry during the glob.
 			if (workspaceRootCache.peek(root) === cached) {
@@ -301,10 +307,12 @@ function workspaceSnapshotPaths(
  * aliases. Cached filesystem inputs self-invalidate in long-lived processes.
  */
 export async function discoverWorkspace(
-	startDir: string
+	startDir: string,
+	/** Request fresh membership and report every manifest skipped during hydration. */
+	coverage?: { onUnavailableManifest: (manifest: string) => void }
 ): Promise<WorkspaceInfo | null> {
 	const absoluteDir = path.resolve(startDir);
-	const alias = touchCacheEntry(workspaceAliasCache, absoluteDir);
+	const alias = !coverage && touchCacheEntry(workspaceAliasCache, absoluteDir);
 	if (alias) {
 		if (alias.root) {
 			const cached = await getCachedWorkspace(alias.root);
@@ -320,23 +328,32 @@ export async function discoverWorkspace(
 	}
 
 	// Find workspace root by looking for workspace config files
-	const workspaceRoot = await findWorkspaceRoot(absoluteDir);
+	const workspaceRoot = await findWorkspaceRoot(absoluteDir, Boolean(coverage));
 	if (!workspaceRoot) {
 		setWorkspaceAlias(absoluteDir, null);
 		return null;
 	}
 
-	const cached = await getCachedWorkspace(workspaceRoot.root);
+	const { configPath, patterns, root, type } = workspaceRoot;
+	// Reporting cannot use the interactive cache's negative or membership TTL.
+	// Validate the existing root entry against a fresh set without rehydrating it.
+	const fresh = coverage
+		? await findWorkspacePackageManifests(root, patterns, true)
+		: undefined;
+	const cached = await getCachedWorkspace(root, fresh);
 	if (cached) {
-		setWorkspaceAlias(absoluteDir, workspaceRoot.root);
+		setWorkspaceAlias(absoluteDir, root);
+		if (fresh && coverage) {
+			reportUnavailable(fresh, cached.packages, coverage.onUnavailableManifest);
+		}
 		return cached;
 	}
-
-	const { configPath, patterns, root, type } = workspaceRoot;
-
-	// Find all packages matching workspace patterns
-	const manifestPaths = await findWorkspacePackageManifests(root, patterns);
+	const manifestPaths =
+		fresh ?? (await findWorkspacePackageManifests(root, patterns));
 	const packages = await findWorkspacePackages(manifestPaths);
+	if (coverage) {
+		reportUnavailable(manifestPaths, packages, coverage.onUnavailableManifest);
+	}
 
 	// Read root package.json
 	const rootPackageJson = await readPackageJson(
@@ -359,9 +376,10 @@ export async function discoverWorkspace(
 	setWorkspaceRoot(root, {
 		lastReglobAt: Date.now(),
 		manifestPaths: new Set(manifestPaths),
-		pathSnapshot: snapshotWorkspacePaths(
-			workspaceSnapshotPaths(result, configPath)
-		),
+		pathSnapshot: snapshotWorkspacePaths([
+			...workspaceSnapshotPaths(result, configPath),
+			...manifestPaths,
+		]),
 		workspace: result,
 	});
 	setWorkspaceAlias(absoluteDir, root);
@@ -402,15 +420,17 @@ export function getWorkspaceCacheStatsForTesting(): {
  * Find the workspace root directory and config
  */
 async function findWorkspaceRoot(
-	startDir: string
+	startDir: string,
+	strict: boolean
 ): Promise<WorkspaceRoot | null> {
 	let currentDir = startDir;
+	let invalidManifest: string | undefined;
 
 	while (currentDir !== path.dirname(currentDir)) {
 		// Check for pnpm-workspace.yaml
 		const pnpmWorkspace = path.join(currentDir, "pnpm-workspace.yaml");
 		if (await getRuntime().fs.exists(pnpmWorkspace)) {
-			const patterns = await parsePnpmWorkspace(pnpmWorkspace);
+			const patterns = await parsePnpmWorkspace(pnpmWorkspace, strict);
 			return {
 				configPath: pnpmWorkspace,
 				patterns,
@@ -423,11 +443,18 @@ async function findWorkspaceRoot(
 		const packageJson = path.join(currentDir, "package.json");
 		if (await getRuntime().fs.exists(packageJson)) {
 			const pkg = await readPackageJson(packageJson);
-			if (pkg?.workspaces) {
-				const workspaces = pkg.workspaces as string[] | { packages?: string[] };
-				const patterns = Array.isArray(workspaces)
-					? workspaces
-					: (workspaces.packages ?? []);
+			if (!pkg) {
+				invalidManifest ??= packageJson;
+			}
+			if (pkg?.workspaces || (strict && pkg && "workspaces" in pkg)) {
+				let values = pkg.workspaces;
+				if (values && typeof values === "object" && "packages" in values) {
+					values = values.packages;
+				}
+				const fallback = Array.isArray(values) ? values : [];
+				const patterns = strict
+					? requirePatterns(values, packageJson)
+					: fallback;
 				const type = await detectWorkspaceType(currentDir, pkg.packageManager);
 				return {
 					configPath: packageJson,
@@ -440,7 +467,9 @@ async function findWorkspaceRoot(
 
 		currentDir = path.dirname(currentDir);
 	}
-
+	if (strict && invalidManifest) {
+		throw new Error(`Could not read workspace manifest ${invalidManifest}`);
+	}
 	return null;
 }
 
@@ -489,25 +518,80 @@ async function detectWorkspaceType(
 	return "unknown";
 }
 
-/**
- * Parse pnpm-workspace.yaml to extract workspace patterns
- */
-async function parsePnpmWorkspace(filePath: string): Promise<string[]> {
+function requirePatterns(patterns: unknown, file: string): string[] {
+	if (
+		!Array.isArray(patterns) ||
+		patterns.some(
+			(p) =>
+				typeof p !== "string" ||
+				!p.trim() ||
+				path.isAbsolute(p) ||
+				p.split(/[\\/]/).includes("..")
+		)
+	) {
+		throw new Error(`Invalid workspace package patterns in ${file}`);
+	}
+	return patterns;
+}
+
+function reportUnavailable(
+	manifests: readonly string[],
+	packages: WorkspacePackage[],
+	record: (manifest: string) => void
+) {
+	const available = new Set(packages.map((pkg) => pkg.packageJsonPath));
+	for (const manifest of manifests) {
+		if (!available.has(manifest)) {
+			record(manifest);
+		}
+	}
+}
+
+/** Parse workspace patterns. An invalid declaration must never authorize a fallback fix. */
+async function parsePnpmWorkspace(
+	filePath: string,
+	strict: boolean
+): Promise<string[]> {
 	try {
 		const content = await getRuntime().fs.readFile(filePath);
+		if (strict && typeof Bun !== "undefined" && "YAML" in Bun) {
+			const parsed: unknown = Bun.YAML.parse(content);
+			if (parsed === null || !content.trim()) {
+				return [];
+			}
+			if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+				throw new Error("Expected a workspace mapping");
+			}
+			return "packages" in parsed
+				? requirePatterns(parsed.packages, filePath)
+				: [];
+		}
 		// Simple YAML parsing for packages array
 		const packagesMatch = content.match(/packages:\s*\n((?:\s+-\s+.+\n?)+)/);
 		if (packagesMatch?.[1]) {
 			const lines = packagesMatch[1].split("\n");
-			return lines
+			const patterns = lines
 				.map((line) => {
 					const match = line.match(/^\s+-\s+['"]?([^'"]+)['"]?\s*$/);
 					return match?.[1] ?? null;
 				})
 				.filter((p): p is string => p !== null);
+			if (strict && patterns.length !== lines.filter((l) => l.trim()).length) {
+				throw new Error("Malformed packages list");
+			}
+			return strict ? requirePatterns(patterns, filePath) : patterns;
 		}
-	} catch {
-		// Ignore parse errors
+		if (
+			strict &&
+			/^packages\s*:/m.test(content) &&
+			!/^packages:\s*\[\s*\]\s*$/m.test(content)
+		) {
+			throw new Error("Unsupported or malformed packages list");
+		}
+	} catch (error) {
+		if (strict) {
+			throw new Error(`Failed to read ${filePath}: ${String(error)}`);
+		}
 	}
 	return [];
 }
@@ -517,14 +601,23 @@ async function parsePnpmWorkspace(filePath: string): Promise<string[]> {
  */
 async function findWorkspacePackageManifests(
 	root: string,
-	patterns: string[]
+	patterns: string[],
+	strict = false
 ): Promise<string[]> {
-	const packageJsonPaths: string[] = [];
-	const seen = new Set<string>();
+	const included = new Set<string>();
+	const excluded = new Set<string>();
 
 	for (const pattern of patterns) {
 		// Convert workspace pattern to glob for package.json files
-		const globPattern = path.join(pattern, "package.json");
+		const negative = pattern.startsWith("!");
+		const globPattern = path.join(
+			negative ? pattern.slice(1) : pattern,
+			"package.json"
+		);
+		const matches = negative ? excluded : included;
+		if (strict && !negative && !/[*?[{]/.test(pattern)) {
+			matches.add(path.resolve(root, globPattern));
+		}
 
 		try {
 			for await (const match of getRuntime().glob.glob(globPattern, {
@@ -536,17 +629,20 @@ async function findWorkspacePackageManifests(
 					continue;
 				}
 
-				const packageJsonPath = match;
-				if (seen.has(packageJsonPath)) {
-					continue;
+				if (strict && !isWithinPath(root, match)) {
+					throw new Error(`Manifest outside workspace: ${match}`);
 				}
-				seen.add(packageJsonPath);
-				packageJsonPaths.push(packageJsonPath);
+				matches.add(match);
 			}
-		} catch {
-			// Ignore glob errors
+		} catch (error) {
+			if (strict) {
+				throw new Error(
+					`Could not expand workspace pattern ${pattern}: ${String(error)}`
+				);
+			}
 		}
 	}
+	const packageJsonPaths = [...included].filter((file) => !excluded.has(file));
 	packageJsonPaths.sort((a, b) => a.localeCompare(b));
 	return packageJsonPaths;
 }
@@ -578,7 +674,10 @@ async function parsePackage(
 		string,
 		unknown
 	> | null>(packageJsonPath);
-	if (!manifest?.value?.name) {
+	if (
+		typeof manifest?.value?.name !== "string" ||
+		!manifest.value.name.trim()
+	) {
 		return null;
 	}
 	const { value: pkg } = manifest;

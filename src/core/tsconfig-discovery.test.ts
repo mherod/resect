@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { initializeGitRepository } from "../commands/__test-helpers.ts";
+import {
+	createProjectFixtures,
+	initializeGitRepository,
+} from "../commands/__test-helpers.ts";
 import {
 	discoverProject,
 	discoverProjectInput,
@@ -31,7 +34,34 @@ function configPaths(discovery: ProjectDiscovery, baseDir: string): string[] {
 		.sort();
 }
 
+const makeProject = createProjectFixtures();
+
 describe("discoverProject cache", () => {
+	test("[BDD:WSH-009] fresh membership exposes new broken configs without discarding the warm valid project", async () => {
+		const fixture = await makeProject({
+			name: "coverage-config",
+			outsideRepo: true,
+			files: {
+				"tsconfig.json": '{"include":["src"]}',
+				"src/x.ts": "export {};",
+			},
+		});
+		const first = discoverProject(fixture.dir);
+		expect(discoverProject(fixture.dir, { freshMembership: true })).toBe(first);
+		const added = fixture.path("tsconfig.build.json");
+		await writeFile(added, "{broken");
+		const mixed = discoverProject(fixture.dir, { freshMembership: true });
+		expect(mixed.failedConfigs).toEqual([added]);
+		expect(configPaths(mixed, fixture.dir)).toEqual(["tsconfig.json"]);
+		await writeFile(added, '{"include":["src"]}');
+		const repaired = discoverProject(fixture.dir, { freshMembership: true });
+		expect(configPaths(repaired, fixture.dir)).toEqual([
+			"tsconfig.build.json",
+			"tsconfig.json",
+		]);
+		expect(repaired.failedConfigs).toBeUndefined();
+	});
+
 	test("evicts older ownership maps when aggregate config membership exceeds the budget", async () => {
 		const dir = await mkdtemp(path.join(tmpdir(), "resect-discovery-weight-"));
 		try {
