@@ -3,7 +3,7 @@
 ## Document Contract
 
 - Contract version: 2.0
-- Last updated: 2026-12-04
+- Last updated: 2026-12-19
 - Requirements owner: Repository owner
 - Canonical artifact: `REQUIREMENTS.md`; derived review evidence: `.requirements-status.json`
 
@@ -19,8 +19,9 @@ filename-casing enforcement, framework-aware naming safety, source-focused read-
 framework-dispatched entrypoint safety, package public API protection, framework-aware barrel
 findings, quiet CLI termination when a downstream stdout consumer closes normally, and interactive
 liveness for long file scans without changing machine-readable or non-interactive output. It also
-covers exported-subpath move routing, test exclusion from automatic barrel publication, inline binding and
-execution safety, exception recovery, explicit MCP source selection, parent-hook-value component extraction,
+covers exported-subpath move routing, intact barrel exports, type-only imports, source-only mocks and dynamic imports,
+verified sibling imports in workspace moves, test exclusion from automatic barrel publication, inline binding and
+execution safety, exception recovery, explicit MCP source selection, component extraction with parent hook values and module-local helpers,
 position-selected lexical bindings, opted-in export rename propagation, named/default export conversion, single-declaration movement, and
 literal re-export provenance, selected-statement function extraction, direct-call signature changes, expression-to-parameter introduction and
 inline type extraction, block-local constant extraction, explicit private declaration deletion and recursive directory relocation, position-selected private member rename and
@@ -93,6 +94,11 @@ operation history, and verification boundaries but has no account, tenant, or re
 | SRC-057 | Repository owner request | 2026-12-04 | https://github.com/mherod/resect/issues/303 | Read-only previews on dirty worktrees without weakening apply safeguards |
 | SRC-058 | Repository owner issue | 2026-12-04 acceptance | https://github.com/mherod/resect/issues/304 | Literal dynamic imports and inline import types in declaration movement |
 | SRC-059 | Repository owner issue | 2026-12-04 acceptance | https://github.com/mherod/resect/issues/305 | Explicit declaration dependency groups with atomic movement and reviewed exposure |
+| SRC-060 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/275 | Separate wildcard publication after a complete multiline re-export |
+| SRC-061 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/277 | Inline type-only and runtime bindings in split package imports |
+| SRC-062 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/278 | Source-only mocks and dynamic imports during cross-package moves |
+| SRC-063 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/280 | Single workspace move preview, sibling resolution and verification failure |
+| SRC-064 | Repository owner issue | 2026-11-28 | https://github.com/mherod/resect/issues/282 | Module-local helper calls and rendered output in extracted JSX |
 
 ## Delivery and Decision Register
 
@@ -127,6 +133,9 @@ operation history, and verification boundaries but has no account, tenant, or re
 | DR-027 | [Details](docs/requirements-details.md#dr-027) | DECIDED | V1 | SRC-055 | The owner expands values or evaluation boundaries with equivalent semantic proof. |
 | DR-028 | [Details](docs/requirements-details.md#dr-028) | DECIDED | V1 | SRC-056 | The owner expands member kinds or inheritance with equivalent semantic proof. |
 | DR-029 | Dirty worktrees do not block read-only refactor previews; apply safeguards remain. | DECIDED | V1 | SRC-057 | The owner changes the non-mutating preview contract. |
+| DR-030 | Preserve barrel statements, binding kinds and source-only calls across package moves. | DECIDED | V1 | SRC-060, SRC-061, SRC-062 | The owner changes move routing or publication. |
+| DR-031 | Include affected sibling imports in a single workspace move and its verification. | DECIDED | V1 | SRC-063 | The owner changes workspace move scope. |
+| DR-032 | Preserve module-local helper calls in extracted JSX. | DECIDED | V1 | SRC-064 | The owner changes the extraction boundary. |
 
 ## User Roles
 
@@ -170,6 +179,9 @@ operation history, and verification boundaries but has no account, tenant, or re
 | Journal entry lifecycle | JOUR-001, JOUR-002, UNDO-001, UNDO-002, UNDO-005 | Entries move from recorded to retained, selected, restored, or unavailable. |
 | Retained failed moves | JOUR-003, JOUR-004, UNDO-001, UNDO-003, UNDO-004 | Retained changes remain undoable; verification and journal failures stay visible. |
 | Extraction recovery | JOUR-005, JOUR-006, EXTR-001, UNDO-001, UNDO-003, UNDO-004, ROLL-001 | Preview and refusal preserve files; recorded successes restore prior contents and created-file absence. |
+| Cross-package imports and exports | MOVE-009, MOVE-010, MOVE-011, MOVE-012, MOVE-013 | Preview and publication preserve existing statements and route bindings to their owning packages. |
+| Single workspace moves | MOVE-014, MOVE-015, MOVE-016 | Preview identifies sibling edits and verification exposes unresolved imports. |
+| Module-local helper extraction | EXTR-001, EXTR-005 | The extracted component keeps the selected helper call and its rendered result. |
 | Parent hook extraction | EXTR-002, EXTR-003, EXTR-004 | Extracted children retain parent bindings; hook calls stay in the parent and unsafe selections refuse. |
 | Lexical rename | REN-002, REN-003, REN-004, REN-005, REN-006, REN-007, JOUR-001, UNDO-001, ROLL-001 | Selection, preview, apply, refusal, no-op, and recovery retain binding identity. |
 | Export propagation | REN-008, REN-009, REN-010, REN-013, REN-014, REN-015 | Opt-in selection, exact preview, apply and no-op preserve binding and alias identity. |
@@ -530,6 +542,15 @@ operation history, and verification boundaries but has no account, tenant, or re
 **When** a Refactor Consumer requests extraction of that JSX
 **Then** extraction refuses with a reason identifying the hook invocation
 **And** project files and operation history remain unchanged
+
+### EXTR-005 — Refactor Consumer — Retain a module-local helper in extracted JSX
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-064
+
+**Given** selected JSX calls a helper defined in the same module outside the selected subtree
+**When** a Refactor Consumer extracts that JSX into a child component
+**Then** the child calls the original helper with the same input
+**And** the extracted component typechecks and renders the same result
 
 ### UNDO-001 — Refactor Consumer — Restore the latest journaled operation
 
@@ -1193,6 +1214,79 @@ operation history, and verification boundaries but has no account, tenant, or re
 **When** a Refactor Consumer previews or applies a single or batch move of that module
 **Then** no new destination-barrel export for that module appears in the planned or applied changes
 **And** existing explicit package file and subpath exports are preserved
+
+## Feature: Cross-Package Module Moves
+
+### MOVE-009 — Refactor Consumer — Preview a move into a multiline barrel
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-060
+
+**Given** the destination barrel contains a named re-export spanning several lines
+**When** a Refactor Consumer previews a cross-package move that adds a wildcard export to that barrel
+**Then** the preview places the new export in its own top-level statement after the complete named re-export
+**And** the existing re-export stays intact
+
+### MOVE-010 — Refactor Consumer — Preserve named exports when publishing a moved module
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-060
+
+**Given** the destination barrel exposes two names through one multiline re-export
+**When** a Refactor Consumer applies a cross-package move that adds a wildcard export to that barrel
+**Then** the barrel exposes the moved module through a separate top-level statement after the complete re-export
+**And** the barrel remains valid and still exposes both original names
+
+### MOVE-011 — Refactor Consumer — Keep inline types out of runtime imports
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-061
+
+**Given** one import brings in a value that will move, a value that will stay and an inline type from the source package
+**When** a Refactor Consumer moves the module that exports the first value to a different package
+**Then** the split import takes the moved value from the destination and the remaining value from the source
+**And** the type stays a type-only import from the source
+
+### MOVE-012 — Refactor Consumer — Keep a mock targeting the original package
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-062
+
+**Given** a mock of the source package supplies only an export that will remain there
+**When** a Refactor Consumer moves a different exported module to another package
+**Then** the mock still targets the original package
+**And** the moved export appears in the destination barrel and leaves the source barrel
+
+### MOVE-013 — Refactor Consumer — Keep a dynamic import targeting the original package
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-062
+
+**Given** a dynamic import of the source package reads only an export that will remain there
+**When** a Refactor Consumer moves a different exported module to another package
+**Then** the dynamic import still reads the same export from the original package
+**And** the moved export appears in the destination barrel and leaves the source barrel
+
+### MOVE-014 — Refactor Consumer — Preview sibling imports in a workspace move
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-063
+
+**Given** a sibling project imports a module through both a path alias and a relative path
+**When** a Refactor Consumer previews a single workspace move of that module to another package
+**Then** the preview includes edits for both sibling imports
+**And** the module and sibling files remain unchanged
+
+### MOVE-015 — Refactor Consumer — Preserve sibling bindings across a workspace move
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-063
+
+**Given** a sibling project imports a module through an alias and a relative path and can resolve the destination package
+**When** a Refactor Consumer applies a verified single workspace move of that module to the destination
+**Then** both sibling imports resolve to the same moved export at its new location
+**And** the sibling project still passes its type check
+
+### MOVE-016 — Refactor Consumer — Report a broken sibling import during verification
+
+**Delivery:** V1 | **Decision:** DECIDED | **Priority:** P1 | **Fidelity:** VERIFIED | **Sources:** SRC-063
+
+**Given** a sibling import resolves before the move but cannot resolve the destination
+**When** a Refactor Consumer applies a single workspace move with verification enabled
+**Then** verification reports failure and identifies the affected sibling import
 
 ## Feature: Inline Execution Safety
 

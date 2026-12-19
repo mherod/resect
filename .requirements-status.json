@@ -2,51 +2,51 @@
   "schemaVersion": 2,
   "projectId": "mherod/resect",
   "requirementsFile": "REQUIREMENTS.md",
-  "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
-  "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
-  "generatedAt": "2026-12-04T19:07:19Z",
+  "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
+  "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
+  "generatedAt": "2026-12-19T05:41:13Z",
   "validator": {
     "name": "generate-requirements",
     "version": "2.0.0",
-    "contractSha256": "265e8c43e275391358d7211958bde55f731ec3679c96a476535068268e797c63",
-    "structuralValidatorSha256": "8d3ebb400c5f64f5c6a0b3a03ccbac715b25591af82f8d7f7dc2eee548844128"
+    "contractSha256": "5ab0c15763f3339cbdd1023efa2339adf5d7f0dc8bffee4f2f60b25033aa5787",
+    "structuralValidatorSha256": "fb49a3f53dec4cc5792e413985b5a1796b361419f397d413b545a7adeb312ea3"
   },
   "validation": {
     "structure": {
       "status": "PASS",
-      "receiptId": "STRUCT-20261204-022",
+      "receiptId": "STRUCT-20261219-023",
       "validator": "validate-bdd",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
-      "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
-      "generatedAt": "2026-12-04T19:07:19Z",
+      "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
+      "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
+      "generatedAt": "2026-12-19T05:41:13Z",
       "counts": {
-        "checked": 320,
+        "checked": 329,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "Installed validate-bdd 2.0.0 validates 320 scenarios and 1264 clauses. Paired status validation follows generation.",
-        "All 316 baseline scenario blocks are byte-identical. MDEC-020 through MDEC-023, SRC-059 and the DR-018 explicit-group extension are added. Four critical IDs remain unchanged."
+        "validate-bdd 2.0.0 checked 329 scenarios and 1,299 clauses. The listed and computed four critical IDs agree.",
+        "All 320 original scenario blocks are unchanged. Added MOVE-009 through MOVE-016 and EXTR-005 under SRC-060 through SRC-064 and DR-030 through DR-032."
       ]
     },
     "documentQuality": {
       "status": "PASS",
-      "receiptId": "QUALITY-20261204-022",
+      "receiptId": "QUALITY-20261219-023",
       "validator": "verify-requirements-document-quality",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
-      "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
-      "generatedAt": "2026-12-04T19:07:19Z",
+      "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
+      "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
+      "generatedAt": "2026-12-19T05:41:13Z",
       "counts": {
-        "checked": 320,
+        "checked": 329,
         "errors": 0,
         "warnings": 1
       },
       "notes": [
-        "The owner's explicit request to implement issue305 supplies intent for explicitly selected dependency groups. Manual review covers one actor action per new scenario, exact dependency closure, no implicit helper movement, observable identity and reviewed export/import-back effects.",
-        "DR-018 extends supported selections to complete explicit groups and inert single-binding const helpers while retaining package, initialization, cycle, capture, consumer coverage, dirty apply, stale input, verification, recovery and journal boundaries. Unselected dependencies and unrelated declarations never move.",
-        "Prior quality evidence is reused only for byte-identical baseline scenarios. The accepted priority-skew warning is retained. No whole-document implementation audit is claimed."
+        "Reviewed the nine additions against the repository owner’s expected outcomes in issues 275, 277, 278, 280 and 282. Each has one actor action. Preview, successful application, verification failure and independent call forms are separately observable.",
+        "The same local actor and access limits apply. Lifecycle rows cover preservation, read-only preview and error reporting. No new service, retention or permission is introduced. DR-010 remains open for organise and mock-cleanup.",
+        "The prior review applies to the 320 unchanged blocks. The expanded scope preserves all existing behavior. The P1 concentration is justified in the priority receipt."
       ]
     },
     "implementation": {
@@ -54,42 +54,41 @@
       "receiptId": null,
       "validator": "verify-requirements-static-clause-audit",
       "validatorVersion": "2.0.0",
-      "requirementsSha256": "70cc5b3d9f677d6940f239bf731a2d77d4f98aa41251f11b7ecad9082bc537d7",
-      "sourceCommit": "bb0e043e49b97bd5ca67fff5e7871638ab6cd74f",
-      "generatedAt": "2026-12-04T19:07:19Z",
+      "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
+      "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
+      "generatedAt": "2026-12-19T05:41:13Z",
       "counts": {
         "checked": 0,
         "errors": 0,
         "warnings": 0
       },
       "notes": [
-        "No whole-document implementation audit is claimed. Four focused group regressions fail at sourcebb0e043 because helpers and mutual recursion are refused and dependency reports are absent. The four new scenarios retain DRIFTED fidelity against that baseline.",
-        "Existing Fidelity metadata and historical receipts remain source-qualified. Focused regression execution of the forthcoming correction is separate delivery evidence, not a whole-product audit."
+        "No whole-document implementation audit ran. The nine added scenarios were checked at the source commit in the focused evidence below. Historical evidence and remaining metadata retain their original scope and dates."
       ]
     }
   },
   "metrics": {
-    "totalScenarios": 320,
+    "totalScenarios": 329,
     "byDelivery": {
-      "V1": 320,
+      "V1": 329,
       "V2": 0,
       "LATER": 0,
       "UNSLICED": 0
     },
     "byDecision": {
-      "DECIDED": 320,
+      "DECIDED": 329,
       "OPEN": 0
     },
     "byPriority": {
       "P0": 4,
-      "P1": 215,
+      "P1": 224,
       "P2": 101,
       "P3": 0
     },
     "priorityByDelivery": {
       "V1": {
         "P0": 4,
-        "P1": 215,
+        "P1": 224,
         "P2": 101,
         "P3": 0
       },
@@ -113,16 +112,16 @@
       }
     },
     "byFidelity": {
-      "VERIFIED": 127,
+      "VERIFIED": 136,
       "DRIFTED": 10,
       "MISSING": 183,
       "UNTESTABLE": 0
     },
     "coverage": {
       "v1Decided": {
-        "eligible": 320,
-        "verified": 127,
-        "percentage": 39.7
+        "eligible": 329,
+        "verified": 136,
+        "percentage": 41.3
       },
       "v1LaunchCritical": {
         "eligible": 4,
@@ -163,8 +162,8 @@
     "fidelityNoteMismatchIds": [],
     "orphanAnchorIds": [],
     "preamble": {
-      "linesBeforeFirstScenario": 220,
-      "percentageBeforeFirstScenario": 6.2,
+      "linesBeforeFirstScenario": 232,
+      "percentageBeforeFirstScenario": 6.4,
       "warning": false,
       "disposition": null
     },
@@ -172,11 +171,11 @@
       {
         "delivery": "V1",
         "tier": "P1",
-        "count": 215,
-        "total": 320,
-        "percentage": 67.2,
+        "count": 224,
+        "total": 329,
+        "percentage": 68.1,
         "warning": true,
-        "disposition": "Accepted baseline priorities remain unchanged. Explicit closure, atomic movement, reviewed source access and group refusal are P1 because they prevent unintended movement and exposure. Product risk determines priority."
+        "disposition": "Retain prior priorities. These P1 cases prevent invalid exports, runtime type imports, misdirected references, false verification success or changed rendering. They extend existing safety guarantees without changing the launch-critical set."
       }
     ]
   },
@@ -245,5 +244,56 @@
     ],
     "status": "PASS",
     "scope": "Ten scenarios and 42 clauses at the pre-reconciliation requirements hash; no whole-document implementation claim."
+  },
+  "moveAndHelperImplementationEvidence": {
+    "status": "PASS",
+    "validator": "verify-requirements-focused-clause-audit",
+    "validatorVersion": "2.0.0",
+    "requirementsSha256": "c3c46f3825ed6bc3c1b6f6e5a2f7a8a841be0d005c0fe29c813b8a9d5167b658",
+    "sourceCommit": "ef26c5fca60ca725a97bb0cc698ff3a5ceb76d02",
+    "generatedAt": "2026-12-19T05:41:13Z",
+    "counts": {
+      "scenarios": 9,
+      "clauses": 35,
+      "errors": 0
+    },
+    "evidence": [
+      {
+        "scenarioIds": ["MOVE-009", "MOVE-010"],
+        "source": "src/core/updater.ts#addExportToDestinationBarrel",
+        "test": "src/commands/move-multiline-barrel.test.ts:49",
+        "result": "The multiline named export remains intact. CLI and MCP previews agree with the separate wildcard statement in the applied, valid barrel. Both original names remain available."
+      },
+      {
+        "scenarioIds": ["MOVE-011"],
+        "source": "src/core/updater.ts#createSplit",
+        "test": "src/commands/move-import-types.test.ts:133",
+        "result": "Splitting a mixed import leaves its inline type and retained runtime binding at the source. The moved value comes from the destination. Preview and application agree."
+      },
+      {
+        "scenarioIds": ["MOVE-012", "MOVE-013"],
+        "source": "src/core/barrel-call-usage.ts#classifyBarrelCallUsage",
+        "test": "src/commands/move-barrel-call-references.test.ts:69",
+        "result": "The mock and dynamic import that use only the retained value keep their source target. The moved value changes barrels and its ordinary consumer follows it."
+      },
+      {
+        "scenarioIds": ["MOVE-014", "MOVE-015"],
+        "source": "src/commands/move-workspace.ts#buildMoveGraph",
+        "test": "src/commands/move-workspace.test.ts:77,160",
+        "result": "Single-move previews report alias and relative edits without changing the workspace. Applied imports target the destination and the sibling passes its own type check."
+      },
+      {
+        "scenarioIds": ["MOVE-016"],
+        "source": "src/commands/move-workspace.ts#moveVerificationDependencies",
+        "test": "src/commands/move-workspace.test.ts:126",
+        "result": "The sibling passes initially. With the destination unavailable, verification fails and reports both unresolved sibling files."
+      },
+      {
+        "scenarioIds": ["EXTR-005"],
+        "source": "src/commands/extract-component-analyze.ts#classifyFreeVariables",
+        "test": "src/commands/extract-component-helpers.test.ts:96",
+        "result": "The child receives the original module-local helper and preserves the call. The generated component typechecks and renders the same result."
+      }
+    ]
   }
 }
