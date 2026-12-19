@@ -2,6 +2,7 @@ import path from "node:path";
 import { logger } from "../cli-logger.ts";
 import { getRuntime } from "../runtime/index.ts";
 import { JOURNAL_RELATIVE_PATH } from "./journal.ts";
+import { isWithinPath } from "./path-utils.ts";
 
 /** A file set split by whether Git tracks the paths as source (#202). */
 export interface GitignorePartition {
@@ -217,6 +218,78 @@ export async function isWorktreeDirty(dir: string): Promise<boolean> {
 		// git not installed or other system error — treat as non-git
 		return false;
 	}
+}
+
+/** Strict mutation guard. Missing Git or an inconclusive status cannot establish a baseline. */
+export async function requireCleanTrackedWorktree(
+	directory: string,
+	files: readonly string[]
+): Promise<string> {
+	const root = await findGitRoot(directory);
+	if (!root) {
+		throw new Error(`Workspace fixes require a Git worktree at ${directory}`);
+	}
+	const git = async (...args: string[]) => {
+		const result = await getRuntime().process.exec(
+			["git", "--no-optional-locks", "--literal-pathspecs", ...args],
+			{ cwd: root }
+		);
+		if (
+			result.termination.kind !== "exit" ||
+			result.exitCode !== 0 ||
+			result.outputTruncated
+		) {
+			throw new Error(
+				`Cannot verify the Git worktree or tracked files at ${root}: ${result.stderr}`
+			);
+		}
+		return result.stdout;
+	};
+	const status = await git(
+		"status",
+		"--porcelain=v1",
+		"-z",
+		"--untracked-files=all",
+		"--ignore-submodules=none"
+	);
+	if (status) {
+		throw new Error(
+			`Workspace fixes require a clean Git worktree, including staged and untracked files: ${root}`
+		);
+	}
+	// Status can hide changes to a sibling config or target as well as to a
+	// proposed write. H denotes a normal cached path. Lowercase and S cannot
+	// establish a clean baseline, even when status reports no changes.
+	const remaining = new Set<string>();
+	for (const file of files) {
+		if (!isWithinPath(root, file)) {
+			throw new Error(`File is outside the selected Git worktree: ${file}`);
+		}
+		remaining.add(path.relative(root, file).split(path.sep).join("/"));
+	}
+	const entries = await git("ls-files", "-v", "-z");
+	for (const entry of entries.split("\0")) {
+		if (!entry) {
+			continue;
+		}
+		const relative = entry.slice(2);
+		if (!entry.startsWith("H ")) {
+			throw new Error(
+				`Cannot verify a clean Git worktree for hidden or unmerged path: ${relative}`
+			);
+		}
+		remaining.delete(relative);
+	}
+	if (remaining.size > 0) {
+		throw new Error(
+			`Cannot verify tracked workspace sources: ${[...remaining].join(", ")}`
+		);
+	}
+	const head = (await git("rev-parse", "--verify", "HEAD")).trim();
+	if (!head) {
+		throw new Error(`Missing Git baseline at ${root}`);
+	}
+	return head;
 }
 
 /**

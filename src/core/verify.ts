@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { devNull } from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { logger } from "../cli-logger.ts";
@@ -212,32 +213,78 @@ export async function runWithTypecheckGuard<T>(
 export async function runWithWorkspaceTypecheckGuard<T>(
 	projects: readonly ProjectConfig[],
 	applyChanges: () => Promise<T>,
-	options?: { translateBeforeFile?: (file: string) => string }
+	options?: {
+		translateBeforeFile?: (file: string) => string;
+		/** Require every configuration to finish before invoking the writer. */
+		requireCompleteBaseline?: boolean;
+		check?: typeof runTypeCheckDetailed;
+		onCheck?: (
+			project: ProjectConfig,
+			phase: "baseline" | "closing",
+			result: VerificationResult
+		) => void;
+	}
 ): Promise<{ result: T; delta: VerificationResult }> {
 	const uniqueProjects = [
 		...new Map(
 			projects.map((project) => [normalizePath(project.tsconfigPath), project])
 		).values(),
 	];
-	const before = await mapConcurrent(uniqueProjects, runTypeCheckDetailed);
-	const result = await applyChanges();
-	const checks = before.map((beforeResult, index) => {
-		const project = uniqueProjects[index];
-		if (!project) {
-			throw new Error(
-				"Workspace verification result count changed after apply"
-			);
-		}
+	const strict = options?.requireCompleteBaseline;
+	const check =
+		options?.check ?? (strict ? checkWithoutBuildInfo : runTypeCheckDetailed);
+	if (strict && !uniqueProjects.length) {
+		throw new Error("No projects selected for workspace verification");
+	}
+	const checks = await mapConcurrent(uniqueProjects, async (project) => {
+		const beforeResult: ClosingTypeCheckOutcome = strict
+			? await checkAfterMutation(
+					project,
+					{ errors: [], incomplete: true },
+					check
+				)
+			: await check(project);
 		return { project, beforeResult };
 	});
+	const failures: string[] = [];
+	for (const { project, beforeResult } of checks) {
+		options?.onCheck?.(
+			project,
+			"baseline",
+			compareTypeCheckOutcomes(project, beforeResult, beforeResult)
+		);
+		if (strict && beforeResult.incomplete) {
+			const reason =
+				beforeResult.verificationException ??
+				(beforeResult.errors.join("\n") || "type check did not finish");
+			failures.push(`${project.tsconfigPath} — ${reason}`);
+		}
+	}
+	if (failures.length) {
+		throw new Error(
+			`Workspace baseline verification incomplete\n${failures.join("\n")}`
+		);
+	}
+	const result = await applyChanges();
 	const deltas = await mapConcurrent(
 		checks,
 		async ({ project, beforeResult }) => {
-			const after = await checkAfterMutation(project, beforeResult);
-			return compareTypeCheckOutcomes(project, beforeResult, after, options);
+			const after = await checkAfterMutation(project, beforeResult, check);
+			const delta = compareTypeCheckOutcomes(
+				project,
+				beforeResult,
+				after,
+				options
+			);
+			return delta;
 		}
 	);
-
+	for (const [index, delta] of deltas.entries()) {
+		const project = uniqueProjects[index];
+		if (project) {
+			options?.onCheck?.(project, "closing", delta);
+		}
+	}
 	const errorsBefore = deltas.flatMap((delta) => delta.errorsBefore);
 	const errorsAfter = deltas.flatMap((delta) => delta.errorsAfter);
 	const newErrors = deltas.flatMap((delta) => delta.newErrors);
@@ -396,6 +443,20 @@ function describeAbnormalTermination(
 export async function runTypeCheckDetailed(
 	project: ProjectConfig
 ): Promise<TypeCheckOutcome> {
+	return executeTypeCheck(project, false);
+}
+
+/** Even --noEmit can persist .tsbuildinfo in incremental and composite projects. */
+async function checkWithoutBuildInfo(
+	project: ProjectConfig
+): Promise<TypeCheckOutcome> {
+	return executeTypeCheck(project, true);
+}
+
+async function executeTypeCheck(
+	project: ProjectConfig,
+	discardBuildInfo: boolean
+): Promise<TypeCheckOutcome> {
 	const tsconfigPath = project.tsconfigPath;
 	const cwd = path.dirname(tsconfigPath);
 	// Missing explicitly required type packages are fatal compiler inputs. Resolve
@@ -421,6 +482,12 @@ export async function runTypeCheckDetailed(
 	}
 	const localTsc = findLocalTypeScriptBinary(project);
 	const args = ["--noEmit", "-p", tsconfigPath, "--pretty", "false"];
+	if (
+		discardBuildInfo &&
+		(project.compilerOptions.incremental || project.compilerOptions.composite)
+	) {
+		args.push("--tsBuildInfoFile", devNull);
+	}
 	const runtime = getRuntime();
 	let result = await runtime.process.exec(
 		[localTsc ?? TSC_EXECUTABLE, ...args],

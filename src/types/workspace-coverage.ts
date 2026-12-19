@@ -22,3 +22,13 @@ export interface WorkspaceCoverage {
 	scannedFiles: number;
 	errors: string[];
 }
+
+export interface WorkspaceVerification {
+	config: string;
+	phase: "baseline" | "closing";
+	errorsBefore: string[];
+	errorsAfter: string[];
+	newErrors: string[];
+	verificationIncomplete: boolean;
+	verificationException?: string;
+}
