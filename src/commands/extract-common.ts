@@ -5,7 +5,8 @@ import {
 	type WorktreeGuardOutcome,
 } from "../core/git.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
-import { loadProject, resolveTsConfig } from "../core/project.ts";
+import { createProjectLoader, type ProjectLoader } from "../core/project.ts";
+import { resolveProjectContext } from "../core/project-context.ts";
 import {
 	createFileContentsRollbackStrategy,
 	createRollbackCheckpoint,
@@ -13,7 +14,7 @@ import {
 	tryRestoreRollback,
 } from "../core/rollback.ts";
 import type { SimilarityDiscoveryOptions } from "../core/similarity.ts";
-import { analyzeSimilarity } from "../core/similarity.ts";
+import { analyzeSimilarityWithContext } from "../core/similarity.ts";
 import type { VerificationResult } from "../core/verify.ts";
 import { getRuntime } from "../runtime/index.ts";
 import type {
@@ -188,6 +189,22 @@ export async function runExtractCommon(
 	/** Pre-computed guard, when the caller already checked it for reporting/exit purposes. */
 	precomputedGuard?: WorktreeGuardOutcome
 ): Promise<ExtractCommonResult> {
+	return runExtractCommonWithContext(
+		options,
+		{ loader: createProjectLoader() },
+		precomputedGuard
+	);
+}
+
+/** Share the caller's discovery and, when already loaded, its verification project. */
+export async function runExtractCommonWithContext(
+	options: ExtractCommonOptions,
+	{
+		loader,
+		project: preparedProject,
+	}: { loader: ProjectLoader; project?: ProjectConfig },
+	precomputedGuard?: WorktreeGuardOutcome
+): Promise<ExtractCommonResult> {
 	const {
 		directory,
 		project,
@@ -241,19 +258,23 @@ export async function runExtractCommon(
 	const { discoverWorkspace } = await import("../core/workspace.ts");
 	const ws = workspace ? await discoverWorkspace(absoluteDir) : undefined;
 
-	const report = await analyzeSimilarity({
-		directory: absoluteDir,
-		threshold,
-		project,
-		workspace,
-		nameThreshold,
-		sameNameOnly,
-		skipSameFile,
-		onlyRelatedTo,
-		minLines,
-		skipDirectives,
-		skipWrappers,
-	});
+	const report = await analyzeSimilarityWithContext(
+		{
+			directory: absoluteDir,
+			threshold,
+			project,
+			workspace,
+			nameThreshold,
+			sameNameOnly,
+			skipSameFile,
+			onlyRelatedTo,
+			minLines,
+			skipDirectives,
+			skipWrappers,
+		},
+		loader,
+		ws
+	);
 
 	if (report.groups.length === 0) {
 		return {
@@ -394,10 +415,12 @@ export async function runExtractCommon(
 	// extract-common has always worked without an owning tsconfig (the CLI never
 	// resolved one). Degrade to an unverified apply rather than throwing: a
 	// missing project means there is nothing to typecheck against, not an error.
-	const tsconfigPath = resolveTsConfig(project, absoluteDir);
-	const projectConfig = tsconfigPath
-		? loadProject(tsconfigPath, absoluteDir)
-		: null;
+	const projectConfig =
+		preparedProject ??
+		resolveProjectContext(
+			{ project, searchPath: absoluteDir, targetFile: absoluteDir },
+			loader
+		)?.project;
 	const destinations = writes.map((write) => write.file);
 	const runtime = getRuntime();
 

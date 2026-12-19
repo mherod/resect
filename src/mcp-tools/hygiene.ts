@@ -4,22 +4,19 @@ import path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
 	applyMockCleanup,
-	buildMockCleanupReport,
+	buildMockCleanupReportWithContext,
 } from "../commands/mock-cleanup.ts";
 import { buildNamingReport } from "../commands/naming.ts";
 import type { PreferStrategy } from "../commands/option-domains.ts";
 import { buildOrganiseReport } from "../commands/organise.ts";
 import {
 	applyRelocations,
-	buildTestRelocationReport,
+	buildTestRelocationReportWithContext,
 } from "../commands/test-relocation.ts";
-import {
-	applyTidyFixes,
-	buildTidyReport,
-	previewTidyFixes,
-} from "../commands/tidy.ts";
+import { applyTidyFixes, previewTidyFixes } from "../commands/tidy.ts";
+import { buildTidyReportWithContext } from "../commands/tidy-report.ts";
 import { checkRollbackSafeWorktree } from "../core/git.ts";
-import { loadProject, resolveTsConfig } from "../core/project.ts";
+import { resolveProjectGraphContext } from "../core/project-context.ts";
 import { serializeStructuredEdits } from "../core/text-changes.ts";
 import type { FilenameCasing, NamingOptions } from "../types/naming.ts";
 import type { TidyFixCategory, TidyReport } from "../types/tidy.ts";
@@ -70,26 +67,33 @@ export async function tidyTool(
 		);
 	}
 	const absoluteDir = path.resolve(directory);
-	const tsconfigPath = resolveTsConfig(options.project, absoluteDir);
-	if (!tsconfigPath) {
+	const context = resolveProjectGraphContext({
+		project: options.project,
+		searchPath: absoluteDir,
+		workspace: options.workspace,
+	});
+	if (!context) {
 		return tsconfigNotFound(absoluteDir);
 	}
-	const project = loadProject(tsconfigPath, absoluteDir);
+	const project = context.loadProject(absoluteDir);
 	const dryRun = options.fix === false || (options.dryRun ?? true);
 	const wt = await checkWorktree(project.rootDir, options.force ?? false);
 	if (wt.blocked && !dryRun) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
-	const report = await buildTidyReport({
-		directory: absoluteDir,
-		project: options.project,
-		experimental: options.experimental,
-		scope: options.scope,
-		workspace: options.workspace,
-		fanOutThreshold: options.fanOutThreshold,
-		fanInThreshold: options.fanInThreshold,
-		exportThreshold: options.exportThreshold,
-	});
+	const report = await buildTidyReportWithContext(
+		{
+			directory: absoluteDir,
+			project: options.project,
+			experimental: options.experimental,
+			scope: options.scope,
+			workspace: options.workspace,
+			fanOutThreshold: options.fanOutThreshold,
+			fanInThreshold: options.fanInThreshold,
+			exportThreshold: options.exportThreshold,
+		},
+		await context.buildGraphs()
+	);
 	if (options.fix === false) {
 		return tidyResponse(
 			{
@@ -196,7 +200,9 @@ export async function namingTool(
 		includeIgnored: options.includeIgnored,
 	};
 	if (options.fix) {
-		const { applyNamingFix } = await import("../commands/naming.ts");
+		const { applyNamingFix, applyNamingFixWithContext } = await import(
+			"../commands/naming.ts"
+		);
 		if (options.dryRun ?? true) {
 			const result = await applyNamingFix({
 				...reportOptions,
@@ -207,22 +213,29 @@ export async function namingTool(
 			return jsonText({ ...result.report, ...result });
 		}
 		const absoluteDir = path.resolve(directory);
-		const tsconfigPath = resolveTsConfig(options.project, absoluteDir);
-		if (!tsconfigPath) {
+		const context = resolveProjectGraphContext({
+			project: options.project,
+			searchPath: absoluteDir,
+			workspace: options.workspace,
+		});
+		if (!context) {
 			return tsconfigNotFound(absoluteDir);
 		}
-		const project = loadProject(tsconfigPath, absoluteDir);
+		const project = context.loadProject(absoluteDir);
 		const wt = await checkWorktree(project.rootDir, options.force ?? false);
 		if (wt.blocked) {
 			return errorText(WORKTREE_BLOCKED_MESSAGE);
 		}
-		const result = await applyNamingFix({
-			...reportOptions,
-			directory: absoluteDir,
-			fix: true,
-			force: options.force,
-			dryRun: false,
-		});
+		const result = await applyNamingFixWithContext(
+			{
+				...reportOptions,
+				directory: absoluteDir,
+				fix: true,
+				force: options.force,
+				dryRun: false,
+			},
+			{ ...(await context.buildGraphs()), project }
+		);
 		return jsonText(result);
 	}
 	const report = await buildNamingReport(reportOptions);
@@ -258,11 +271,15 @@ export async function testRelocationTool(
 	}
 ): Promise<CallToolResult> {
 	const absoluteDir = path.resolve(directory);
-	const tsconfigPath = resolveTsConfig(options.project, absoluteDir);
-	if (!tsconfigPath) {
+	const context = resolveProjectGraphContext({
+		project: options.project,
+		searchPath: absoluteDir,
+		workspace: options.workspace,
+	});
+	if (!context) {
 		return tsconfigNotFound(absoluteDir);
 	}
-	const project = loadProject(tsconfigPath, absoluteDir);
+	const project = context.loadProject(absoluteDir);
 	const dryRun = options.fix === false || (options.dryRun ?? true);
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
 		dryRun,
@@ -271,12 +288,15 @@ export async function testRelocationTool(
 	if (guard.blocked && !dryRun) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
-	const report = await buildTestRelocationReport({
-		directory: absoluteDir,
-		project: options.project,
-		workspace: options.workspace,
-		conventionThreshold: options.conventionThreshold,
-	});
+	const report = buildTestRelocationReportWithContext(
+		{
+			directory: absoluteDir,
+			project: options.project,
+			workspace: options.workspace,
+			conventionThreshold: options.conventionThreshold,
+		},
+		await context.buildGraphs()
+	);
 	if (dryRun) {
 		return jsonText({ dryRun, force: options.force ?? false, report });
 	}
@@ -309,11 +329,14 @@ export async function mockCleanupTool(
 	}
 ): Promise<CallToolResult> {
 	const absoluteDir = path.resolve(directory);
-	const tsconfigPath = resolveTsConfig(options.project, absoluteDir);
-	if (!tsconfigPath) {
+	const context = resolveProjectGraphContext({
+		project: options.project,
+		searchPath: absoluteDir,
+	});
+	if (!context) {
 		return tsconfigNotFound(absoluteDir);
 	}
-	const project = loadProject(tsconfigPath, absoluteDir);
+	const project = context.loadProject(absoluteDir);
 	const dryRun = options.fix === false || (options.dryRun ?? true);
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
 		dryRun,
@@ -323,10 +346,10 @@ export async function mockCleanupTool(
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
 
-	const report = await buildMockCleanupReport({
-		directory: absoluteDir,
-		project: options.project,
-	});
+	const report = buildMockCleanupReportWithContext(
+		{ directory: absoluteDir, project: options.project },
+		await context.buildGraphs()
+	);
 	if (dryRun) {
 		return jsonText({ dryRun, force: options.force ?? false, report });
 	}

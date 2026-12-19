@@ -9,7 +9,11 @@ import {
 	mergeDependencyGraphs,
 	withGraphSourceFile,
 } from "../core/graph.ts";
-import { buildProjectGraphContext } from "../core/project-context.ts";
+import {
+	buildProjectGraphContext,
+	type ProjectGraphContext,
+	resolveFileGraphContext,
+} from "../core/project-context.ts";
 import {
 	scanBarrelExports,
 	scanModuleReferences,
@@ -24,7 +28,6 @@ import { collectUnresolvableDiagnostics } from "../core/verify.ts";
 import { filterToWorkspaceBoundary } from "../core/workspace.ts";
 import type { AnalysisResult, ExportInfo } from "../types/analysis.ts";
 import type { ProjectConfig } from "../types.ts";
-import { setupCommandContext } from "./command-context.ts";
 import type { DescriptorInputOptions } from "./command-descriptor.ts";
 import type { ANALYZE_OPTION_DESCRIPTORS } from "./query-descriptors.ts";
 
@@ -126,7 +129,9 @@ export async function analyzeCommand(options: AnalyzeOptions): Promise<void> {
 
 	const absolutePath = path.resolve(file);
 
-	const context = await setupCommandContext({
+	const context = resolveFileGraphContext({
+		workspace,
+		retainProgram: false,
 		project: projectArg,
 		searchPath: path.dirname(absolutePath),
 		targetFile: absolutePath,
@@ -137,11 +142,16 @@ export async function analyzeCommand(options: AnalyzeOptions): Promise<void> {
 	}
 
 	const { project } = context;
-	const result = await analyze(absolutePath, project, {
-		entrypointGlobs,
-		workspace,
-		onlyRelatedTo,
-	});
+	const result = await analyzeWithContext(
+		absolutePath,
+		project,
+		await context.buildGraphs(),
+		{
+			entrypointGlobs,
+			workspace,
+			onlyRelatedTo,
+		}
+	);
 
 	if (json) {
 		logger.json(analysisReportToJson(result, project.rootDir));
@@ -166,12 +176,24 @@ export async function analyze(
 	project: ProjectConfig,
 	options?: AnalyzeFileOptions
 ): Promise<AnalysisResult> {
-	const { graphs: projectGraphs, workspaceRoot } =
+	return analyzeWithContext(
+		filePath,
+		project,
 		await buildProjectGraphContext({
 			tsconfigPath: project.tsconfigPath,
 			workspaceStart: options?.workspace ? project.rootDir : undefined,
 			retainProgram: false,
-		});
+		}),
+		options
+	);
+}
+
+export async function analyzeWithContext(
+	filePath: string,
+	project: ProjectConfig,
+	{ graphs: projectGraphs, workspaceRoot }: ProjectGraphContext,
+	options?: AnalyzeFileOptions
+): Promise<AnalysisResult> {
 	if (
 		workspaceRoot &&
 		filterToWorkspaceBoundary([filePath], workspaceRoot).length === 0

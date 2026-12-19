@@ -12,6 +12,10 @@ import {
 	runMutation,
 } from "../core/mutation-pipeline.ts";
 import {
+	type ProjectGraphResult,
+	resolveFileGraphContext,
+} from "../core/project-context.ts";
+import {
 	calculateRelativeSpecifier,
 	findAliasForPath,
 	normalizePath,
@@ -35,7 +39,6 @@ import {
 	planAliasEdits,
 	rollbackAliasChanges,
 } from "./alias.ts";
-import { setupCommandContext } from "./command-context.ts";
 import {
 	analyzeInlineBarrel,
 	type InlineBarrelBindings,
@@ -114,12 +117,24 @@ function getCanonicalResolvedPathForRef(
 export async function inlineBarrel(
 	barrelFile: string,
 	project: ProjectConfig,
-	{ dryRun = false, force = false }: { dryRun?: boolean; force?: boolean } = {}
+	options: { dryRun?: boolean; force?: boolean } = {}
+): Promise<{ result: InlineResult; changes: AliasChange[] }> {
+	return inlineBarrelWithContext(
+		barrelFile,
+		project,
+		await buildProjectGraphs(project.tsconfigPath),
+		options
+	);
+}
+
+/** All configs contribute importers, even when the barrel lives in only one. */
+export async function inlineBarrelWithContext(
+	barrelFile: string,
+	project: ProjectConfig,
+	pairs: ProjectGraphResult[],
+	{ dryRun = false, force = false }: { dryRun?: boolean; force?: boolean }
 ): Promise<{ result: InlineResult; changes: AliasChange[] }> {
 	const normalizedBarrel = normalizePath(path.resolve(barrelFile));
-
-	// Build cross-config graphs so importers in sibling tsconfigs are found
-	const pairs = await buildProjectGraphs(project.tsconfigPath);
 	const merged = mergeDependencyGraphs(pairs.map((p) => p.graph));
 
 	// Get the barrel's source file from the graph (zero I/O)
@@ -541,7 +556,7 @@ async function runInlineCommand(
 		);
 	}
 
-	const context = await setupCommandContext({
+	const context = resolveFileGraphContext({
 		project: projectArg,
 		searchPath: absolute,
 		targetFile: absolute,
@@ -560,10 +575,15 @@ async function runInlineCommand(
 		logger.empty();
 	}
 
-	const { result, changes } = await inlineBarrel(absolute, project, {
-		dryRun,
-		force,
-	});
+	const { result, changes } = await inlineBarrelWithContext(
+		absolute,
+		project,
+		(await context.buildGraphs()).graphs,
+		{
+			dryRun,
+			force,
+		}
+	);
 
 	const blocked = isInlinePlanBlocked(result, force);
 	const plannedFiles = new Set(changes.map((change) => change.file)).size;

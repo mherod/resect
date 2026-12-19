@@ -2,6 +2,7 @@ import path from "node:path";
 import { TS_JS_VUE_EXTENSIONS } from "../core/constants.ts";
 import { type DependencyGraph, mergeDependencyGraphs } from "../core/graph.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
+import type { ProjectGraphContext } from "../core/project-context.ts";
 import {
 	collectFunctionsFromFiles,
 	findSimilarGroups,
@@ -9,7 +10,6 @@ import {
 } from "../core/similarity.ts";
 import { formatUnifiedDiff } from "../core/text-changes.ts";
 import { filterToWorkspaceBoundary } from "../core/workspace.ts";
-import { buildWorkspaceGraphs } from "../core/workspace-graphs.ts";
 import type {
 	TidyAuditFinding,
 	TidyOptions,
@@ -19,7 +19,7 @@ import type {
 	TidyUnusedFinding,
 } from "../types/tidy.ts";
 import { buildAuditReport, type FileMetrics } from "./audit.ts";
-import { setupCommandContext } from "./command-context.ts";
+import { requireProjectGraphContext } from "./command-context.ts";
 import { AUDIT_OPTION_DEFAULTS } from "./command-descriptor.ts";
 import {
 	findUnusedExportsFromGraphs,
@@ -40,27 +40,22 @@ function buildMergedGraph(graphs: ProjectGraphResult[]): DependencyGraph {
 	return mergeDependencyGraphs(graphs.map(({ graph }) => graph));
 }
 
-async function buildGraphSet(options: {
-	tsconfigPath: string;
-	reportDirectory: string;
-	project?: string;
-	workspace?: boolean;
-	onProgress?: TidyOptions["onProgress"];
-}): Promise<{ graphs: ProjectGraphResult[]; scanDirectory: string }> {
-	const { graphs, workspaceRoot } = await buildWorkspaceGraphs(options);
+function tidyScanDirectory(
+	reportDirectory: string,
+	workspaceRoot: string | null
+): string {
 	if (workspaceRoot === null) {
-		return { graphs, scanDirectory: options.reportDirectory };
+		return reportDirectory;
 	}
 	// tidy mutates, so a request from outside the workspace it just widened to
 	// is refused rather than silently rescoped.
 	if (
-		filterToWorkspaceBoundary([options.reportDirectory], workspaceRoot)
-			.length === 0
+		filterToWorkspaceBoundary([reportDirectory], workspaceRoot).length === 0
 	) {
 		throw new Error(`Directory is outside workspace root: ${workspaceRoot}`);
 	}
 
-	return { graphs, scanDirectory: workspaceRoot };
+	return workspaceRoot;
 }
 
 function graphFiles(graph: DependencyGraph, directory: string): string[] {
@@ -232,23 +227,23 @@ export async function buildTidyReport(
 	options: TidyOptions
 ): Promise<TidyReport> {
 	const reportDirectory = path.resolve(options.directory);
-	const context = await setupCommandContext({
+	const context = requireProjectGraphContext({
 		project: options.project,
 		searchPath: reportDirectory,
-		targetFile: reportDirectory,
-	});
-	if (!context) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	const { tsconfigPath } = context;
-
-	const { graphs, scanDirectory } = await buildGraphSet({
-		tsconfigPath,
-		reportDirectory,
-		project: options.project,
 		workspace: options.workspace,
 		onProgress: options.onProgress,
 	});
+	// Validate the selected project before widening to sibling configurations.
+	context.loadProject(reportDirectory);
+	return buildTidyReportWithContext(options, await context.buildGraphs());
+}
+
+export async function buildTidyReportWithContext(
+	options: TidyOptions,
+	{ graphs, workspaceRoot }: ProjectGraphContext
+): Promise<TidyReport> {
+	const reportDirectory = path.resolve(options.directory);
+	const scanDirectory = tidyScanDirectory(reportDirectory, workspaceRoot);
 	const scopeDir = options.scope ? path.resolve(options.scope) : scanDirectory;
 	const graph = buildMergedGraph(graphs);
 	const [unused, similar] = await Promise.all([

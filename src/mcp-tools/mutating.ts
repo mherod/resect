@@ -11,7 +11,7 @@
  *
  * These functions deliberately call the data-returning library functions
  * (`moveModule`, `executeRename`, `executeConvertExport`, `executeMoveDeclaration`, `normalizeImports`,
- * `runExtractCommon`, `executeExtractComponent`, `inlineBarrel`) rather than the `*Command` wrappers, which
+ * `runExtractCommonWithContext`, `executePreparedExtractComponent`, `inlineBarrelWithContext`). CLI wrappers
  * print to stdout and call `process.exit()` — both fatal inside a stdio MCP server.
  */
 
@@ -40,11 +40,13 @@ import {
 	executeDeleteDeclaration,
 	serializeDeleteDeclarationOutcome,
 } from "../commands/delete-declaration.ts";
-import { runExtractCommon } from "../commands/extract-common.ts";
+import { runExtractCommonWithContext } from "../commands/extract-common.ts";
 import {
-	executeExtractComponent,
+	locateExtractComponentTarget,
 	previewExtractComponent,
 } from "../commands/extract-component.ts";
+import { prepareExtractComponent } from "../commands/extract-component-analyze.ts";
+import { executePreparedExtractComponent } from "../commands/extract-component-apply.ts";
 import {
 	executeExtractConstant,
 	serializeExtractConstantOutcome,
@@ -61,7 +63,10 @@ import {
 	executeExtractType,
 	serializeExtractTypeOutcome,
 } from "../commands/extract-type.ts";
-import { inlineBarrel, isInlinePlanBlocked } from "../commands/inline.ts";
+import {
+	inlineBarrelWithContext,
+	isInlinePlanBlocked,
+} from "../commands/inline.ts";
 import {
 	executeInlineConstant,
 	serializeInlineConstantOutcome,
@@ -110,7 +115,11 @@ import {
 	runMutation,
 	translateMovedFile,
 } from "../core/mutation-pipeline.ts";
-import { loadProject, resolveTsConfig } from "../core/project.ts";
+import { createProjectLoader } from "../core/project.ts";
+import {
+	resolveFileGraphContext,
+	resolveProjectContext,
+} from "../core/project-context.ts";
 import { serializeStructuredEdits } from "../core/text-changes.ts";
 import { loadTransformConfig } from "../core/transform-config.ts";
 import type { InlineConflict, InlineRewrite } from "../types/inline.ts";
@@ -512,11 +521,14 @@ export async function aliasTool(args: {
 			execution.warnings
 		);
 	}
-	const tsconfigPath = resolveTsConfig(args.project, absoluteTarget);
-	if (!tsconfigPath) {
+	const context = resolveProjectContext({
+		project: args.project,
+		searchPath: absoluteTarget,
+	});
+	if (!context) {
 		return tsconfigNotFound(absoluteTarget);
 	}
-	const project = loadProject(tsconfigPath);
+	const { project } = context;
 
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
 		dryRun: args.dryRun,
@@ -653,22 +665,20 @@ export async function extractComponentTool(
 	} = {}
 ): Promise<CallToolResult> {
 	const absolutePath = path.resolve(file);
-	// Default to a preview so callers always see the plan before any write.
-	const dryRun = options.dryRun ?? true;
-	const {
-		report,
-		classification,
-		classificationError,
-		generatedModule,
-		writes,
-	} = previewExtractComponent({
+	const input = {
 		file: absolutePath,
 		selector,
 		newFile,
 		project: options.project,
-	});
-
-	if (dryRun) {
+	};
+	if (options.dryRun ?? true) {
+		const {
+			report,
+			classification,
+			classificationError,
+			generatedModule,
+			writes,
+		} = previewExtractComponent(input);
 		return jsonText({
 			...report,
 			dryRun: true,
@@ -679,13 +689,11 @@ export async function extractComponentTool(
 		});
 	}
 
-	// Mutate: write the new module + rewrite the call site, with the
-	// dirty-worktree guard, conflict detection, and tsc verify/rollback.
-	const result = await executeExtractComponent({
-		file: absolutePath,
-		selector,
+	// Validate the selector before project loading, just as preview does.
+	const report = locateExtractComponentTarget(absolutePath, selector, newFile);
+	const prepared = prepareExtractComponent(input);
+	const result = await executePreparedExtractComponent(prepared, {
 		newFile,
-		project: options.project,
 		dryRun: false,
 		force: options.force,
 		journal: options.journal,
@@ -693,8 +701,8 @@ export async function extractComponentTool(
 	return jsonText({
 		...report,
 		dryRun: false,
-		classification,
-		classificationError,
+		classification: prepared.classification,
+		classificationError: null,
 		result,
 	});
 }
@@ -720,33 +728,37 @@ export async function extractCommonTool(args: {
 	skipWrappers?: boolean;
 }): Promise<CallToolResult> {
 	const absoluteDir = path.resolve(args.directory);
-	const tsconfigPath = resolveTsConfig(args.project, absoluteDir);
-	if (!tsconfigPath) {
+	const loader = createProjectLoader();
+	const context = resolveProjectContext(
+		{ project: args.project, searchPath: absoluteDir },
+		loader
+	);
+	if (!context) {
 		return tsconfigNotFound(absoluteDir);
 	}
-	const project = loadProject(tsconfigPath);
-
-	// Verification now lives inside `runExtractCommon` via runMutation (#228),
-	// so this wrapper no longer composes the typecheck guard itself.
-	const result = await runExtractCommon({
-		directory: absoluteDir,
-		project: args.project,
-		threshold: args.threshold,
-		group: args.group,
-		output: args.output,
-		workspace: args.workspace,
-		dryRun: args.dryRun,
-		force: args.force,
-		journal: args.journal,
-		verify: args.verify,
-		nameThreshold: args.nameThreshold,
-		sameNameOnly: args.sameNameOnly,
-		skipSameFile: args.skipSameFile,
-		onlyRelatedTo: args.onlyRelatedTo,
-		minLines: args.minLines,
-		skipDirectives: args.skipDirectives,
-		skipWrappers: args.skipWrappers,
-	});
+	const { project } = context;
+	const result = await runExtractCommonWithContext(
+		{
+			directory: absoluteDir,
+			project: args.project,
+			threshold: args.threshold,
+			group: args.group,
+			output: args.output,
+			workspace: args.workspace,
+			dryRun: args.dryRun,
+			force: args.force,
+			journal: args.journal,
+			verify: args.verify,
+			nameThreshold: args.nameThreshold,
+			sameNameOnly: args.sameNameOnly,
+			skipSameFile: args.skipSameFile,
+			onlyRelatedTo: args.onlyRelatedTo,
+			minLines: args.minLines,
+			skipDirectives: args.skipDirectives,
+			skipWrappers: args.skipWrappers,
+		},
+		{ loader, project }
+	);
 
 	const root = project.rootDir;
 	const payload = {
@@ -805,11 +817,15 @@ export async function inlineTool(args: {
 	verify: boolean;
 }): Promise<CallToolResult> {
 	const absoluteBarrel = path.resolve(args.barrelFile);
-	const tsconfigPath = resolveTsConfig(args.project, absoluteBarrel);
-	if (!tsconfigPath) {
+	const context = resolveFileGraphContext({
+		project: args.project,
+		searchPath: absoluteBarrel,
+		targetFile: absoluteBarrel,
+	});
+	if (!context) {
 		return tsconfigNotFound(absoluteBarrel);
 	}
-	const project = loadProject(tsconfigPath, absoluteBarrel);
+	const { project } = context;
 
 	const guard = await checkRollbackSafeWorktree(project.rootDir, {
 		dryRun: args.dryRun,
@@ -819,10 +835,15 @@ export async function inlineTool(args: {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
 
-	const { result, changes } = await inlineBarrel(absoluteBarrel, project, {
-		dryRun: args.dryRun,
-		force: args.force,
-	});
+	const { result, changes } = await inlineBarrelWithContext(
+		absoluteBarrel,
+		project,
+		(await context.buildGraphs()).graphs,
+		{
+			dryRun: args.dryRun,
+			force: args.force,
+		}
+	);
 
 	const blocked = isInlinePlanBlocked(result, args.force);
 	let outcome: MutationOutcome<void> | undefined;

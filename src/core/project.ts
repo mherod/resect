@@ -59,6 +59,7 @@ export interface ProjectLoaderDependencies {
 }
 
 export interface ProjectLoader {
+	discover: typeof discoverProject;
 	resolve: typeof resolveTsConfig;
 	load: typeof loadProject;
 	configs: (tsconfigPath: string) => ProjectConfig[];
@@ -125,6 +126,7 @@ export function createProjectLoader(
 		return project;
 	};
 	return {
+		discover,
 		resolve(projectArg, startDir) {
 			const key = JSON.stringify(
 				projectArg ? [path.resolve(projectArg)] : [null, startDir]

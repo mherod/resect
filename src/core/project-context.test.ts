@@ -16,6 +16,7 @@ import {
 import {
 	buildProjectGraphContext,
 	type ProjectContextDependencies,
+	resolveFileGraphContext,
 	resolveProjectContext,
 	resolveProjectGraphContext,
 	setupProjectContext,
@@ -258,6 +259,39 @@ test("the synchronous seam reuses equivalent requests and selects the owning con
 	]);
 	expect(counts.graphs).toEqual([]);
 	expect(counts.workspaces).toEqual([]);
+});
+
+test("file graphs use the owning config and defer workspace lookup until after guards", async () => {
+	const fixture = await makeWorkspace("context-file-graphs");
+	const { counts, dependencies } = observeSetup();
+	const targetFile = fixture.path("packages/b/index.ts");
+	const context = resolveFileGraphContext(
+		{
+			project: fixture.path("tsconfig.json"),
+			searchPath: fixture.dir,
+			targetFile,
+			workspace: true,
+			retainProgram: false,
+		},
+		dependencies
+	);
+	if (!context) {
+		throw new Error("Expected a project for package b");
+	}
+	const owner = fixture.path("packages/b/tsconfig.json");
+	expect(context.project.tsconfigPath).toBe(owner);
+	expect(counts.workspaces).toEqual([]);
+	expect(counts.graphs).toEqual([]);
+	const graphs = await context.buildGraphs();
+	expect(await context.buildGraphs()).toBe(graphs);
+	expect(graphs.graphs[0]?.tsconfigPath).toBe(owner);
+	expect(counts.workspaces).toEqual([fixture.path("packages/b")]);
+	expect(counts.resolutions).toBe(1);
+	expect(counts.constructions.filter((file) => file === owner)).toHaveLength(1);
+	expect([...counts.graphs].sort()).toEqual([
+		fixture.path("packages/a/tsconfig.json"),
+		owner,
+	]);
 });
 
 test("no-graph workspace requests never invoke a graph builder", async () => {

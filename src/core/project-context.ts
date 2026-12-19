@@ -122,27 +122,59 @@ export function resolveProjectGraphContext(
 	if (!tsconfigPath) {
 		return null;
 	}
-	const request = createSetupRequest(loader, options, dependencies);
-	let graphs: Promise<ProjectGraphContext> | undefined;
 	return {
 		tsconfigPath,
 		loadProject: (targetFile) => loader.load(tsconfigPath, targetFile),
-		buildGraphs: async () => {
-			graphs ??= assembleProjectGraphContext(
-				{
-					...options,
-					tsconfigPath,
-					workspaceStart: options.workspace
-						? projectWorkspaceSearchDirectory(
-								options.project,
-								options.searchPath
-							)
-						: undefined,
-				},
-				request
-			);
-			return graphs;
-		},
+		buildGraphs: deferredGraphs(
+			loader,
+			{
+				...options,
+				tsconfigPath,
+				workspaceStart: options.workspace
+					? projectWorkspaceSearchDirectory(options.project, options.searchPath)
+					: undefined,
+			},
+			dependencies
+		),
+	};
+}
+
+/** File commands scope report graphs to the owning configuration, even when a solution selected it. */
+export function resolveFileGraphContext(
+	options: ResolveProjectGraphContextOptions & { targetFile: string },
+	dependencies: Partial<ProjectContextDependencies> = {}
+) {
+	const loader = createProjectLoader(dependencies);
+	const resolved = resolveProjectContext(options, loader);
+	if (!resolved) {
+		return null;
+	}
+	return {
+		...resolved,
+		buildGraphs: deferredGraphs(
+			loader,
+			{
+				...options,
+				tsconfigPath: resolved.project.tsconfigPath,
+				workspaceStart: options.workspace
+					? resolved.project.rootDir
+					: undefined,
+			},
+			dependencies
+		),
+	};
+}
+
+function deferredGraphs(
+	loader: ProjectLoader,
+	options: ProjectGraphContextOptions,
+	dependencies: Partial<ProjectContextDependencies>
+) {
+	const request = createSetupRequest(loader, options, dependencies);
+	let graphs: Promise<ProjectGraphContext> | undefined;
+	return async () => {
+		graphs ??= assembleProjectGraphContext(options, request);
+		return graphs;
 	};
 }
 

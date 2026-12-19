@@ -28,7 +28,7 @@ import {
 	nonSourceWarning,
 } from "./non-source-files.ts";
 import { snapshotMtimes } from "./path-utils.ts";
-import { resolveTsConfig } from "./project.ts";
+import { createProjectLoader, type ProjectLoader } from "./project.ts";
 import {
 	camelCaseTokenize,
 	fingerprintTokens,
@@ -39,7 +39,7 @@ import {
 	collectFileFunctions,
 	collectFunctionBatches,
 } from "./similarity-collection.ts";
-import { discoverProject } from "./tsconfig-discovery.ts";
+import type { WorkspaceInfo } from "./workspace.ts";
 
 export { collectFunctions } from "./similarity-collection.ts";
 
@@ -641,29 +641,6 @@ export function findSimilarGroups(
 }
 
 /**
- * Walk up from `dir` to find the nearest ancestor directory that contains a
- * tsconfig.json. Returns `dir` itself if none is found (graceful fallback).
- */
-function findProjectRoot(dir: string): string {
-	const start = path.resolve(dir);
-	let current = start;
-	let parent = path.dirname(current);
-	// Walk up until the filesystem root (where dirname(current) === current).
-	while (parent !== current) {
-		if (ts.sys.fileExists(path.join(current, "tsconfig.json"))) {
-			return current;
-		}
-		current = parent;
-		parent = path.dirname(current);
-	}
-	// Check the root itself, then fall back to the original directory.
-	if (ts.sys.fileExists(path.join(current, "tsconfig.json"))) {
-		return current;
-	}
-	return start;
-}
-
-/**
  * Collect functions from an array of file paths using bounded concurrency.
  */
 export async function collectFunctionsFromFiles(
@@ -700,28 +677,6 @@ export async function collectFunctionsFromFiles(
 }
 
 /**
- * Resolve an explicit `--project` argument to the directory owning its config.
- *
- * Routes through the shared `resolveTsConfig()` so `similar` accepts the same
- * config-file-or-directory forms as every other command, then requires the
- * result to exist. Without that check a bogus path silently degrades to its
- * parent directory, so an unreadable config produced a normal-looking report
- * instead of an error.
- */
-function resolveExplicitProjectRoot(
-	projectRoot: string,
-	startDir: string
-): string {
-	const tsconfigPath = resolveTsConfig(projectRoot, startDir);
-	if (!(tsconfigPath && ts.sys.fileExists(tsconfigPath))) {
-		throw new Error(
-			`Could not resolve a tsconfig.json from --project ${projectRoot}`
-		);
-	}
-	return path.dirname(tsconfigPath);
-}
-
-/**
  * Scan all TypeScript/JavaScript files in a project directory and collect
  * top-level function declarations and named const function expressions.
  *
@@ -733,15 +688,20 @@ function resolveExplicitProjectRoot(
  */
 function discoverProjectFunctionFiles(
 	directory: string,
-	projectRoot?: string
+	projectRoot?: string,
+	loader = createProjectLoader()
 ): string[] {
 	const absoluteDir = path.resolve(directory);
-	let rootDir = findProjectRoot(absoluteDir);
-	if (projectRoot) {
-		rootDir = resolveExplicitProjectRoot(projectRoot, absoluteDir);
+	const tsconfigPath = loader.resolve(projectRoot, absoluteDir);
+	// Explicit paths must exist. Only implicit discovery may fall back to the directory.
+	if (projectRoot && !(tsconfigPath && ts.sys.fileExists(tsconfigPath))) {
+		throw new Error(
+			`Could not resolve a tsconfig.json from --project ${projectRoot}`
+		);
 	}
-
-	const discovery = discoverProject(rootDir);
+	const discovery = loader.discover(
+		tsconfigPath ? path.dirname(tsconfigPath) : absoluteDir
+	);
 	const allFiles = Array.from(discovery.fileOwnership.keys()).filter(
 		(f) => TS_JS_VUE_EXTENSIONS.test(f) && f.startsWith(absoluteDir)
 	);
@@ -766,7 +726,11 @@ export async function scanProjectFunctions(
  * Each package's tsconfig is used for file discovery when available, falling
  * back to directory-based discovery.
  */
-async function discoverWorkspaceFunctionFiles(directory: string): Promise<{
+async function discoverWorkspaceFunctionFiles(
+	directory: string,
+	loader = createProjectLoader(),
+	selectedWorkspace?: WorkspaceInfo | null
+): Promise<{
 	files: string[];
 	packageCount: number;
 }> {
@@ -774,7 +738,10 @@ async function discoverWorkspaceFunctionFiles(directory: string): Promise<{
 		"./workspace.ts"
 	);
 	const absDir = path.resolve(directory);
-	const workspace = await discoverWorkspace(absDir);
+	const workspace =
+		selectedWorkspace === undefined
+			? await discoverWorkspace(absDir)
+			: selectedWorkspace;
 	if (!workspace || workspace.packages.length === 0) {
 		return { files: [], packageCount: 0 };
 	}
@@ -789,7 +756,7 @@ async function discoverWorkspaceFunctionFiles(directory: string): Promise<{
 		workspace.packages,
 		async (pkg) => {
 			// Configs normally live above src; discover at the package boundary.
-			const discovery = discoverProject(pkg.path);
+			const discovery = loader.discover(pkg.path);
 			return Array.from(discovery.fileOwnership.keys()).filter((fp) =>
 				TS_JS_VUE_EXTENSIONS.test(fp)
 			);
@@ -1013,12 +980,25 @@ export async function analyzeSimilarity(
 					workspace,
 				}
 			: directoryOrOpts;
+	return analyzeSimilarityWithContext(
+		{
+			...opts,
+			threshold: opts.threshold ?? threshold,
+			project: opts.project ?? projectRoot,
+			workspace: opts.workspace ?? workspace,
+		},
+		createProjectLoader()
+	);
+}
+
+export async function analyzeSimilarityWithContext(
+	opts: AnalyzeSimilarityOptions,
+	loader: ProjectLoader,
+	workspace?: WorkspaceInfo | null
+): Promise<SimilarityReport & { packageCount?: number }> {
 	const dir = opts.directory;
-	const th = opts.threshold ?? threshold;
-	const pr = opts.project ?? projectRoot;
-	const ws = opts.workspace ?? workspace;
 	const filterOpts: SimilarityFilterOptions = {
-		threshold: th,
+		threshold: opts.threshold ?? 0.8,
 		nameThreshold: opts.nameThreshold,
 		sameNameOnly: opts.sameNameOnly,
 		skipSameFile: opts.skipSameFile,
@@ -1045,9 +1025,9 @@ export async function analyzeSimilarity(
 		return filterClassifiedFunctions(functions, classifier.excluded);
 	};
 
-	const discovery = ws
-		? await discoverWorkspaceFunctionFiles(dir)
-		: { files: discoverProjectFunctionFiles(dir, pr) };
+	const discovery = opts.workspace
+		? await discoverWorkspaceFunctionFiles(dir, loader, workspace)
+		: { files: discoverProjectFunctionFiles(dir, opts.project, loader) };
 	const packageInfo =
 		"packageCount" in discovery ? { packageCount: discovery.packageCount } : {};
 	if (isMainThread && discovery.files.length >= MIN_REPORT_WORKER_FILES) {

@@ -8,7 +8,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
 	type AnalyzeFileOptions,
 	analysisReportToJson,
-	analyze,
+	analyzeWithContext,
 } from "../commands/analyze.ts";
 import { analyzeAudit, auditReportToJson } from "../commands/audit.ts";
 import { analyzeBarrels, barrelReportToJson } from "../commands/barrel.ts";
@@ -24,7 +24,7 @@ import {
 } from "../commands/find.ts";
 import type { SimilarOptions } from "../commands/similar.ts";
 import { findUnusedExports } from "../commands/unused.ts";
-import { loadProject, resolveTsConfig } from "../core/project.ts";
+import { resolveFileGraphContext } from "../core/project-context.ts";
 import { analyzeSimilarity } from "../core/similarity.ts";
 import { discoverWorkspace } from "../core/workspace.ts";
 import {
@@ -72,19 +72,27 @@ export async function analyzeTool(
 		return runIsolatedReadOnlyTool(job);
 	}
 	const absolutePath = path.resolve(file);
-	const tsconfigPath = resolveTsConfig(
-		options.project,
-		path.dirname(absolutePath)
-	);
-	if (!tsconfigPath) {
+	const context = resolveFileGraphContext({
+		project: options.project,
+		searchPath: path.dirname(absolutePath),
+		targetFile: absolutePath,
+		workspace: options.workspace,
+		retainProgram: false,
+	});
+	if (!context) {
 		return tsconfigNotFound(absolutePath);
 	}
-	const projectConfig = loadProject(tsconfigPath, absolutePath);
-	const result = await analyze(absolutePath, projectConfig, {
-		entrypointGlobs: options.entrypointGlobs,
-		workspace: options.workspace,
-		onlyRelatedTo: options.onlyRelatedTo,
-	});
+	const { project: projectConfig } = context;
+	const result = await analyzeWithContext(
+		absolutePath,
+		projectConfig,
+		await context.buildGraphs(),
+		{
+			entrypointGlobs: options.entrypointGlobs,
+			workspace: options.workspace,
+			onlyRelatedTo: options.onlyRelatedTo,
+		}
+	);
 	return jsonText(analysisReportToJson(result, projectConfig.rootDir));
 }
 
