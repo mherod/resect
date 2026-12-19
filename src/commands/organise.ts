@@ -9,11 +9,15 @@ import {
 } from "../core/framework-conventions.ts";
 import { mergeDependencyGraphs, withGraphSourceFile } from "../core/graph.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import type { ProjectGraphContext } from "../core/project-context.ts";
+import type {
+	ProjectGraphContext,
+	WorkspaceReportContext,
+} from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { scanExports } from "../core/scanner.ts";
 import { withSourceFile } from "../core/source-file.ts";
 import { isTestFile } from "../core/test-files.ts";
+import { comparePaths } from "../core/workspace-coverage.ts";
 import type {
 	BasenameCollision,
 	ExportConflict,
@@ -22,7 +26,10 @@ import type {
 	OrganiseReport,
 	SignatureInfo,
 } from "../types/organise.ts";
-import { createProjectReportBuilder } from "./command-context.ts";
+import {
+	createWorkspaceReportBuilder,
+	showWorkspaceCoverage,
+} from "./command-context.ts";
 
 const ORGANISE_SCHEMA_VERSION = "1" as const;
 
@@ -135,12 +142,38 @@ function getExportSignatureText(
 	return null;
 }
 
+/** Cross-package consumers are evidence against a local move, even outside the report. */
+function canSuggestMove(
+	file: string,
+	consumers: readonly { sourceFile: string }[],
+	directory: string,
+	workspace: WorkspaceReportContext
+): boolean {
+	const owner = workspace.ownerOf(file);
+	return Boolean(
+		owner &&
+			workspace.scannedSources.has(file) &&
+			!isSharedModuleRoot(toRelativePath(owner, file)) &&
+			!isFrameworkConventionFile(file) &&
+			consumers.every(
+				(ref) =>
+					isTestFile(ref.sourceFile) ||
+					(workspace.ownerOf(ref.sourceFile) === owner &&
+						isWithinPath(directory, ref.sourceFile))
+			)
+	);
+}
+
 function detectMisplacedFiles(
 	graph: ReturnType<typeof mergeDependencyGraphs>,
 	absoluteDir: string,
-	ignorePattern: InstanceType<typeof Bun.Glob> | null
+	ignorePattern: InstanceType<typeof Bun.Glob> | null,
+	workspace?: WorkspaceReportContext
 ): MisplacedFile[] {
 	const results: MisplacedFile[] = [];
+	if (workspace && workspace.coverage.outcome !== "success") {
+		return results;
+	}
 
 	for (const [file, importers] of graph.importedBy) {
 		if (!isWithinPath(absoluteDir, file)) {
@@ -161,7 +194,10 @@ function detectMisplacedFiles(
 			continue;
 		}
 
-		if (importers.length === 0) {
+		if (
+			importers.length === 0 ||
+			(workspace && !canSuggestMove(file, importers, absoluteDir, workspace))
+		) {
 			continue;
 		}
 
@@ -193,7 +229,12 @@ function detectMisplacedFiles(
 			continue;
 		}
 		// Skip if the LCA is the project root (too broad — would suggest unrelated moves)
-		if (lca === absoluteDir) {
+		if (
+			lca === absoluteDir ||
+			(workspace &&
+				(workspace.ownerOf(lca) !== workspace.ownerOf(file) ||
+					workspace.ownerOf(file) === lca))
+		) {
 			continue;
 		}
 
@@ -232,16 +273,19 @@ function detectMisplacedFiles(
 		});
 	}
 
-	return results.sort((a, b) => a.file.localeCompare(b.file));
+	return results.sort((a, b) =>
+		workspace ? comparePaths(a.file, b.file) : a.file.localeCompare(b.file)
+	);
 }
 
 function detectBasenameCollisions(
 	graph: ReturnType<typeof mergeDependencyGraphs>,
 	absoluteDir: string,
-	ignorePattern: InstanceType<typeof Bun.Glob> | null
+	ignorePattern: InstanceType<typeof Bun.Glob> | null,
+	workspace?: WorkspaceReportContext
 ): BasenameCollision[] {
 	// Build basename → [file paths] map
-	const basenameMap = new Map<string, string[]>();
+	const basenameMap = new Map<string, { basename: string; files: string[] }>();
 	for (const file of graph.imports.keys()) {
 		if (!isWithinPath(absoluteDir, file)) {
 			continue;
@@ -266,20 +310,28 @@ function detectBasenameCollisions(
 		}
 
 		const bn = path.basename(file, path.extname(file));
-		const existing = basenameMap.get(bn) ?? [];
-		existing.push(file);
-		basenameMap.set(bn, existing);
+		const owner = workspace?.ownerOf(file);
+		if (workspace && !(owner && workspace.scannedSources.has(file))) {
+			continue;
+		}
+		const key = owner ? `${owner}\0${bn}` : bn;
+		const group = basenameMap.get(key) ?? { basename: bn, files: [] };
+		group.files.push(file);
+		basenameMap.set(key, group);
 	}
 
 	const results: BasenameCollision[] = [];
 
-	for (const [basename, files] of basenameMap) {
+	for (const { basename, files } of basenameMap.values()) {
 		if (files.length < 2) {
 			continue;
 		}
 
 		// Build export-name → [{ file, signature }] for each file
 		const exportSignatures = new Map<string, SignatureInfo[]>();
+		if (workspace) {
+			files.sort(comparePaths);
+		}
 
 		for (const file of files) {
 			const exports =
@@ -336,25 +388,35 @@ function detectBasenameCollisions(
 				basename,
 				files: files.map((f) => toRelativePath(absoluteDir, f)).sort(),
 				conflictingExports: conflictingExports.sort((a, b) =>
-					a.name.localeCompare(b.name)
+					workspace
+						? comparePaths(a.name, b.name)
+						: a.name.localeCompare(b.name)
 				),
 			});
 		}
 	}
 
-	return results.sort((a, b) => a.basename.localeCompare(b.basename));
+	return results.sort((a, b) =>
+		workspace
+			? comparePaths(a.files[0] ?? "", b.files[0] ?? "") ||
+				comparePaths(a.basename, b.basename)
+			: a.basename.localeCompare(b.basename)
+	);
 }
 
-export const buildOrganiseReport = createProjectReportBuilder(
+export const buildOrganiseReport = createWorkspaceReportBuilder(
 	buildOrganiseReportWithContext
 );
 
 /** Internal composition seam; the caller owns project and graph preparation. */
 export function buildOrganiseReportWithContext(
 	options: OrganiseOptions,
-	{ graphs }: ProjectGraphContext
+	context: ProjectGraphContext | WorkspaceReportContext
 ): OrganiseReport {
-	const absoluteDir = path.resolve(options.directory);
+	const { graphs } = context;
+	const workspace = "coverage" in context ? context : undefined;
+	const absoluteDir =
+		workspace?.coverage.reportRoot ?? path.resolve(options.directory);
 	const graph = mergeDependencyGraphs(graphs.map((g) => g.graph));
 
 	const ignorePattern = options.ignore ? new Bun.Glob(options.ignore) : null;
@@ -362,20 +424,23 @@ export function buildOrganiseReportWithContext(
 	const misplacedFiles = detectMisplacedFiles(
 		graph,
 		absoluteDir,
-		ignorePattern
+		ignorePattern,
+		workspace
 	);
 	const basenameCollisions = detectBasenameCollisions(
 		graph,
 		absoluteDir,
-		ignorePattern
+		ignorePattern,
+		workspace
 	);
 
-	const scannedFiles = [...graph.imports.keys()].filter((f) =>
-		isWithinPath(absoluteDir, f)
-	).length;
+	const scannedFiles = [
+		...(workspace?.scannedSources ?? graph.imports.keys()),
+	].filter((f) => isWithinPath(absoluteDir, f)).length;
 
 	return {
 		schemaVersion: ORGANISE_SCHEMA_VERSION,
+		...(workspace && { coverage: workspace.coverage }),
 		directory: absoluteDir,
 		generatedAt: new Date().toISOString(),
 		misplacedFiles,
@@ -390,6 +455,7 @@ export function buildOrganiseReportWithContext(
 
 export async function organiseCommand(options: OrganiseOptions): Promise<void> {
 	const report = await buildOrganiseReport(options);
+	showWorkspaceCoverage(report.coverage, options.json);
 
 	if (options.json) {
 		logger.info(JSON.stringify(report, null, 2));
@@ -402,6 +468,9 @@ export async function organiseCommand(options: OrganiseOptions): Promise<void> {
 		report.misplacedFiles.length === 0 &&
 		report.basenameCollisions.length === 0
 	) {
+		if (report.coverage && report.coverage.outcome !== "success") {
+			return;
+		}
 		logger.info(`No organisation issues found in ${rel(report.directory)}`);
 		logger.info(
 			`  Scanned ${report.summary.scannedFiles} file${report.summary.scannedFiles === 1 ? "" : "s"}`

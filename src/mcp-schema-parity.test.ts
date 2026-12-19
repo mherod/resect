@@ -767,6 +767,7 @@ const MCP_PARITY_GAPS = {
 		],
 	},
 	manual: {
+		organise: ["directory", "project", "ignore", "workspace"],
 		"refactor-batch": [
 			"action",
 			"manifest",
@@ -863,8 +864,36 @@ const MCP_PARITY_GAPS = {
 			"force",
 		],
 	},
-	uncovered: ["inline", "organise", "test-relocation", "mock-cleanup"],
+	uncovered: ["inline", "test-relocation", "mock-cleanup"],
 };
+
+test("[BDD:WSH-001,WSH-004,WSH-011] registered organise delegates workspace selection and preserves error coverage", async () => {
+	const schema = z.object(registeredSchema("organise"));
+	const directory = await makeTempDir("organise-scope");
+	try {
+		const handler = REGISTERED_HANDLERS.get("organise");
+		if (!handler) {
+			throw new Error("Missing organise handler");
+		}
+		expect(schema.safeParse({ directory, workspace: "true" }).success).toBe(
+			false
+		);
+		expect(schema.parse({ directory })).not.toHaveProperty("workspace");
+		const result = await handler(
+			schema.parse({
+				directory,
+				workspace: true,
+				project: path.join(directory, "missing.json"),
+			})
+		);
+		expect(result.isError).toBe(true);
+		expect(parseMcpTextPayload<unknown>(result)).toMatchObject({
+			coverage: { outcome: "failure" },
+		});
+	} finally {
+		await cleanup(directory);
+	}
+});
 
 test("[BDD:LINL-001,LINL-010,LINL-019] registered constant inlining validates position and defaults to preview", async () => {
 	const schema = z.object(registeredSchema("inline-constant"));

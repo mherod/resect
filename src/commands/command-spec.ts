@@ -1466,6 +1466,7 @@ Arguments:
 
 Options:
   -p, --project Path to project directory or tsconfig.json
+  --workspace   Use sibling evidence and report package coverage for this directory
   --json        Output results as JSON
   --ignore      Glob pattern to exclude files (e.g. "*.generated.ts")
   --verbose     Show detailed output
@@ -1479,10 +1480,11 @@ Findings:
 Examples:
   ${CLI_NAME} organise src
   ${CLI_NAME} organise src --json
+  ${CLI_NAME} organise packages/ui --workspace --json
   ${CLI_NAME} organise src --ignore="*.generated.ts"
 `,
 		mcpDescription:
-			"Audit folder organisation: detect non-test source files whose entire importer set lives within a single subdirectory elsewhere (misplaced files) and identify basename collisions between files that export same-named symbols with divergent type signatures. Read-only.",
+			"Audit folder organisation: detect non-test source files whose entire importer set lives within a single subdirectory elsewhere (misplaced files) and identify basename collisions between files that export same-named symbols with divergent type signatures. Set workspace=true for package-local findings with sibling context and explicit coverage. Read-only.",
 	},
 	{
 		name: "tidy",

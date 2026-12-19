@@ -241,14 +241,21 @@ export function registerHygieneTools(server: McpServer): void {
 					.describe(
 						"Glob pattern to exclude files from candidate set (e.g. '*.generated.ts')"
 					),
+				workspace: z
+					.boolean()
+					.optional()
+					.describe(
+						"Use sibling context and report coverage, keeping findings within this directory and its packages."
+					),
 			},
 		},
-		async ({ directory, project, ignore }) => {
+		async ({ directory, project, ignore, workspace }) => {
 			return withErrorHandling(async () => {
 				const defaults = await mcpConfig("organise");
 				return organiseTool(directory, {
 					project,
 					ignore: ignore ?? defaults.ignore,
+					workspace,
 				});
 			});
 		}

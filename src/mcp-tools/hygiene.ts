@@ -247,6 +247,7 @@ export async function organiseTool(
 	options: {
 		project?: string;
 		ignore?: string;
+		workspace?: boolean;
 	}
 ): Promise<CallToolResult> {
 	const absoluteDir = path.resolve(directory);
@@ -254,8 +255,12 @@ export async function organiseTool(
 		directory: absoluteDir,
 		project: options.project,
 		ignore: options.ignore,
+		workspace: options.workspace,
 	});
-	return jsonText(report);
+	const result = jsonText(report);
+	return report.coverage && report.coverage.outcome !== "success"
+		? { ...result, isError: true }
+		: result;
 }
 
 export async function testRelocationTool(

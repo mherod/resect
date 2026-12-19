@@ -1,4 +1,5 @@
 import type { ReadOnlyCommandOptions } from "./commands.ts";
+import type { WorkspaceCoverage } from "./workspace-coverage.ts";
 
 export interface MisplacedFile {
 	file: string;
@@ -29,6 +30,8 @@ export interface BasenameCollision {
 }
 
 export interface OrganiseReport {
+	/** Only present for explicit workspace reports. */
+	coverage?: WorkspaceCoverage;
 	schemaVersion: "1";
 	directory: string;
 	generatedAt: string;

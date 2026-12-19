@@ -628,4 +628,9 @@ export type {
 	TransformRewrite,
 	TransformRule,
 } from "./types/transform.ts";
+export type {
+	WorkspaceCoverage,
+	WorkspacePackageScan,
+	WorkspaceScanEntry,
+} from "./types/workspace-coverage.ts";
 export type { ProjectConfig, ProjectReference } from "./types.ts";

@@ -1006,9 +1006,14 @@ Audit folder organisation and basename collisions (read-only).
 resect organise src
 resect organise src --json
 resect organise src --ignore="*.generated.ts"
+resect organise packages/ui --workspace --json
 ```
 
 Reports **misplaced files** (a non-test file whose only importers live in a single subdirectory it sits outside of) and **basename collisions** (files sharing a basename that export same-named symbols with structurally different signatures).
+
+Use `--workspace` (MCP and library `workspace: true`) to check sibling consumers while limiting findings to the requested directory. Collision groups and suggested moves stay within one package. Omit the flag for the original single-project report.
+
+Workspace reports include `coverage` with absolute report and workspace roots, package and configuration paths, status, unique file counts and reasons for gaps. `--project` accepts a directory or config in the same workspace. The workspace root can lack a root config. A valid standalone project or empty workspace reports its fallback. On partial coverage, collisions remain visible and move suggestions are withheld. Partial and failed reports exit nonzero on the CLI and set MCP `isError`. JSON output keeps the evidence.
 
 ### `audit <directory>`
 

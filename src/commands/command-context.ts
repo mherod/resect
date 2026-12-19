@@ -4,11 +4,14 @@ import {
 	type ProjectContext,
 	type ProjectContextOptions,
 	type ProjectGraphContext,
+	prepareWorkspaceReport,
 	type ResolvedProjectGraphContext,
 	type ResolveProjectGraphContextOptions,
 	resolveProjectGraphContext,
 	setupProjectContext,
+	type WorkspaceReportContext,
 } from "../core/project-context.ts";
+import type { WorkspaceCoverage } from "../types/workspace-coverage.ts";
 import type { ProjectConfig } from "../types.ts";
 import type { ExtensionPolicy } from "./option-domains.ts";
 
@@ -57,6 +60,56 @@ export function createProjectReportBuilder<
 		});
 		return buildReport({ ...options, directory }, await context.buildGraphs());
 	};
+}
+
+/** Hygiene reports have stricter membership and coverage requirements than best-effort expansion. */
+export function createWorkspaceReportBuilder<
+	Options extends { directory: string; project?: string; workspace?: boolean },
+	Report,
+>(
+	build: (
+		options: Options,
+		context: ProjectGraphContext | WorkspaceReportContext
+	) => Report | Promise<Report>
+): (options: Options) => Promise<Report> {
+	const local = createProjectReportBuilder(build);
+	return async (options) => {
+		if (!options.workspace) {
+			return local(options);
+		}
+		const prepared = await prepareWorkspaceReport(options);
+		return build(
+			{ ...options, directory: prepared.coverage.reportRoot },
+			prepared
+		);
+	};
+}
+
+/** CLI only. Keep coverage and diagnostic evidence in the JSON payload for machine consumers. */
+export function showWorkspaceCoverage(
+	coverage: WorkspaceCoverage | undefined,
+	json?: boolean
+): void {
+	if (!coverage) {
+		return;
+	}
+	if (coverage.outcome !== "success") {
+		process.exitCode = 1;
+	}
+	if (json) {
+		return;
+	}
+	logger.info(
+		`Workspace coverage ${coverage.outcome} for ${coverage.reportRoot} (${coverage.fallback ?? coverage.workspaceRoot})`
+	);
+	for (const entry of [...coverage.packages, ...coverage.configs]) {
+		if (entry.status !== "scanned") {
+			logger.error(`${entry.status} ${entry.path} — ${entry.reason}`);
+		}
+	}
+	for (const error of coverage.errors) {
+		logger.error(error);
+	}
 }
 
 /**

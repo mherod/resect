@@ -312,7 +312,7 @@ test("missing projects retain command-specific errors and empty unused results",
 	).toThrow("Could not build dependency graph");
 });
 
-test("organise and mock cleanup keep selected-project scope inside workspaces", async () => {
+test("[BDD:WSH-001,WSH-002] only explicit workspace reports expand selected-project scope", async () => {
 	const fixture = await makeProject({
 		name: "consumer-workspace-scope",
 		outsideRepo: true,
@@ -335,11 +335,20 @@ test("organise and mock cleanup keep selected-project scope inside workspaces", 
 			project: fixture.path("packages/a/tsconfig.json"),
 		};
 		const local = await buildOrganiseReport(options);
+		const disabled = await buildOrganiseReport({
+			...options,
+			workspace: false,
+		});
+		expect(stableReport(disabled)).toEqual(stableReport(local));
 		const workspace = await buildOrganiseReport({
 			...options,
 			workspace: true,
 		});
-		expect(stableReport(workspace)).toEqual(stableReport(local));
+		expect(workspace.coverage).toMatchObject({
+			outcome: "success",
+			scannedFiles: 2,
+		});
+		expect(workspace.summary.scannedFiles).toBe(1);
 		await buildMockCleanupReport(options);
 		expect(counts.graphs).toEqual(
 			new Array(3).fill(fixture.path("packages/a/tsconfig.json"))

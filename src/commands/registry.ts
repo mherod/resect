@@ -868,7 +868,7 @@ export const COMMANDS: CommandDef[] = [
 	{
 		name: "organise",
 		helpText: cliHelp("organise"),
-		options: ["project", "json", "verbose", "ignore"],
+		options: ["project", "json", "verbose", "ignore", "workspace"],
 		run: async ([directory], values) => {
 			requireArg("organise", "<directory>", directory);
 			try {
@@ -878,6 +878,7 @@ export const COMMANDS: CommandDef[] = [
 					json: values.json,
 					verbose: values.verbose,
 					ignore: values.ignore,
+					workspace: values.workspace,
 				});
 			} catch (error) {
 				logger.error(error instanceof Error ? error.message : String(error));
