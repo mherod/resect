@@ -65,7 +65,7 @@ test("[BDD:DIRM-020] a failed Git restoration recovers the applied directory and
 		process: {
 			...bunRuntime.process,
 			exec: async (command, options) => {
-				if (!injected && command[0] === "git" && command[1] === "restore") {
+				if (!injected && command[0] === "git" && command.includes("restore")) {
 					injected = true;
 					return {
 						stdout: "",

@@ -612,23 +612,33 @@ async function assertUndoState(
 	}
 }
 
-async function unstageCreatedFile(
+async function unstageCreatedFiles(
 	repositoryRoot: string,
 	baseRevision: string,
-	file: string
+	files: string[]
 ): Promise<void> {
-	const tracked = await runGit(
-		repositoryRoot,
-		["ls-files", "--error-unmatch", "--", file],
-		{ allowFailure: true }
-	);
-	if (tracked.exitCode === 0) {
+	if (files.length === 0) {
+		return;
+	}
+	// Created files may be staged by git mv or still untracked. Restore only
+	// exact index entries in one write so Git never competes for its own lock.
+	const tracked = await runGit(repositoryRoot, [
+		"--literal-pathspecs",
+		"ls-files",
+		"-z",
+		"--",
+		...files,
+	]);
+	const indexed = new Set(parseNullSeparated(tracked.stdout));
+	const staged = files.filter((file) => indexed.has(file));
+	if (staged.length > 0) {
 		await runGit(repositoryRoot, [
+			"--literal-pathspecs",
 			"restore",
 			`--source=${baseRevision}`,
 			"--staged",
 			"--",
-			file,
+			...staged,
 		]);
 	}
 }
@@ -651,17 +661,16 @@ async function restoreJournalEntry(
 	const relocatedTargets = new Set(
 		entry.movedDirectory ? entry.movedFiles.map((move) => move.to) : []
 	);
-	const createdFiles = entry.modifiedFiles.filter((file) => !file.beforeExists);
+	const createdFiles = entry.modifiedFiles
+		.filter((file) => !(file.beforeExists || relocatedTargets.has(file.path)))
+		.map((file) => file.path);
+	await unstageCreatedFiles(
+		context.repositoryRoot,
+		entry.baseRevision,
+		createdFiles
+	);
 	await mapConcurrent(createdFiles, async (file) => {
-		if (relocatedTargets.has(file.path)) {
-			return;
-		}
-		await unstageCreatedFile(
-			context.repositoryRoot,
-			entry.baseRevision,
-			file.path
-		);
-		const absoluteFile = path.join(context.repositoryRoot, file.path);
+		const absoluteFile = path.join(context.repositoryRoot, file);
 		if (await rt.fs.exists(absoluteFile)) {
 			await rt.fs.deleteFile(absoluteFile);
 		}
@@ -671,6 +680,7 @@ async function restoreJournalEntry(
 		.map((file) => file.path);
 	if (existingFiles.length > 0) {
 		await runGit(context.repositoryRoot, [
+			"--literal-pathspecs",
 			"restore",
 			`--source=${entry.baseRevision}`,
 			"--staged",

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { makeProject, runGitCommand } from "../commands/__test-helpers.ts";
+import { getRuntime, setRuntime } from "../runtime/index.ts";
 import {
 	completeOperationJournal,
 	journalPath,
@@ -29,6 +30,35 @@ async function rejectionMessage(
 		return "";
 	} catch (error) {
 		return error instanceof Error ? error.message : String(error);
+	}
+}
+
+async function observeUnstage(
+	onWrite: () => void,
+	run: () => Promise<void>
+): Promise<void> {
+	const runtime = getRuntime();
+	setRuntime({
+		...runtime,
+		process: {
+			...runtime.process,
+			exec: async (command, options) => {
+				if (
+					command[0] === "git" &&
+					command.includes("restore") &&
+					command.includes("--staged") &&
+					!command.includes("--worktree")
+				) {
+					onWrite();
+				}
+				return runtime.process.exec(command, options);
+			},
+		},
+	});
+	try {
+		await run();
+	} finally {
+		setRuntime(runtime);
 	}
 }
 
@@ -90,6 +120,87 @@ describe("operation journal", () => {
 		).toBeUndefined();
 		await markOperationJournalEntryUndone(dir, entry.id);
 		expect((await readOperationJournal(dir)).entries[0]?.undoneAt).toBeString();
+	});
+
+	test("undo restores staged creations together and deletes only the recorded files", async () => {
+		const dir = await makeRepository("journal-many-creates");
+		const context = await prepareOperationJournal(dir, true);
+		await runGitCommand(dir, ["mv", "a.ts", "moved.ts"]);
+		await Bun.write(path.join(dir, "copy[1].ts"), "export const copied = 1;\n");
+		await runGitCommand(dir, [
+			"--literal-pathspecs",
+			"add",
+			"--",
+			"copy[1].ts",
+		]);
+		await Bun.write(path.join(dir, "untracked copy.ts"), "export {};\n");
+		const entry = await completeOperationJournal(context, {
+			command: "tidy",
+			movedFiles: [{ from: "a.ts", to: "moved.ts" }],
+		});
+		if (!entry) {
+			throw new Error("Expected staged and untracked files in the journal");
+		}
+		await Bun.write(path.join(dir, "copy1.ts"), "export const later = 2;\n");
+		await runGitCommand(dir, ["add", "--", "copy1.ts"]);
+		expect(
+			await rejectionMessage(async () => undoJournalOperation(dir))
+		).toContain("unrelated changes");
+		let indexWrites = 0;
+		await observeUnstage(
+			() => {
+				indexWrites += 1;
+			},
+			async () => {
+				await undoJournalOperation(dir, { force: true, dryRun: true });
+				expect(indexWrites).toBe(0);
+				await undoJournalOperation(dir, { force: true });
+			}
+		);
+		expect(indexWrites).toBe(1);
+		expect(await runGitCommand(dir, ["diff", "--cached", "--name-only"])).toBe(
+			"copy1.ts\n"
+		);
+		expect(await runGitCommand(dir, ["diff", "--name-only"])).toBe("");
+		expect(await Bun.file(path.join(dir, "a.ts")).text()).toBe(
+			"export const value = 1;\n"
+		);
+		for (const file of ["moved.ts", "copy[1].ts", "untracked copy.ts"]) {
+			expect(await Bun.file(path.join(dir, file)).exists()).toBe(false);
+		}
+		expect((await readOperationJournal(dir)).entries[0]?.undoneAt).toBeString();
+	});
+
+	test("failed unstaging leaves untracked creations intact and permits retry", async () => {
+		const dir = await makeRepository("journal-unstage-failure");
+		const context = await prepareOperationJournal(dir, true);
+		await Bun.write(path.join(dir, "staged.ts"), "export {};\n");
+		await runGitCommand(dir, ["add", "--", "staged.ts"]);
+		await Bun.write(path.join(dir, "unstaged.ts"), "export {};\n");
+		await completeOperationJournal(context, { command: "tidy" });
+		await observeUnstage(
+			() => {
+				throw new Error("Cannot update the index");
+			},
+			async () => {
+				expect(
+					await rejectionMessage(async () => undoJournalOperation(dir))
+				).toContain("Cannot update the index");
+			}
+		);
+		expect(
+			(await readOperationJournal(dir)).entries[0]?.undoneAt
+		).toBeUndefined();
+		expect(await Bun.file(path.join(dir, "unstaged.ts")).exists()).toBe(true);
+		expect(await Bun.file(path.join(dir, "staged.ts")).exists()).toBe(true);
+		expect(await runGitCommand(dir, ["diff", "--cached", "--name-only"])).toBe(
+			"staged.ts\n"
+		);
+		await undoJournalOperation(dir);
+		expect(await runGitCommand(dir, ["diff", "--cached", "--name-only"])).toBe(
+			""
+		);
+		expect(await Bun.file(path.join(dir, "unstaged.ts")).exists()).toBe(false);
 	});
 
 	test("rejects unrelated and dirty targeted files unless force is explicit", async () => {
