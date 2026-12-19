@@ -364,19 +364,28 @@ export function registerHygieneTools(server: McpServer): void {
 				force: z
 					.boolean()
 					.optional()
-					.describe("Override dirty-worktree guard when dryRun=false"),
+					.describe(
+						"Override the single-project dirty-worktree guard. Workspace fixes always require a clean tree."
+					),
 				verify: z
 					.boolean()
 					.optional()
 					.describe(
 						"Run `tsc --noEmit` before and after and roll back on regression (default true). Ignored when dryRun=true"
 					),
+				workspace: z
+					.boolean()
+					.optional()
+					.describe(
+						"Resolve sibling exports and report workspace coverage. Fixes require complete coverage and verification."
+					),
 			},
 		},
-		async ({ directory, project, dryRun, force, verify, fix }) => {
+		async ({ directory, project, dryRun, force, verify, fix, workspace }) => {
 			return withErrorHandling(async () => {
 				const defaults = await mcpConfig("mock-cleanup");
 				return mockCleanupTool(directory, {
+					workspace,
 					project,
 					dryRun,
 					force,

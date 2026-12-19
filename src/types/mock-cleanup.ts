@@ -1,3 +1,16 @@
+import type {
+	WorkspaceCoverage,
+	WorkspaceVerification,
+} from "./workspace-coverage.ts";
+
+export interface UnknownMockTarget {
+	mockFile: string;
+	specifier: string;
+	line: number;
+	column: number;
+	reason: string;
+}
+
 export type MockFactoryValueKind = "vi.fn" | "jest.fn" | "literal" | "other";
 
 export type MockFactorySkipReason =
@@ -66,6 +79,10 @@ export interface MockCleanupTypecheck {
 }
 
 export interface MockCleanupReport {
+	/** Workspace evidence is absent on single-project reports. */
+	coverage?: WorkspaceCoverage;
+	unknown?: UnknownMockTarget[];
+	workspaceSnapshot?: string;
 	schemaVersion: "1";
 	directory: string;
 	generatedAt: string;
@@ -75,6 +92,8 @@ export interface MockCleanupReport {
 }
 
 export interface MockCleanupApplyResult {
+	checks?: WorkspaceVerification[];
+	unrestoredFiles?: string[];
 	dryRun: boolean;
 	success: boolean;
 	report: MockCleanupReport;
@@ -86,6 +105,8 @@ export interface MockCleanupApplyResult {
 }
 
 export interface MockCleanupOptions {
+	/** Opt in to declared sibling packages and strict, verified workspace fixes. */
+	workspace?: boolean;
 	directory: string;
 	project?: string;
 	json?: boolean;

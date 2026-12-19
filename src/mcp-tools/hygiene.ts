@@ -5,6 +5,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
 	applyMockCleanup,
 	buildMockCleanupReportWithContext,
+	runWorkspaceMockCleanup,
 } from "../commands/mock-cleanup.ts";
 import { buildNamingReport } from "../commands/naming.ts";
 import type { PreferStrategy } from "../commands/option-domains.ts";
@@ -327,12 +328,27 @@ export async function mockCleanupTool(
 	directory: string,
 	options: {
 		project?: string;
+		workspace?: boolean;
 		fix?: boolean;
 		dryRun?: boolean;
 		force?: boolean;
 		verify?: boolean;
 	}
 ): Promise<CallToolResult> {
+	if (options.workspace) {
+		const dryRun = options.fix === false || options.dryRun !== false;
+		const result = await runWorkspaceMockCleanup({
+			...options,
+			directory,
+			dryRun,
+			fix: !dryRun,
+		});
+		const force = options.force ?? false;
+		const response = jsonText(
+			dryRun ? { dryRun, force, report: result.report } : { force, ...result }
+		);
+		return result.success ? response : { ...response, isError: true };
+	}
 	const absoluteDir = path.resolve(directory);
 	const context = resolveProjectGraphContext({
 		project: options.project,

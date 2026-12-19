@@ -1366,20 +1366,22 @@ Arguments:
 
 Options:
   -p, --project Path to project directory or tsconfig.json
+  --workspace   Check sibling exports and disclose incomplete coverage
   --json        Output results as JSON
   --fix         Remove orphan factory keys and run type checking
   -n, --dry-run Preview even when --fix is set
-  --force       Allow --fix when the git worktree is dirty
+  --force       Allow single-project fixes on a dirty worktree
   --verify      Enable type checking verification, overriding project config
-  --no-verify   Skip type checking verification (not recommended)
+  --no-verify   Skip single-project verification (not recommended)
 
 Examples:
   ${CLI_NAME} mock-cleanup src
   ${CLI_NAME} mock-cleanup src --json
   ${CLI_NAME} mock-cleanup src --fix
+  ${CLI_NAME} mock-cleanup packages/ui --workspace --fix --dry-run
 `,
 		mcpDescription:
-			"Detect orphan keys in jest.mock, vi.mock, vitest.mock, and bun:test mock.module object-literal factories. Defaults to dryRun=true and reports keys whose names are no longer exports on the mocked module, plus skipped factories such as spread or computed shapes. When dryRun=false, removes only those orphan keys, leaves the mock call in place even if the factory becomes empty, runs tsc before/after by default, and rolls back on typecheck regression. Mutating.",
+			"Detect orphan keys in jest.mock, vi.mock, vitest.mock, and bun:test mock.module object-literal factories. Defaults to dryRun=true and reports keys whose names are no longer exports on the mocked module, plus skipped factories such as spread or computed shapes. When dryRun=false, removes only those orphan keys, leaves the mock call in place even if the factory becomes empty, runs tsc before/after by default, and rolls back on typecheck regression. Set workspace=true to check sibling exports within the requested directory. Workspace fixes require complete target evidence, a clean worktree and successful per-config verification. Mutating.",
 	},
 	{
 		name: "test-relocation",

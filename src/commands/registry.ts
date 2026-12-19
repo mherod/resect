@@ -761,6 +761,7 @@ export const COMMANDS: CommandDef[] = [
 		helpText: cliHelp("mock-cleanup"),
 		options: [
 			"project",
+			"workspace",
 			"json",
 			"fix",
 			"dry-run",
@@ -774,6 +775,7 @@ export const COMMANDS: CommandDef[] = [
 				await mockCleanupCommand({
 					directory,
 					project: values.project,
+					workspace: values.workspace,
 					json: values.json,
 					fix: values.fix,
 					dryRun: values["dry-run"],

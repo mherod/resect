@@ -417,12 +417,15 @@ DO use `createProjectReportBuilder()` or `requireProjectGraphContext()` for
 the migrated organise, mock-cleanup, naming, test-relocation and affected
 entrypoints. Pass prepared graphs into their internal `*WithContext` seams;
 do not resolve or load the same project again in a report-plus-fix flow.
-Organise retains selected-project scope by default. DO use
-`createWorkspaceReportBuilder()` for opt-in organisation advice. Keep
+Organise and mock cleanup retain selected-project scope by default. DO use
+`createWorkspaceReportBuilder()` for workspace reporting. Keep
 workspace ownership and coverage in `prepareWorkspaceReport()`, restrict
 findings to the requested directory and withhold relocation advice on
-incomplete coverage. Mock cleanup still uses the selected project. Mutation guards,
-`runMutation`, verification and move sessions remain in command owners.
+incomplete coverage. DO revalidate detached mock reports against fresh
+workspace inputs. Require a clean tracked worktree, known targets and
+complete baseline and closing checks for each configuration. Use
+`applyVerifiedWorkspaceChanges()` for workspace fixes and preserve the
+single-project mutation, verification and move-session policies.
 
 ## Audit, tidy, and barrel
 

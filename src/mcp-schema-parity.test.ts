@@ -768,6 +768,15 @@ const MCP_PARITY_GAPS = {
 	},
 	manual: {
 		organise: ["directory", "project", "ignore", "workspace"],
+		"mock-cleanup": [
+			"directory",
+			"project",
+			"dryRun",
+			"fix",
+			"force",
+			"verify",
+			"workspace",
+		],
 		"refactor-batch": [
 			"action",
 			"manifest",
@@ -864,8 +873,35 @@ const MCP_PARITY_GAPS = {
 			"force",
 		],
 	},
-	uncovered: ["inline", "test-relocation", "mock-cleanup"],
+	uncovered: ["inline", "test-relocation"],
 };
+
+test("[BDD:WSH-011,WSH-015] registered mock cleanup retains coverage on failure and honors explicit fix=false", async () => {
+	const schema = z.object(registeredSchema("mock-cleanup"));
+	const directory = await makeTempDir("mock-scope");
+	try {
+		const handler = REGISTERED_HANDLERS.get("mock-cleanup");
+		if (!handler) {
+			throw new Error("Missing mock cleanup handler");
+		}
+		const input = {
+			directory,
+			project: path.join(directory, "missing.json"),
+			workspace: true,
+		};
+		expect(schema.safeParse({ ...input, workspace: 1 }).success).toBe(false);
+		for (const options of [{}, { fix: false, dryRun: false }]) {
+			const response = await handler(schema.parse({ ...input, ...options }));
+			expect(response.isError).toBe(true);
+			expect(parseMcpTextPayload<unknown>(response)).toMatchObject({
+				dryRun: true,
+				report: { coverage: { outcome: "failure" } },
+			});
+		}
+	} finally {
+		await cleanup(directory);
+	}
+});
 
 test("[BDD:WSH-001,WSH-004,WSH-011] registered organise delegates workspace selection and preserves error coverage", async () => {
 	const schema = z.object(registeredSchema("organise"));

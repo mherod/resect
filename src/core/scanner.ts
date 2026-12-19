@@ -359,6 +359,39 @@ export function getModuleUsage(node: ts.Node): ModuleUsage | undefined {
 	return undefined;
 }
 
+/** Include unresolved and dynamic calls which cannot appear in a resolved graph. */
+export function scanMockCalls(sourceFile: ts.SourceFile) {
+	const calls: {
+		specifier: string;
+		line: number;
+		column: number;
+		skip?: MockFactorySkip;
+		entries?: MockFactoryEntry[];
+	}[] = [];
+	function visit(node: ts.Node) {
+		if (
+			ts.isCallExpression(node) &&
+			getCallReferenceType(node) === "jest-mock"
+		) {
+			const arg = node.arguments[0];
+			const specifier =
+				arg && ts.isStringLiteral(arg)
+					? arg.text
+					: (arg?.getText(sourceFile) ?? "");
+			const { line, column } = sourceRange(node, sourceFile);
+			calls.push({
+				specifier,
+				line,
+				column,
+				...extractMockFactory(node, sourceFile),
+			});
+		}
+		ts.forEachChild(node, visit);
+	}
+	visit(sourceFile);
+	return calls;
+}
+
 function extractMockCallReference(
 	node: ts.CallExpression,
 	sourceFile: ts.SourceFile,

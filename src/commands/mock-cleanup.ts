@@ -1,4 +1,5 @@
 import path from "node:path";
+import ts from "typescript";
 import { logger } from "../cli-logger.ts";
 import {
 	checkRollbackSafeWorktree,
@@ -12,7 +13,11 @@ import {
 } from "../core/graph.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import type { ProjectGraphContext } from "../core/project-context.ts";
+import {
+	type ProjectGraphContext,
+	prepareWorkspaceReport,
+	type WorkspaceReportContext,
+} from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { scanExports } from "../core/scanner.ts";
 import {
@@ -24,6 +29,8 @@ import {
 	deduplicateChanges,
 	type TextChange,
 } from "../core/text-changes.ts";
+import { comparePaths } from "../core/workspace-coverage.ts";
+import { applyVerifiedWorkspaceChanges } from "../core/workspace-mutation.ts";
 import { getRuntime } from "../runtime/index.ts";
 import type { ModuleReference } from "../types/graph.ts";
 import type {
@@ -35,9 +42,11 @@ import type {
 } from "../types/mock-cleanup.ts";
 import type { ProjectConfig } from "../types.ts";
 import {
-	createProjectReportBuilder,
+	createWorkspaceReportBuilder,
 	requireProjectGraphContext,
+	showWorkspaceCoverage,
 } from "./command-context.ts";
+import { workspaceMockEvidence } from "./mock-workspace-analysis.ts";
 
 const MOCK_CLEANUP_SCHEMA_VERSION = "1" as const;
 
@@ -47,10 +56,10 @@ interface MockCleanupFindings {
 	totalMocks: number;
 }
 
-interface BuildReportOptions {
-	directory: string;
-	project?: string;
-}
+type BuildReportOptions = Pick<
+	MockCleanupOptions,
+	"project" | "workspace" | "directory"
+>;
 
 function isMockReference(ref: ModuleReference): boolean {
 	return ref.type === "jest-mock";
@@ -75,13 +84,14 @@ function exportNamesForTarget(
 }
 
 function collectMockCleanupFindings(
-	graph: DependencyGraph,
+	graph: DependencyGraph | ReturnType<typeof workspaceMockEvidence>,
 	options: { directory?: string } = {}
 ): MockCleanupFindings {
 	const scanDir = options.directory ? path.resolve(options.directory) : null;
 	const exportsCache = new Map<string, Set<string>>();
 	const orphans: MockOrphan[] = [];
-	const skipped: MockCleanupSkipped[] = [];
+	const evidence = "names" in graph ? graph : undefined;
+	const skipped: MockCleanupSkipped[] = [...(evidence?.skipped ?? [])];
 	let totalMocks = 0;
 
 	for (const [mockFile, refs] of graph.imports) {
@@ -114,11 +124,17 @@ function collectMockCleanupFindings(
 
 			const targetFile = normalizePath(ref.resolvedPath);
 			const exports =
-				exportsCache.get(targetFile) ?? exportNamesForTarget(graph, targetFile);
+				exportsCache.get(targetFile) ??
+				("names" in graph
+					? graph.names(targetFile)
+					: exportNamesForTarget(graph, targetFile));
 			exportsCache.set(targetFile, exports);
 
 			for (const entry of ref.factoryEntries) {
-				if (exports.has(entry.key)) {
+				if (
+					exports.has(entry.key) ||
+					(evidence && entry.key === "__esModule")
+				) {
 					continue;
 				}
 				orphans.push({
@@ -136,6 +152,21 @@ function collectMockCleanupFindings(
 		}
 	}
 
+	if (evidence) {
+		orphans.sort(
+			(a, b) =>
+				comparePaths(a.mockFile, b.mockFile) ||
+				a.keyNode.start - b.keyNode.start ||
+				comparePaths(a.orphanKey, b.orphanKey)
+		);
+		skipped.sort(
+			(a, b) =>
+				comparePaths(a.mockFile, b.mockFile) ||
+				(a.factoryNode?.start ?? 0) - (b.factoryNode?.start ?? 0) ||
+				comparePaths(a.specifier, b.specifier)
+		);
+		return { orphans, skipped, totalMocks: evidence.totalMocks };
+	}
 	orphans.sort(
 		(a, b) =>
 			a.mockFile.localeCompare(b.mockFile) ||
@@ -155,17 +186,39 @@ export function findMockOrphans(graph: DependencyGraph): MockOrphan[] {
 	return collectMockCleanupFindings(graph).orphans;
 }
 
-export const buildMockCleanupReport = createProjectReportBuilder(
+export const buildMockCleanupReport = createWorkspaceReportBuilder(
 	buildMockCleanupReportWithContext
 );
 
 /** Internal composition seam; the caller owns project and graph preparation. */
 export function buildMockCleanupReportWithContext(
 	options: BuildReportOptions,
-	{ graphs }: ProjectGraphContext
+	context: ProjectGraphContext | WorkspaceReportContext
 ): MockCleanupReport {
-	const reportDirectory = path.resolve(options.directory);
-	const graph = mergeDependencyGraphs(graphs.map(({ graph: item }) => item));
+	return prepareMockReport(options, context).report;
+}
+
+function prepareMockReport(
+	options: BuildReportOptions,
+	context: ProjectGraphContext | WorkspaceReportContext
+) {
+	const workspace = "coverage" in context ? context : undefined;
+	const reportDirectory =
+		workspace?.coverage.reportRoot ?? path.resolve(options.directory);
+	let evidence: ReturnType<typeof workspaceMockEvidence> | undefined;
+	if (workspace) {
+		try {
+			evidence = workspaceMockEvidence(workspace);
+		} catch (error) {
+			workspace.coverage.outcome = "failure";
+			workspace.coverage.errors.push(String(error));
+		}
+	}
+	const graph =
+		evidence ??
+		mergeDependencyGraphs(
+			workspace ? [] : context.graphs.map(({ graph: item }) => item)
+		);
 	const findings = collectMockCleanupFindings(graph, {
 		directory: reportDirectory,
 	});
@@ -173,9 +226,16 @@ export function buildMockCleanupReportWithContext(
 		findings.orphans.map((orphan) => orphan.mockFile)
 	).size;
 
-	return {
+	const report: MockCleanupReport = {
 		schemaVersion: MOCK_CLEANUP_SCHEMA_VERSION,
-		directory: toRelativePath(process.cwd(), reportDirectory),
+		...(workspace && {
+			coverage: workspace.coverage,
+			unknown: evidence?.unknown ?? [],
+			workspaceSnapshot: evidence?.workspaceSnapshot,
+		}),
+		directory:
+			workspace?.coverage.reportRoot ??
+			toRelativePath(process.cwd(), reportDirectory),
 		generatedAt: new Date().toISOString(),
 		orphans: findings.orphans,
 		skipped: findings.skipped,
@@ -187,6 +247,7 @@ export function buildMockCleanupReportWithContext(
 			filesTouched: 0,
 		},
 	};
+	return { report, evidence };
 }
 
 function groupOrphansByFile(orphans: MockOrphan[]): Map<string, MockOrphan[]> {
@@ -328,6 +389,120 @@ async function writeMockCleanupChanges(
 	return modifiedFiles.sort();
 }
 
+/** Delete only the property and its following comma, preserving comments and neighbouring text. */
+function workspaceRemovalChanges(source: string, orphans: MockOrphan[]) {
+	const scanner = ts.createScanner(
+		ts.ScriptTarget.Latest,
+		true,
+		ts.LanguageVariant.Standard,
+		source
+	);
+	const changes: TextChange[] = [];
+	let lastEnd = 0;
+	for (const {
+		propertyNode: { start, end },
+	} of orphans) {
+		if (start < lastEnd || end > source.length || start >= end) {
+			throw new Error("Overlapping or stale mock properties");
+		}
+		changes.push({ start, end, newText: "" });
+		scanner.resetTokenState(end);
+		if (scanner.scan() === ts.SyntaxKind.CommaToken) {
+			changes.push({
+				start: scanner.getTokenStart(),
+				end: scanner.getTokenEnd(),
+				newText: "",
+			});
+		}
+		lastEnd = end;
+	}
+	return changes;
+}
+
+function comparableReport({ generatedAt: _, ...report }: MockCleanupReport) {
+	return JSON.stringify(report);
+}
+
+/** A detached preview is evidence, never a source of trusted offsets or write paths. */
+export async function applyWorkspaceMockCleanup(
+	report: MockCleanupReport,
+	options: MockCleanupOptions
+): Promise<MockCleanupApplyResult> {
+	return runWorkspaceMockCleanup(options, report);
+}
+
+export async function runWorkspaceMockCleanup(
+	options: MockCleanupOptions,
+	expected?: MockCleanupReport
+): Promise<MockCleanupApplyResult> {
+	const context = await prepareWorkspaceReport(options);
+	const prepared = prepareMockReport(options, context);
+	const { report, evidence } = prepared;
+	const dryRun = options.fix !== true || options.dryRun === true;
+	const empty: MockCleanupApplyResult = {
+		report,
+		dryRun,
+		success: false,
+		modifiedFiles: [],
+		rolledBack: false,
+		worktreeDirtyRollbackDisabled: false,
+		errors: [],
+		checks: [],
+		unrestoredFiles: [],
+	};
+	if (!evidence || report.coverage?.outcome !== "success") {
+		return { ...empty, errors: ["Workspace coverage is incomplete"] };
+	}
+	if (dryRun) {
+		return { ...empty, success: true };
+	}
+	if (options.workspace !== true) {
+		return { ...empty, errors: ["Explicit workspace selection is required"] };
+	}
+	if (options.verify === false) {
+		return { ...empty, errors: ["Workspace cleanup requires verification"] };
+	}
+	if (expected && comparableReport(expected) !== comparableReport(report)) {
+		return {
+			...empty,
+			errors: ["Stale or altered workspace mock cleanup plan"],
+		};
+	}
+	if (evidence.unknown.length) {
+		return {
+			...empty,
+			errors: ["Cannot edit mocks while target exports are unknown"],
+		};
+	}
+	try {
+		const changes: { file: string; before: string; after: string }[] = [];
+		for (const [file, orphans] of groupOrphansByFile(report.orphans)) {
+			const before = await getRuntime().fs.readFile(file);
+			const after = applyTextChanges(
+				before,
+				workspaceRemovalChanges(before, orphans)
+			);
+			changes.push({ file, before, after });
+		}
+		const result = await applyVerifiedWorkspaceChanges(context, changes, {
+			validateInputs: evidence.validateInputs,
+		});
+		return {
+			...empty,
+			...result,
+			report: {
+				...report,
+				summary: {
+					...report.summary,
+					filesTouched: result.modifiedFiles.length,
+				},
+			},
+		};
+	} catch (error) {
+		return { ...empty, errors: [String(error)] };
+	}
+}
+
 export async function applyMockCleanup(
 	report: MockCleanupReport,
 	options: {
@@ -340,6 +515,11 @@ export async function applyMockCleanup(
 	/** Pre-computed guard from the caller (both callers check it before this point). */
 	guard: WorktreeGuardOutcome
 ): Promise<MockCleanupApplyResult> {
+	if (report.coverage || report.workspaceSnapshot) {
+		throw new Error(
+			"Workspace reports require applyWorkspaceMockCleanup with fresh verification"
+		);
+	}
 	if (report.orphans.length === 0 || options.dryRun) {
 		return {
 			dryRun: options.dryRun,
@@ -443,8 +623,20 @@ export function formatMockCleanupReport(
 		"",
 	];
 
+	if (report.unknown?.length) {
+		for (const item of report.unknown) {
+			lines.push(
+				`Unknown target in ${toRelativePath(root, item.mockFile)}:${item.line} — ${item.specifier} (${item.reason})`
+			);
+		}
+	}
 	if (report.orphans.length === 0) {
-		lines.push("No orphan mock factory keys found.");
+		if (
+			!report.coverage ||
+			(report.coverage.outcome === "success" && !report.unknown?.length)
+		) {
+			lines.push("No orphan mock factory keys found.");
+		}
 	} else {
 		lines.push("Orphan mock factory keys:");
 		for (const orphan of report.orphans) {
@@ -470,6 +662,37 @@ export function formatMockCleanupReport(
 export async function mockCleanupCommand(
 	options: MockCleanupOptions
 ): Promise<void> {
+	if (options.workspace) {
+		const result = await runWorkspaceMockCleanup(options);
+		showWorkspaceCoverage(result.report.coverage, options.json);
+		writeMockCleanupOutput(
+			result.dryRun ? result.report : result,
+			options.json,
+			result.report.coverage?.reportRoot ?? options.directory
+		);
+		if (!result.success) {
+			process.exitCode = 1;
+			if (!options.json) {
+				for (const error of result.errors) {
+					logger.error(error);
+				}
+			}
+		}
+		if (!(options.json || result.dryRun)) {
+			for (const file of result.modifiedFiles) {
+				logger.info(`Updated ${file}`);
+			}
+			for (const check of result.checks ?? []) {
+				logger.info(
+					`${check.phase} ${check.config} — ${check.verificationIncomplete ? "incomplete" : `${check.newErrors.length} new errors`}`
+				);
+			}
+			if (result.rolledBack) {
+				logger.info("Restored all changed files.");
+			}
+		}
+		return;
+	}
 	const reportDirectory = path.resolve(options.directory);
 	const shouldApply = options.fix === true && options.dryRun !== true;
 	let guard: WorktreeGuardOutcome | undefined;

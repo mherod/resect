@@ -247,6 +247,7 @@ export {
 // ── Commands: mock-cleanup ─────────────────────────────────────────
 export {
 	applyMockCleanup,
+	applyWorkspaceMockCleanup,
 	buildMockCleanupReport,
 	findMockOrphans,
 	formatMockCleanupReport,
@@ -570,6 +571,7 @@ export type {
 	MockFactoryValueKind,
 	MockOrphan,
 	MockSourceRange,
+	UnknownMockTarget,
 } from "./types/mock-cleanup.ts";
 export type {
 	DependencyChange,
@@ -632,5 +634,6 @@ export type {
 	WorkspaceCoverage,
 	WorkspacePackageScan,
 	WorkspaceScanEntry,
+	WorkspaceVerification,
 } from "./types/workspace-coverage.ts";
 export type { ProjectConfig, ProjectReference } from "./types.ts";

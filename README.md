@@ -962,11 +962,25 @@ Find stale keys in mock factory objects after an export has been removed from th
 resect mock-cleanup src
 resect mock-cleanup src --json
 resect mock-cleanup src --fix
+resect mock-cleanup packages/ui --workspace --json
+resect mock-cleanup packages/ui --workspace --fix --dry-run
 ```
 
 The audit scans `jest.mock`, `vi.mock`, `vitest.mock`, and Bun `mock.module` calls whose factory returns an object literal. Keys that no longer match exports on the mocked module are reported with `file:line` and the mocked specifier. Spread, computed, async, and non-object-literal factories are reported as skipped because cleanup cannot prove their semantics.
 
 `--fix` removes only orphan keys, leaves the mock call in place even when the factory becomes empty, runs `tsc --noEmit`, and rolls back if type checking regresses.
+
+In workspace mode, sibling packages supply export information. Findings and edits stay inside the requested directory. `coverage` lists the report root, workspace root, package and configuration outcomes. `unknown` lists uncertain targets separately from unsupported factories in `skipped`. Partial and failed coverage exits nonzero and sets MCP `isError`.
+
+Workspace fixes require complete coverage and target evidence, a clean Git worktree and tracked, unchanged files. `--force` cannot bypass these checks and `--no-verify` refuses the fix. Each selected configuration gets a baseline and closing check. New diagnostics, incomplete checks or write failure trigger recovery of this invocation’s changes. Review `checks`, `rolledBack` and `unrestoredFiles` if a file changed during recovery.
+
+MCP previews by default. Set `workspace: true` and `dryRun: false` to apply. An explicit `fix: false` always previews. In the library, use the same project and directory for both calls. Applying a stale or altered report fails before writing.
+
+```ts
+const options = { directory: "packages/ui", workspace: true }
+const report = await buildMockCleanupReport(options)
+const result = await applyWorkspaceMockCleanup(report, { ...options, fix: true })
+```
 
 ### `test-relocation <directory>`
 
