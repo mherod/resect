@@ -279,8 +279,7 @@ export function planDeclarationDeletion(
 		const checker = program.getTypeChecker();
 		const symbol = checker.getSymbolAtLocation(declaration.name);
 		if (
-			!symbol ||
-			symbol.declarations?.length !== 1 ||
+			symbol?.declarations?.length !== 1 ||
 			symbol.declarations[0] !== declaration
 		) {
 			return refuse(

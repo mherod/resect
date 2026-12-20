@@ -378,7 +378,7 @@ export function analyzeDeclarationMove(
 		}
 		const checker = program.getTypeChecker();
 		const root = checker.getSymbolAtLocation(name);
-		if (!root || root.declarations?.length !== 1) {
+		if (root?.declarations?.length !== 1) {
 			return {
 				error: {
 					code: "AmbiguousTarget",
