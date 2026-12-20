@@ -10,8 +10,11 @@ import {
 	createSourceGraphClassifiers,
 	prepareSourceGraphs,
 } from "../core/prepared-source-graphs.ts";
-import { loadProject } from "../core/project.ts";
-import type { ProjectGraphResult } from "../core/project-context.ts";
+import {
+	type ProjectContext,
+	type ProjectGraphResult,
+	projectWorkspaceSearchDirectory,
+} from "../core/project-context.ts";
 import { findSubpathExportForFile, normalizePath } from "../core/resolver.ts";
 import { scanBarrelExports } from "../core/scanner.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
@@ -140,12 +143,13 @@ export function buildBarrelReport(
  * Uses the graph's in-memory program (zero disk I/O).
  */
 function collectBarrelScans(
-	pairs: readonly ProjectGraphResult[]
+	pairs: readonly ProjectGraphResult[],
+	projectForGraph: ProjectContext["projectForGraph"]
 ): BarrelScan[] {
 	const byBarrel = new Map<string, BarrelScan>();
 
 	for (const { tsconfigPath, graph } of pairs) {
-		const project = loadProject(tsconfigPath);
+		const project = projectForGraph(tsconfigPath);
 		for (const barrel of graph.barrelFiles) {
 			const normalized = normalizePath(barrel);
 			if (byBarrel.has(normalized)) {
@@ -189,7 +193,7 @@ export async function analyzeBarrels(
 		searchPath: absoluteDir,
 		graph: "project-configs",
 		workspace: workspace ? "projects" : "discover",
-		workspaceStart: projectArg ? path.resolve(projectArg) : absoluteDir,
+		workspaceStart: projectWorkspaceSearchDirectory(projectArg, absoluteDir),
 		mergeWorkspaceGraphs: workspace,
 		workspaceProjectErrors: "throw",
 	});
@@ -216,7 +220,10 @@ export async function analyzeBarrels(
 		{ graph: merged, pairs, nonSourceCoverage: "classified" },
 		classifiers
 	);
-	const scans = collectBarrelScans(prepared.sourcePairs);
+	const scans = collectBarrelScans(
+		prepared.sourcePairs,
+		context.projectForGraph
+	);
 
 	const report = buildBarrelReport(scans, {
 		barrelFiles: prepared.graph.barrelFiles,

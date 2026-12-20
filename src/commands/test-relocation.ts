@@ -9,7 +9,11 @@ import {
 import { type DependencyGraph, mergeDependencyGraphs } from "../core/graph.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import type { ProjectGraphContext } from "../core/project-context.ts";
+import {
+	type ProjectGraphContext,
+	type ProjectGraphSelection,
+	selectedWorkspaceForDirectory,
+} from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import {
 	createMoveRollbackStrategy,
@@ -360,17 +364,29 @@ function relocationFilesTouched(moves: MoveResult[]): number {
 	).size;
 }
 
+interface RelocationApplyOptions {
+	project: ProjectConfig;
+	reportDirectory: string;
+	dryRun: boolean;
+	force?: boolean;
+	verbose?: boolean;
+}
+
 export async function applyRelocations(
 	report: TestRelocationReport,
-	options: {
-		project: ProjectConfig;
-		reportDirectory: string;
-		dryRun: boolean;
-		force?: boolean;
-		verbose?: boolean;
-	},
-	/** Pre-computed guard, when the caller already checked it for reporting/exit purposes (avoids a redundant git-status call). */
+	options: RelocationApplyOptions,
 	precomputedGuard?: WorktreeGuardOutcome
+): Promise<TestRelocationApplyResult> {
+	return applyRelocationsWithContext(report, options, {
+		guard: precomputedGuard,
+	});
+}
+
+/** Standalone callers discover their own workspace. CLI and MCP can reuse report selection. */
+export async function applyRelocationsWithContext(
+	report: TestRelocationReport,
+	options: RelocationApplyOptions,
+	context: { guard?: WorktreeGuardOutcome; selection?: ProjectGraphSelection }
 ): Promise<TestRelocationApplyResult> {
 	if (report.findings.length === 0) {
 		return {
@@ -383,8 +399,14 @@ export async function applyRelocations(
 		};
 	}
 
+	const { selection } = context;
+	const known =
+		selection &&
+		selectedWorkspaceForDirectory(selection, options.project.rootDir);
 	const workspace =
-		(await discoverWorkspace(options.project.rootDir)) ?? undefined;
+		(known === undefined
+			? await discoverWorkspace(options.project.rootDir)
+			: known) ?? undefined;
 	const relocationPairs = report.findings.map((relocation) =>
 		absoluteRelocation(relocation, options.reportDirectory)
 	);
@@ -423,7 +445,7 @@ export async function applyRelocations(
 	// MCP) pre-compute it only when they need the result before calling in
 	// (e.g. to skip building the report at all on a blocked worktree).
 	const guard =
-		precomputedGuard ??
+		context.guard ??
 		(await checkRollbackSafeWorktree(options.reportDirectory, {
 			force: options.force,
 			dryRun: false,
@@ -574,10 +596,8 @@ export async function testRelocationCommand(
 		workspace: options.workspace,
 	});
 	const project = dryRun ? undefined : context.loadProject(reportDirectory);
-	const report = buildTestRelocationReportWithContext(
-		options,
-		await context.buildGraphs()
-	);
+	const selection = await context.buildGraphs();
+	const report = buildTestRelocationReportWithContext(options, selection);
 	if (!project) {
 		const output = options.json
 			? `${JSON.stringify(report, null, 2)}\n`
@@ -586,7 +606,7 @@ export async function testRelocationCommand(
 		return;
 	}
 
-	const result = await applyRelocations(
+	const result = await applyRelocationsWithContext(
 		report,
 		{
 			project,
@@ -595,7 +615,7 @@ export async function testRelocationCommand(
 			force: options.force,
 			verbose: options.verbose,
 		},
-		guard
+		{ guard, selection }
 	);
 	const output = options.json
 		? `${JSON.stringify(result, null, 2)}\n`

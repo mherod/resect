@@ -11,7 +11,7 @@ import { buildNamingReport } from "../commands/naming.ts";
 import type { PreferStrategy } from "../commands/option-domains.ts";
 import { buildOrganiseReport } from "../commands/organise.ts";
 import {
-	applyRelocations,
+	applyRelocationsWithContext,
 	buildTestRelocationReportWithContext,
 } from "../commands/test-relocation.ts";
 import { applyTidyFixes, previewTidyFixes } from "../commands/tidy.ts";
@@ -287,6 +287,7 @@ export async function testRelocationTool(
 	if (guard.blocked && !dryRun) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
+	const selection = await context.buildGraphs();
 	const report = buildTestRelocationReportWithContext(
 		{
 			directory: absoluteDir,
@@ -294,12 +295,12 @@ export async function testRelocationTool(
 			workspace: options.workspace,
 			conventionThreshold: options.conventionThreshold,
 		},
-		await context.buildGraphs()
+		selection
 	);
 	if (dryRun) {
 		return jsonText({ dryRun, force: options.force ?? false, report });
 	}
-	const result = await applyRelocations(
+	const result = await applyRelocationsWithContext(
 		report,
 		{
 			project,
@@ -308,7 +309,7 @@ export async function testRelocationTool(
 			force: options.force,
 			verbose: options.verbose,
 		},
-		guard
+		{ guard, selection }
 	);
 	return jsonText({
 		force: options.force ?? false,

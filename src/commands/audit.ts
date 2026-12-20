@@ -15,6 +15,7 @@ import {
 	createSourceGraphClassifiers,
 	prepareSourceGraphs,
 } from "../core/prepared-source-graphs.ts";
+import { projectWorkspaceSearchDirectory } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { scanExports } from "../core/scanner.ts";
 import type { ReadOnlyCommandOptions } from "../types/commands.ts";
@@ -366,7 +367,7 @@ export async function analyzeAudit(
 		graph: "project",
 		retainProgram: false,
 		workspace: workspace ? "projects" : "none",
-		workspaceStart: projectArg ? path.resolve(projectArg) : absoluteDir,
+		workspaceStart: projectWorkspaceSearchDirectory(projectArg, absoluteDir),
 		mergeWorkspaceGraphs: workspace,
 		onProgress,
 	});
@@ -374,16 +375,10 @@ export async function analyzeAudit(
 		return null;
 	}
 
-	const projectsByConfig = new Map(
-		[context.project, ...context.extraProjects].map((project) => [
-			normalizePath(project.tsconfigPath),
-			project,
-		])
-	);
-	const projectGraphs = context.graphs.flatMap((item) => {
-		const project = projectsByConfig.get(normalizePath(item.tsconfigPath));
-		return project ? [{ graph: item.graph, project }] : [];
-	});
+	const projectGraphs = context.graphs.map(({ graph, tsconfigPath }) => ({
+		graph,
+		project: context.projectForGraph(tsconfigPath),
+	}));
 	const classifiers = await createSourceGraphClassifiers(
 		{ graph: context.graph },
 		{

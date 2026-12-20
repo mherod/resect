@@ -19,6 +19,7 @@ import {
 import {
 	type ProjectGraphSelection,
 	resolveProjectGraphContext,
+	selectedWorkspaceForDirectory,
 } from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { withSourceFile } from "../core/source-file.ts";
@@ -243,14 +244,11 @@ export async function findUnusedExportsWithContext(
 	preparedClassifiers?: Awaited<ReturnType<typeof createSourceGraphClassifiers>>
 ) {
 	const absoluteDir = path.resolve(directory);
-	const sameDiscovery =
-		absoluteDir === selection.workspaceStart ||
-		absoluteDir === selection.workspaceRoot;
 	return collectUnusedExports(
 		absoluteDir,
 		selection.graphs,
 		options,
-		sameDiscovery ? selection.workspace : undefined,
+		selectedWorkspaceForDirectory(selection, absoluteDir),
 		preparedClassifiers
 	);
 }

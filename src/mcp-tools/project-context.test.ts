@@ -330,3 +330,128 @@ test.each([
 		observed.restore();
 	}
 });
+
+async function selectionFixture(withMissing: boolean) {
+	const a = JSON.stringify({
+		compilerOptions: {
+			types: [],
+			module: "preserve",
+			target: "es2022",
+			skipLibCheck: true,
+		},
+		include: ["src/**/*.ts"],
+		...(withMissing ? { files: ["src/gone.ts"] } : {}),
+	});
+	return makeProject({
+		name: "setup-rollup",
+		outsideRepo: true,
+		git: true,
+		files: {
+			"package.json": '{"workspaces":["packages/*"],"private":true}',
+			".gitignore": "packages/a/src/emitted/\n",
+			"packages/a/package.json": '{"name":"@example/a"}',
+			"packages/a/tsconfig.json": a,
+			"packages/a/src/core/value.ts": "export const value=1;\n",
+			"packages/a/src/lib/index.ts": 'export {value} from "../core/value";\n',
+			"packages/a/src/emitted/index.ts":
+				'export {value} from "../core/value";\n',
+			"packages/a/src/tests/value.test.ts":
+				'import {value} from "../core/value";export const test=value;\n',
+			"packages/b/package.json": '{"name":"@example/b"}',
+			"packages/b/tsconfig.json": JSON.stringify({
+				compilerOptions: { types: [], skipLibCheck: true, module: "preserve" },
+				include: ["src/**/*.ts"],
+			}),
+			"packages/b/src/index.ts": 'export {value} from "../../a/src/lib";\n',
+		},
+	});
+}
+
+test.each([
+	"audit",
+	"barrel",
+	"unused",
+] as const)("%s keeps skipped and ignored source coverage with one project per config", async (name) => {
+	const f = await selectionFixture(true);
+	const { analyzeAudit, analyzeBarrels, findUnusedExports } = await import(
+		"../index.ts"
+	);
+	const directory = f.path("packages/a");
+	const options = { directory, workspace: true, json: true };
+	const observed = countSetup();
+	try {
+		const report = await (async () => {
+			if (name === "audit") {
+				return (await analyzeAudit(options))?.report;
+			}
+			if (name === "barrel") {
+				return (await analyzeBarrels(options)).report;
+			}
+			return findUnusedExports(directory, options);
+		})();
+		expect(report).toBeDefined();
+		if (!report) {
+			throw new Error("report not available");
+		}
+		expect(report.skippedFiles).toContain(f.path("packages/a/src/gone.ts"));
+		if ("barrels" in report) {
+			expect(report.barrels.map((item) => item.barrel)).toContain(
+				f.path("packages/a/src/lib/index.ts")
+			);
+			expect(report.barrels.map((item) => item.barrel)).not.toContain(
+				f.path("packages/a/src/emitted/index.ts")
+			);
+			expect(report.warnings.length).toBeGreaterThan(0);
+		} else if ("excludedNonSourceFileCount" in report) {
+			expect(report.excludedNonSourceFileCount).toBeGreaterThan(0);
+		} else {
+			expect(report.excludedNonSourceFiles.map((item) => item.file)).toContain(
+				f.path("packages/a/src/emitted/index.ts")
+			);
+		}
+		expect(observed.stats()).toMatchObject({
+			resolves: 1,
+			loads: 2,
+			graphs: 2,
+			workspaces: 1,
+			loaders: 1,
+			directLoads: 0,
+			directResolves: 0,
+		});
+	} finally {
+		observed.restore();
+	}
+});
+
+test("test relocation shares the expanded workspace during a real move", async () => {
+	const f = await selectionFixture(false);
+	const observed = countSetup();
+	try {
+		const result = await testRelocationTool(f.path("packages/a"), {
+			workspace: true,
+			dryRun: false,
+			fix: true,
+		});
+		const payload = parseMcpTextPayload<{ success: boolean; moves: unknown[] }>(
+			result
+		);
+		expect(payload.success).toBe(true);
+		expect(payload.moves).toHaveLength(1);
+		expect(
+			await Bun.file(
+				f.path("packages/a/src/core/__tests__/value.test.ts")
+			).exists()
+		).toBe(true);
+		expect(observed.stats()).toMatchObject({
+			resolves: 1,
+			loads: 2,
+			loaders: 1,
+			graphs: 3,
+			workspaces: 1,
+			directResolves: 0,
+			directLoads: 0,
+		});
+	} finally {
+		observed.restore();
+	}
+});

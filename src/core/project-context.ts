@@ -11,7 +11,7 @@ import {
 	type GraphBuildOptions,
 	mergeDependencyGraphs,
 } from "./graph.ts";
-import { dedupeTsconfigResults } from "./path-utils.ts";
+import { dedupeTsconfigResults, isWithinPath } from "./path-utils.ts";
 import {
 	createProjectLoader,
 	type ProjectLoader,
@@ -70,7 +70,10 @@ interface AssembledProjectContext {
 
 export interface ProjectContext
 	extends ResolvedProjectContext,
-		AssembledProjectContext {}
+		AssembledProjectContext {
+	/** Return the exact configuration used to construct this graph. */
+	projectForGraph: (tsconfigPath: string) => ProjectConfig;
+}
 
 export interface ProjectContextDependencies extends ProjectLoaderDependencies {
 	buildDependencyGraph: typeof buildDependencyGraph;
@@ -101,6 +104,21 @@ export interface ProjectGraphSelection extends ProjectGraphContext {
 	/** Undefined means unrequested. A null workspace is a completed negative lookup. */
 	workspace?: WorkspaceInfo | null;
 	workspaceStart?: string;
+}
+
+/** Reuse only directories traversed during the original lookup, including a known absence. */
+export function selectedWorkspaceForDirectory(
+	selection: ProjectGraphSelection,
+	directory: string
+): WorkspaceInfo | null | undefined {
+	const { workspaceStart, workspace } = selection;
+	if (!(workspaceStart && isWithinPath(directory, workspaceStart))) {
+		return undefined;
+	}
+	if (workspace && !isWithinPath(workspace.root, directory)) {
+		return undefined;
+	}
+	return workspace;
 }
 
 /** One invocation owns selection, optional mutation config, and report graphs. */
@@ -225,22 +243,32 @@ function createSetupRequest(
 		retainProgram: options.retainProgram,
 	};
 	const buildGraph = dependencies.buildDependencyGraph ?? buildDependencyGraph;
-	const graphs = new Map<string, Promise<DependencyGraph>>();
+	const graphs = new Map<
+		string,
+		{ project: ProjectConfig; result: Promise<DependencyGraph> }
+	>();
 	const graphSets = new Map<string, Promise<ProjectGraphResult[]>>();
 	const graph = async (project: ProjectConfig): Promise<DependencyGraph> => {
 		const key = path.resolve(project.tsconfigPath);
-		let result = graphs.get(key);
-		if (!result) {
-			result = buildGraph(project, graphOptions);
-			graphs.set(key, result);
+		let entry = graphs.get(key);
+		if (!entry) {
+			entry = { project, result: buildGraph(project, graphOptions) };
+			graphs.set(key, entry);
 		}
-		return result;
+		return entry.result;
 	};
 	return {
 		loader,
 		graphOptions,
 		discoverWorkspace: dependencies.discoverWorkspace ?? discoverWorkspace,
 		graph,
+		projectForGraph: (tsconfigPath: string) => {
+			const entry = graphs.get(path.resolve(tsconfigPath));
+			if (!entry) {
+				throw new Error(`No prepared project for ${tsconfigPath}`);
+			}
+			return entry.project;
+		},
 		async graphs(tsconfigPath: string): Promise<ProjectGraphResult[]> {
 			const key = path.resolve(tsconfigPath);
 			let result = graphSets.get(key);
@@ -569,7 +597,11 @@ export async function setupProjectContext(
 		},
 		request
 	);
-	return { ...resolved, ...assembled };
+	return {
+		...resolved,
+		...assembled,
+		projectForGraph: request.projectForGraph,
+	};
 }
 
 /** Config-set reporting deliberately does not require loading the selected config. */
