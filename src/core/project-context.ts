@@ -95,11 +95,19 @@ export interface ResolveProjectGraphContextOptions extends GraphBuildOptions {
 	workspace?: boolean;
 }
 
+/** Primary configs are kept separate from the expanded report scope for local planners. */
+export interface ProjectGraphSelection extends ProjectGraphContext {
+	baseGraphs: ProjectGraphResult[];
+	/** Undefined means unrequested. A null workspace is a completed negative lookup. */
+	workspace?: WorkspaceInfo | null;
+	workspaceStart?: string;
+}
+
 /** One invocation owns selection, optional mutation config, and report graphs. */
 export interface ResolvedProjectGraphContext {
 	tsconfigPath: string;
 	loadProject: (targetFile?: string) => ProjectConfig;
-	buildGraphs: () => Promise<ProjectGraphContext>;
+	buildGraphs: () => Promise<ProjectGraphSelection>;
 }
 
 /** Explicit config paths must start workspace discovery at their directory. */
@@ -172,7 +180,7 @@ function deferredGraphs(
 	dependencies: Partial<ProjectContextDependencies>
 ) {
 	const request = createSetupRequest(loader, options, dependencies);
-	let graphs: Promise<ProjectGraphContext> | undefined;
+	let graphs: Promise<ProjectGraphSelection> | undefined;
 	return async () => {
 		graphs ??= assembleProjectGraphContext(options, request);
 		return graphs;
@@ -417,7 +425,7 @@ export async function prepareWorkspaceReport(
 async function assembleProjectContext(
 	options: AssemblyOptions,
 	request: SetupRequest
-): Promise<AssembledProjectContext> {
+): Promise<AssembledProjectContext & { baseGraphs: ProjectGraphResult[] }> {
 	const policy = options.workspace;
 	// Reporting previously built the base configs before workspace discovery;
 	// command setup discovers first. Preserve primary failure/progress ordering.
@@ -429,7 +437,8 @@ async function assembleProjectContext(
 		request.graphOptions.workspacePackageRoots =
 			workspacePackageRoots(workspace);
 	}
-	let graphs = await buildBaseGraphs(options, request);
+	const baseGraphs = await buildBaseGraphs(options, request);
+	let graphs = baseGraphs;
 	let graph: DependencyGraph | undefined;
 	if (options.mergeGraph && options.graph !== "none") {
 		graph =
@@ -477,7 +486,13 @@ async function assembleProjectContext(
 		graph = merged.graph;
 		graphs = merged.graphs;
 	}
-	return { graph, graphs, workspace: workspace ?? undefined, extraProjects };
+	return {
+		graph,
+		graphs,
+		baseGraphs,
+		workspace: workspace ?? undefined,
+		extraProjects,
+	};
 }
 
 async function mergeWorkspaceProjectGraphs(
@@ -542,7 +557,7 @@ export async function setupProjectContext(
 		return null;
 	}
 	const request = createSetupRequest(loader, options, dependencies);
-	const assembled = await assembleProjectContext(
+	const { baseGraphs: _, ...assembled } = await assembleProjectContext(
 		{
 			tsconfigPath: resolved.tsconfigPath,
 			projectConfigsFrom: options.projectConfigsFrom,
@@ -567,13 +582,17 @@ export async function buildProjectGraphContext(
 		options,
 		dependencies
 	);
-	return assembleProjectGraphContext(options, request);
+	const { graphs, workspaceRoot } = await assembleProjectGraphContext(
+		options,
+		request
+	);
+	return { graphs, workspaceRoot };
 }
 
 async function assembleProjectGraphContext(
 	options: ProjectGraphContextOptions,
 	request: SetupRequest
-): Promise<ProjectGraphContext> {
+): Promise<ProjectGraphSelection> {
 	const context = await assembleProjectContext(
 		{
 			tsconfigPath: options.tsconfigPath,
@@ -592,6 +611,12 @@ async function assembleProjectGraphContext(
 	);
 	return {
 		graphs: context.graphs,
+		baseGraphs: context.baseGraphs,
+		workspaceStart: options.workspaceStart,
+		workspace:
+			options.workspaceStart === undefined
+				? undefined
+				: (context.workspace ?? null),
 		workspaceRoot:
 			context.workspace && context.workspace.packages.length > 0
 				? context.workspace.root

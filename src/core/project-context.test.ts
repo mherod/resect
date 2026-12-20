@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 import { createProjectFixtures } from "../commands/__test-helpers.ts";
+import { findUnusedExports } from "../commands/unused.ts";
 import {
 	analyzeExtractComponentFreeVariables,
 	buildExtractComponentModule,
@@ -71,6 +72,9 @@ test("report requests retain explicit-config workspace roots and partial sibling
 	expect(context?.loadProject(fixture.path("packages/a"))).toBe(project);
 	const prepared = await context?.buildGraphs();
 	expect(prepared?.workspaceRoot).toBe(fixture.dir);
+	expect(prepared?.workspace?.root).toBe(fixture.dir);
+	expect(prepared?.baseGraphs).toHaveLength(1);
+	expect(prepared?.baseGraphs[0]?.graph).toBe(prepared?.graphs[0]?.graph);
 	expect(counts.workspaces).toEqual([fixture.path("packages/a")]);
 	expect(prepared?.graphs.map(({ tsconfigPath }) => tsconfigPath)).toEqual([
 		fixture.path("packages/a/tsconfig.json"),
@@ -525,4 +529,34 @@ test("later requests observe config changes, source additions and removals", asy
 	expect(after?.imports.has(fixture.path("gone.ts"))).toBe(false);
 	expect(before?.imports.has(fixture.path("gone.ts"))).toBe(true);
 	expect(after?.program).toBeUndefined();
+});
+
+test.each([
+	true,
+	false,
+])("unused shares one package selection with export liveness (workspace present %s)", async (present) => {
+	const fixture = present
+		? await makeWorkspace("unused-selection")
+		: await makeProject({
+				name: "unused-no-workspace",
+				outsideRepo: true,
+				files: {
+					"tsconfig.json": '{"include":["*.ts"]}',
+					"package.json": '{"name":"single"}',
+					"index.ts": "export const value=1;",
+				},
+			});
+	const dir = present ? fixture.path("packages/a") : fixture.dir;
+	const workspaces = await import("./workspace.ts");
+	const setup = spyOn(workspaces, "discoverWorkspace");
+	try {
+		const report = await findUnusedExports(dir, { workspace: true });
+		expect(setup).toHaveBeenCalledTimes(1);
+		expect(report.totalFiles).toBe(1);
+		expect(report.unused.map((item) => item.name)).toEqual(
+			present ? [] : ["value"]
+		);
+	} finally {
+		setup.mockRestore();
+	}
 });

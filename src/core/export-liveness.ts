@@ -20,6 +20,7 @@ import { reachableNodes } from "./reachability.ts";
 import { normalizePath } from "./resolver.ts";
 import { scanExports } from "./scanner.ts";
 import { hashPlannedContent } from "./text-changes.ts";
+import type { WorkspaceInfo } from "./workspace.ts";
 
 const ALL_BINDINGS = "__all__";
 const RE_EXPORT_TYPES = new Set<ReferenceType>([
@@ -98,6 +99,7 @@ export interface EvaluateExportLivenessOptions {
 	analysisDirectory: string;
 	entrypointGlobs?: EntrypointGlobs;
 	includeWorkspacePackages?: boolean;
+	workspace?: WorkspaceInfo | null;
 }
 
 export interface DeclarationEntrypointProof {
@@ -226,6 +228,7 @@ export async function evaluateExportLiveness(
 		packageDirectory,
 		{
 			includeWorkspacePackages,
+			workspace: options.workspace,
 			graph,
 		}
 	);

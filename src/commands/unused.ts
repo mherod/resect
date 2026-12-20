@@ -16,7 +16,10 @@ import {
 	createSourceGraphClassifiers,
 	prepareSourceGraphs,
 } from "../core/prepared-source-graphs.ts";
-import { resolveProjectGraphContext } from "../core/project-context.ts";
+import {
+	type ProjectGraphSelection,
+	resolveProjectGraphContext,
+} from "../core/project-context.ts";
 import { normalizePath } from "../core/resolver.ts";
 import { withSourceFile } from "../core/source-file.ts";
 import type { ExportInfo } from "../types/analysis.ts";
@@ -211,9 +214,11 @@ export async function findUnusedExports(
 	if (!context) {
 		return emptyUnusedReport();
 	}
-	const { graphs } = await context.buildGraphs();
-
-	return findUnusedExportsFromGraphs(directory, graphs, options);
+	return findUnusedExportsWithContext(
+		directory,
+		await context.buildGraphs(),
+		options
+	);
 }
 
 /**
@@ -226,6 +231,33 @@ export async function findUnusedExportsFromGraphs(
 	directory: string,
 	graphs: ProjectGraphResult[],
 	options?: UnusedGraphOptions
+): Promise<UnusedReport> {
+	return collectUnusedExports(directory, graphs, options);
+}
+
+/** Keep entrypoint classification anchored to the requested directory for disjoint explicit projects. */
+export async function findUnusedExportsWithContext(
+	directory: string,
+	selection: ProjectGraphSelection,
+	options?: UnusedGraphOptions
+) {
+	const absoluteDir = path.resolve(directory);
+	const sameDiscovery =
+		absoluteDir === selection.workspaceStart ||
+		absoluteDir === selection.workspaceRoot;
+	return collectUnusedExports(
+		absoluteDir,
+		selection.graphs,
+		options,
+		sameDiscovery ? selection.workspace : undefined
+	);
+}
+
+async function collectUnusedExports(
+	directory: string,
+	graphs: ProjectGraphResult[],
+	options?: UnusedGraphOptions,
+	workspace?: ProjectGraphSelection["workspace"]
 ): Promise<UnusedReport> {
 	const absoluteDir = path.resolve(directory);
 	// Prune non-source files from the graph, not just from the reported
@@ -342,6 +374,7 @@ export async function findUnusedExportsFromGraphs(
 		analysisDirectory: absoluteDir,
 		entrypointGlobs: options?.entrypointGlobs,
 		includeWorkspacePackages: true,
+		workspace,
 	});
 	const reportFiles = liveness.files.filter(
 		({ conventionEntrypoint }) => !conventionEntrypoint

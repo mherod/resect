@@ -20,6 +20,7 @@ import {
 	discoverWorkspace,
 	getWorkspacePackageManifest,
 	WORKSPACE_HYDRATION_CONCURRENCY,
+	type WorkspaceInfo,
 } from "./workspace.ts";
 
 const RE_EXPORT_TYPES = new Set<ReferenceType>([
@@ -72,6 +73,8 @@ export interface PackageEntrypointDiscovery {
 export interface PackageEntrypointDiscoveryOptions {
 	/** Include every workspace package instead of only the package nearest to the target. */
 	includeWorkspacePackages?: boolean;
+	/** One completed discovery, including a known absence. */
+	workspace?: WorkspaceInfo | null;
 	/** Optional parsed source coverage for proving compiler output mappings. */
 	graph?: DependencyGraph;
 }
@@ -90,7 +93,10 @@ export async function discoverPackageEntrypoints(
 		PackageJsonEntrypoints | undefined
 	>();
 	if (options.includeWorkspacePackages) {
-		const workspace = await discoverWorkspace(directory);
+		const workspace =
+			options.workspace === undefined
+				? await discoverWorkspace(directory)
+				: options.workspace;
 		if (workspace) {
 			for (const pkg of workspace.packages) {
 				packageJsonSources.set(
