@@ -21,28 +21,21 @@ import {
 	resolveModuleSpecifier,
 } from "../core/resolver.ts";
 import {
-	createGitFilesRollbackStrategy,
-	createRollbackCheckpoint,
-	tryRestoreRollback,
-} from "../core/rollback.ts";
-import {
 	getDeclarationModuleSpecifier,
 	scanModuleReferences,
 } from "../core/scanner.ts";
+import { withSourceFile } from "../core/source-file.ts";
 import {
-	createSourceFileFromText,
-	withSourceFile,
-} from "../core/source-file.ts";
+	type SpecifierChange as AliasChange,
+	applySpecifierChanges,
+	planSpecifierEdits,
+	rollbackSpecifierChanges,
+} from "../core/specifier-edits.ts";
 import {
-	applyStructuredEdits,
-	applyTextChanges,
-	createStructuredEdit,
-	deduplicateChanges,
 	formatUnifiedDiff,
 	type StructuredEdit,
 	serializeStructuredEdits,
 } from "../core/text-changes.ts";
-import { specifierEditsToTextChanges } from "../core/updater.ts";
 import {
 	printVerificationResults,
 	runWithWorkspaceTypecheckGuard,
@@ -53,15 +46,21 @@ import {
 	filterToWorkspaceBoundary,
 	type WorkspacePackage,
 } from "../core/workspace.ts";
-import { getRuntime } from "../runtime/index.ts";
 import type { ModuleReference } from "../types/graph.ts";
-import type { UpdatedReference } from "../types/move.ts";
 import type { MutatingCommandOptions, ProjectConfig } from "../types.ts";
 import {
 	setupCommandContext,
 	warnIfExplicitExtensionsUnsupported,
 } from "./command-context.ts";
 import type { ExtensionPolicy } from "./option-domains.ts";
+
+// Preserve the public alias API and direct imports from earlier releases.
+export {
+	applySpecifierChanges as applyChanges,
+	planSpecifierEdits as planAliasEdits,
+	rollbackSpecifierChanges as rollbackAliasChanges,
+	type SpecifierChange as AliasChange,
+} from "../core/specifier-edits.ts";
 
 export interface AliasOptions extends MutatingCommandOptions {
 	target: string;
@@ -104,12 +103,6 @@ interface WorkspaceAliasPackageResult {
 	project: ProjectConfig | null;
 }
 
-export interface AliasChange extends UpdatedReference {
-	strategy: string;
-	/** Exact planned edits, including binding changes; supersede specifier lookup. */
-	edits?: StructuredEdit[];
-}
-
 interface AliasConflict extends AliasChange {
 	reason: string;
 }
@@ -132,7 +125,6 @@ interface ResolvedReference {
 	resolvedPath: string | null;
 }
 
-const ALIAS_WRITE_CONCURRENCY = 4;
 const RENAME_SPECIFIER_STRATEGY = "rename-specifier";
 
 export async function aliasCommand(options: AliasOptions): Promise<void> {
@@ -253,7 +245,7 @@ export async function aliasCommand(options: AliasOptions): Promise<void> {
 	}
 
 	if (dryRun) {
-		result.edits = await planAliasEdits(result.changes);
+		result.edits = await planSpecifierEdits(result.changes);
 		if (json) {
 			printAliasResultJson(result, project.rootDir);
 		} else {
@@ -268,7 +260,7 @@ export async function aliasCommand(options: AliasOptions): Promise<void> {
 	const outcome = await runMutation<void>(
 		{
 			apply: async () => {
-				await applyChanges(result.changes);
+				await applySpecifierChanges(result.changes);
 			},
 			dryRun,
 			force,
@@ -412,7 +404,9 @@ export async function executeWorkspaceAlias(
 		conflicts: pkgResults.flatMap((entry) => entry.conflicts),
 	};
 	result.edits =
-		result.conflicts.length === 0 ? await planAliasEdits(result.changes) : [];
+		result.conflicts.length === 0
+			? await planSpecifierEdits(result.changes)
+			: [];
 	const execution = {
 		root: wsInfo.root,
 		result,
@@ -446,7 +440,7 @@ export async function executeWorkspaceAlias(
 	const outcome = await runMutation<void>(
 		{
 			apply: async () => {
-				await applyChanges(result.changes);
+				await applySpecifierChanges(result.changes);
 			},
 			dryRun,
 			force,
@@ -463,7 +457,7 @@ export async function executeWorkspaceAlias(
 			operation: "alias",
 			project: journalProject,
 			rollbackStrategy: async () =>
-				rollbackAliasChanges(
+				rollbackSpecifierChanges(
 					wsInfo.root,
 					result.changes.map((c) => c.file)
 				),
@@ -598,7 +592,7 @@ async function aliasRenameSpecifierCommand(options: {
 	}
 
 	if (options.dryRun) {
-		result.edits = await planAliasEdits(result.changes);
+		result.edits = await planSpecifierEdits(result.changes);
 		if (options.json) {
 			printAliasResultJson(result, project.rootDir);
 		} else {
@@ -610,7 +604,7 @@ async function aliasRenameSpecifierCommand(options: {
 	const outcome = await runMutation<void>(
 		{
 			apply: async () => {
-				await applyChanges(result.changes);
+				await applySpecifierChanges(result.changes);
 			},
 			dryRun: options.dryRun,
 			force: options.force,
@@ -628,7 +622,7 @@ async function aliasRenameSpecifierCommand(options: {
 			operation: "alias",
 			project,
 			rollbackStrategy: async () =>
-				rollbackAliasChanges(
+				rollbackSpecifierChanges(
 					project.rootDir,
 					result.changes.map((c) => c.file)
 				),
@@ -935,22 +929,6 @@ export function renameImportSpecifiers(
 	};
 }
 
-/**
- * Restore files to their committed state after a failed post-apply verify.
- * Safe because the pipeline's guard already guaranteed a clean worktree (or
- * disabled this call entirely on a forced-dirty one) before `apply()` ran —
- * shared by alias's rename-specifier and workspace modes, and by inline.
- */
-export async function rollbackAliasChanges(
-	rootDir: string,
-	files: readonly string[]
-): Promise<boolean> {
-	const checkpoint = await createRollbackCheckpoint(
-		createGitFilesRollbackStrategy(rootDir, files)
-	);
-	return tryRestoreRollback(checkpoint);
-}
-
 function aliasVerificationFailureMessage(
 	operation: string,
 	result: VerificationResult
@@ -958,78 +936,6 @@ function aliasVerificationFailureMessage(
 	return result.rolledBack
 		? `\nType checking failed. ${operation} changes were rolled back.`
 		: `\nType checking failed. ${operation} changes remain applied because rollback was disabled (--force on dirty tree).`;
-}
-
-export async function applyChanges(changes: AliasChange[]): Promise<void> {
-	const edits = await planAliasEdits(changes);
-	const rt = getRuntime();
-	await mapConcurrent(
-		edits,
-		async (edit) => {
-			const content = await rt.fs.readFile(edit.file);
-			await rt.fs.writeFile(edit.file, applyStructuredEdits(content, [edit]));
-		},
-		{ concurrency: ALIAS_WRITE_CONCURRENCY }
-	);
-}
-
-/**
- * Resolve semantic import changes into exact, serializable file edits.
- *
- * Both dry-run output and the write path consume this plan so applying a
- * preview verbatim has the same effect as running the command.
- */
-export async function planAliasEdits(
-	changes: readonly AliasChange[]
-): Promise<StructuredEdit[]> {
-	// Group changes by file
-	const byFile = new Map<string, AliasChange[]>();
-	for (const change of changes) {
-		const existing = byFile.get(change.file) ?? [];
-		existing.push(change);
-		byFile.set(change.file, existing);
-	}
-
-	const rt = getRuntime();
-	const edits = await mapConcurrent(
-		[...byFile],
-		async ([filePath, fileChanges]) => {
-			let content: string;
-			try {
-				content = await rt.fs.readFile(filePath);
-			} catch (error) {
-				if (fileChanges.some((change) => change.edits !== undefined)) {
-					throw error;
-				}
-				return undefined;
-			}
-
-			const specifierChanges = fileChanges.filter(
-				(change) => change.edits === undefined
-			);
-			const textChanges =
-				specifierChanges.length > 0
-					? specifierEditsToTextChanges(
-							createSourceFileFromText(filePath, content),
-							specifierChanges
-						).map((pair) => pair.change)
-					: [];
-			const exactEdits = fileChanges.flatMap((change) => change.edits ?? []);
-			const exactContent = applyStructuredEdits(content, exactEdits);
-
-			if (textChanges.length > 0 || exactEdits.length > 0) {
-				const unique = deduplicateChanges([...textChanges, ...exactEdits]);
-				const newContent =
-					textChanges.length > 0 || unique.length !== exactEdits.length
-						? applyTextChanges(content, unique)
-						: exactContent;
-				return createStructuredEdit(filePath, content, newContent);
-			}
-			return undefined;
-		},
-		{ concurrency: ALIAS_WRITE_CONCURRENCY }
-	);
-	return edits.filter((edit): edit is StructuredEdit => edit !== undefined);
 }
 
 function getFilesToProcess(target: string, project: ProjectConfig): string[] {

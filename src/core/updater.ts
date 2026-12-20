@@ -450,15 +450,8 @@ function findExportDeclarationRange(
 }
 
 /**
- * Find the exact location of a module specifier in the source
- */
-/**
- * Convert semantic specifier edits ({ oldSpecifier, newSpecifier, line }) into
- * precise text changes by locating each import specifier in the parsed source
- * file. Returns { edit, change } pairs so callers keep the source edit aligned
- * with the produced TextChange. Shared by the `alias` command's applyChanges
- * and `tidy --fix`'s alias-normalisation planner so both derive positions the
- * same way (avoids duplicating the location loop).
+ * Locate semantic edits for the structured specifier planner and tidy.
+ * Keep each original record paired with its AST-selected replacement.
  */
 export function specifierEditsToTextChanges<
 	T extends { oldSpecifier: string; newSpecifier: string; line: number },
@@ -492,6 +485,7 @@ export function specifierEditsToTextChanges<
 	return pairs;
 }
 
+/** Find the exact location of a module specifier in the source. */
 export function findSpecifierLocation(
 	sourceFile: ts.SourceFile,
 	ref: ModuleReference

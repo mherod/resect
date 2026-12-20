@@ -21,6 +21,12 @@ import {
 	normalizePath,
 } from "../core/resolver.ts";
 import {
+	applySpecifierChanges,
+	planSpecifierEdits,
+	rollbackSpecifierChanges,
+	type SpecifierChange,
+} from "../core/specifier-edits.ts";
+import {
 	formatUnifiedDiff,
 	serializeStructuredEdits,
 } from "../core/text-changes.ts";
@@ -33,12 +39,6 @@ import type {
 	InlineRewrite,
 } from "../types/inline.ts";
 import type { ProjectConfig } from "../types.ts";
-import {
-	type AliasChange,
-	applyChanges,
-	planAliasEdits,
-	rollbackAliasChanges,
-} from "./alias.ts";
 import {
 	analyzeInlineBarrel,
 	type InlineBarrelBindings,
@@ -109,16 +109,15 @@ function getCanonicalResolvedPathForRef(
 }
 
 /**
- * Read-only planning seam: analyses the barrel and builds exact rewrite edits.
- * No files are written; call `applyChanges` directly, or route through
- * `runMutation` (as `inlineCommand`/`inlineTool` do) to materialise the
- * rewrites with the guard/journal/verify/rollback sequence applied.
+ * Plan exact barrel rewrites without writing. The CLI and MCP invoke
+ * `applySpecifierChanges` inside `runMutation` for guarded application,
+ * journaling, verification and recovery.
  */
 export async function inlineBarrel(
 	barrelFile: string,
 	project: ProjectConfig,
 	options: { dryRun?: boolean; force?: boolean } = {}
-): Promise<{ result: InlineResult; changes: AliasChange[] }> {
+): Promise<{ result: InlineResult; changes: SpecifierChange[] }> {
 	return inlineBarrelWithContext(
 		barrelFile,
 		project,
@@ -133,7 +132,7 @@ export async function inlineBarrelWithContext(
 	project: ProjectConfig,
 	pairs: ProjectGraphResult[],
 	{ dryRun = false, force = false }: { dryRun?: boolean; force?: boolean }
-): Promise<{ result: InlineResult; changes: AliasChange[] }> {
+): Promise<{ result: InlineResult; changes: SpecifierChange[] }> {
 	const normalizedBarrel = normalizePath(path.resolve(barrelFile));
 	const merged = mergeDependencyGraphs(pairs.map((p) => p.graph));
 
@@ -207,7 +206,7 @@ export async function inlineBarrelWithContext(
 
 	const rewrites: InlineRewrite[] = [];
 	const conflicts: InlineConflict[] = [];
-	const changes: AliasChange[] = [];
+	const changes: SpecifierChange[] = [];
 
 	for (const ref of importers) {
 		const { type, sourceFile: importerFile, line, bindings, specifier } = ref;
@@ -417,7 +416,7 @@ export async function inlineBarrelWithContext(
 			conflicts,
 			filesChanged: dryRun ? 0 : uniqueFiles.size,
 			dryRun,
-			edits: await planAliasEdits(changes),
+			edits: await planSpecifierEdits(changes),
 		},
 		changes,
 	};
@@ -593,7 +592,7 @@ async function runInlineCommand(
 			{
 				apply: async () => {
 					state.filesChanged = undefined;
-					await applyChanges(changes);
+					await applySpecifierChanges(changes);
 					state.filesChanged = plannedFiles;
 				},
 				dryRun,
@@ -607,7 +606,7 @@ async function runInlineCommand(
 				operation: "inline",
 				project,
 				rollbackStrategy: async () =>
-					rollbackAliasChanges(
+					rollbackSpecifierChanges(
 						project.rootDir,
 						changes.map((c) => c.file)
 					),

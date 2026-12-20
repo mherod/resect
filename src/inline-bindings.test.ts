@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { makeProject, parseMcpTextPayload } from "./commands/__test-helpers.ts";
-import { applyChanges } from "./commands/alias.ts";
 import { inlineBarrel } from "./commands/inline.ts";
 import { loadProject } from "./core/project.ts";
+import { applySpecifierChanges } from "./core/specifier-edits.ts";
 import {
 	applyStructuredEdits,
 	applyTextChanges,
@@ -251,7 +251,7 @@ test.each(
 	expect(result.edits).toHaveLength(1);
 	expect(await Bun.file(fixture.path("consumer.ts")).text()).toBe(before);
 	expect(applyStructuredEdits(before, result.edits ?? [])).toBe(after);
-	await applyChanges(changes);
+	await applySpecifierChanges(changes);
 	expect(await Bun.file(fixture.path("consumer.ts")).text()).toBe(after);
 	expect(await Bun.file(fixture.path("barrel.ts")).text()).toBe(barrel);
 	expect(await runTypeCheckDetailed(project)).toEqual({
@@ -395,7 +395,7 @@ test("MCP preview exposes the actual binding edit and stale plans refuse changed
 	);
 	const edited = before.replace("{ b }", "{ b as local }");
 	await Bun.write(fixture.path("consumer.ts"), edited);
-	const failure: unknown = await applyChanges(changes).catch(
+	const failure: unknown = await applySpecifierChanges(changes).catch(
 		(error: unknown) => error
 	);
 	expect(failure).toBeInstanceOf(Error);

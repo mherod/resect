@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { AliasChange as DirectAliasChange } from "./commands/alias.ts";
 import { COMMANDS } from "./commands/registry.ts";
-import type { NamingOptions } from "./index.ts";
+import type { AliasChange, NamingOptions } from "./index.ts";
 
 /**
  * Entry-point parity guard.
@@ -67,4 +68,38 @@ describe("library API / CLI parity", () => {
 			expect(typeof api[exportName]).toBe("function");
 		}
 	});
+});
+
+test("root and direct alias imports forward the compatible structured edit API", async () => {
+	const root = await import("./index.ts");
+	const direct = await import("./commands/alias.ts");
+	const shared = await import("./core/specifier-edits.ts");
+	const semantic: AliasChange = {
+		file: "consumer.ts",
+		line: 1,
+		oldSpecifier: "@pkg",
+		newSpecifier: "./source",
+		strategy: "relative",
+	};
+	const exact: DirectAliasChange = {
+		...semantic,
+		edits: [
+			{
+				file: semantic.file,
+				line: 1,
+				start: 0,
+				end: 3,
+				oldText: "old",
+				newText: "next",
+			},
+		],
+	};
+	const changes: AliasChange[] = [semantic, exact];
+	expect(changes[0]?.strategy).toBe("relative");
+	expect(changes[1]?.edits?.[0]?.newText).toBe("next");
+	expect(root.planAliasEdits).toBe(direct.planAliasEdits);
+	expect(direct.planAliasEdits).toBe(shared.planSpecifierEdits);
+	expect(direct.applyChanges).toBe(shared.applySpecifierChanges);
+	expect(direct.rollbackAliasChanges).toBe(shared.rollbackSpecifierChanges);
+	expect(await root.planAliasEdits([])).toEqual([]);
 });

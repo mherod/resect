@@ -19,13 +19,10 @@ import path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
 	type AliasResult,
-	applyChanges as applyAliasChanges,
 	executeWorkspaceAlias,
 	normalizeImports,
 	parseSpecifierRenames,
-	planAliasEdits,
 	renameImportSpecifiers,
-	rollbackAliasChanges,
 } from "../commands/alias.ts";
 import {
 	executeChangeSignature,
@@ -120,6 +117,11 @@ import {
 	resolveFileGraphContext,
 	resolveProjectContext,
 } from "../core/project-context.ts";
+import {
+	applySpecifierChanges,
+	planSpecifierEdits,
+	rollbackSpecifierChanges,
+} from "../core/specifier-edits.ts";
 import { serializeStructuredEdits } from "../core/text-changes.ts";
 import { loadTransformConfig } from "../core/transform-config.ts";
 import type { InlineConflict, InlineRewrite } from "../types/inline.ts";
@@ -552,7 +554,9 @@ export async function aliasTool(args: {
 					args.extensions
 				);
 	result.edits =
-		result.conflicts.length === 0 ? await planAliasEdits(result.changes) : [];
+		result.conflicts.length === 0
+			? await planSpecifierEdits(result.changes)
+			: [];
 
 	// Rename-specifier mode rolls back on new errors; prefer/normalize mode only
 	// ever reports (unchanged from the pre-pipeline behavior of each).
@@ -570,7 +574,7 @@ export async function aliasTool(args: {
 		outcome = await runMutation<void>(
 			{
 				apply: async () => {
-					await applyAliasChanges(result.changes);
+					await applySpecifierChanges(result.changes);
 				},
 				dryRun: args.dryRun,
 				force: args.force,
@@ -588,7 +592,7 @@ export async function aliasTool(args: {
 				project,
 				rollbackStrategy: isRenameSpecifierMode
 					? async () =>
-							rollbackAliasChanges(
+							rollbackSpecifierChanges(
 								project.rootDir,
 								result.changes.map((c) => c.file)
 							)
@@ -851,7 +855,7 @@ export async function inlineTool(args: {
 		outcome = await runMutation<void>(
 			{
 				apply: async () => {
-					await applyAliasChanges(changes);
+					await applySpecifierChanges(changes);
 				},
 				dryRun: args.dryRun,
 				force: args.force,
@@ -864,7 +868,7 @@ export async function inlineTool(args: {
 				operation: "inline",
 				project,
 				rollbackStrategy: async () =>
-					rollbackAliasChanges(
+					rollbackSpecifierChanges(
 						project.rootDir,
 						changes.map((c) => c.file)
 					),

@@ -2,8 +2,8 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadProject } from "../core/project.ts";
+import { applySpecifierChanges } from "../core/specifier-edits.ts";
 import { initializeGitRepository, makeProject } from "./__test-helpers.ts";
-import { applyChanges } from "./alias.ts";
 import { inlineBarrel, inlineCommand } from "./inline.ts";
 
 async function makeDirtyGitProject(
@@ -211,7 +211,7 @@ describe("inlineBarrel — single importer rewrite (motivating scenario)", () =>
 		const project = loadProject(projectPath);
 		const barrelBefore = await Bun.file(resolve("pkg/index.ts")).text();
 
-		// inlineBarrel is a pure compute seam — call applyChanges to materialise
+		// The inline planner leaves writes to applySpecifierChanges.
 		const { result, changes } = await inlineBarrel(
 			resolve("pkg/index.ts"),
 			project,
@@ -223,7 +223,7 @@ describe("inlineBarrel — single importer rewrite (motivating scenario)", () =>
 		expect(changes).toHaveLength(1);
 
 		// Actually apply the changes
-		await applyChanges(changes);
+		await applySpecifierChanges(changes);
 
 		// The barrel file itself must NOT have been touched
 		const barrelAfter = await Bun.file(resolve("pkg/index.ts")).text();
@@ -520,7 +520,7 @@ describe("inlineBarrel — motivating route-resolver scenario (alias specifier)"
 		expect(rw?.newSpecifier).toBe("@pkg/main");
 
 		// Apply the changes and assert exact file content
-		await applyChanges(changes);
+		await applySpecifierChanges(changes);
 
 		const consumerAfter = await Bun.file(consumerPath).text();
 		// The barrel specifier must be gone
