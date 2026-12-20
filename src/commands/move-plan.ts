@@ -2,13 +2,9 @@ import path from "node:path";
 import type ts from "../core/ast-utils.ts";
 import { removeExtension } from "../core/constants.ts";
 import {
-	calculateNewSpecifier,
-	calculateRelativeSpecifier,
-	isRelativeImport,
 	matchPathAlias,
 	normalizePath,
 	type ResolutionContext,
-	resolveMovedAliasSpecifier,
 } from "../core/resolver.ts";
 import {
 	scanBarrelExports,
@@ -20,6 +16,7 @@ import {
 	createSourceFileFromText,
 	parseSourceFile,
 } from "../core/source-file.ts";
+import { chooseSpecifier } from "../core/specifier-policy.ts";
 import { applyTextChanges } from "../core/text-changes.ts";
 import { findSpecifierLocation } from "../core/updater.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
@@ -62,75 +59,34 @@ export function updateInternalImports(
 			}
 		}
 	}
-	const useTransformRelativeDefault = preferRelative && prefer === undefined;
 
 	for (const ref of refs) {
-		let resolvedTarget = ref.resolvedPath;
-		// Calculate what the import should be from the new location.
-		// `preferRelative` is the transform-gated default (#103 C);
-		// `prefer` is the user's explicit `--prefer` strategy (#173), which must
-		// override that default for the moved file's own imports too (#148).
-		let newSpecifier = useTransformRelativeDefault
-			? calculateRelativeSpecifier(
-					newPath,
-					ref.resolvedPath,
-					ref.specifier,
-					extensions
-				)
-			: calculateNewSpecifier(
-					ref.specifier,
-					newPath, // Calculate from new location
-					ref.resolvedPath,
-					ref.resolvedPath, // Target hasn't moved
-					project,
-					prefer,
-					extensions,
-					workspace
-				);
-
-		// #121: an alias/bare import that the move turned into a relative
-		// self-import now points at the destination package barrel. Prefer the
-		// relative path to the sibling module that actually defines the bindings
-		// (e.g. `./types`) over a self-referential barrel import.
-		if (
-			ref.type === "import-named" &&
-			!isRelativeImport(ref.specifier) &&
-			newSpecifier.startsWith(".")
-		) {
-			const sibling = resolveBarrelSelfImportSibling(
-				ref,
-				newPath,
-				program,
-				project,
-				resolutionContext
-			);
-			if (sibling) {
-				resolvedTarget = sibling;
-				newSpecifier = calculateRelativeSpecifier(
-					newPath,
-					sibling,
-					ref.specifier,
-					extensions
-				);
-			}
-		}
-
-		if (destination && workspace && matchPathAlias(ref.specifier, project)) {
-			const preserved = resolveMovedAliasSpecifier(
-				ref.specifier,
-				newSpecifier,
-				newPath,
-				resolvedTarget,
-				destination.project,
-				workspace,
-				extensions,
-				destination.resolution
-			);
-			if (!preserved) {
-				unresolvedAlias(ref.specifier);
-				continue;
-			}
-			newSpecifier = preserved;
+		const newSpecifier = chooseSpecifier({
+			kind: "internal-import",
+			fromFile: newPath,
+			target: ref.resolvedPath,
+			specifier: ref.specifier,
+			project,
+			preferRelative,
+			prefer,
+			extensions,
+			workspace,
+			destination,
+			findSibling:
+				ref.type === "import-named"
+					? () =>
+							resolveBarrelSelfImportSibling(
+								ref,
+								newPath,
+								program,
+								project,
+								resolutionContext
+							)
+					: undefined,
+		});
+		if (newSpecifier === null) {
+			unresolvedAlias(ref.specifier);
+			continue;
 		}
 
 		if (newSpecifier !== ref.specifier) {

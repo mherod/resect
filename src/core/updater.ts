@@ -18,17 +18,15 @@ import {
 	typeOnlyModuleStatement,
 } from "./module-statement-partition.ts";
 import {
-	calculateNewSpecifier,
-	findCrossPackageMoveImport,
 	findPackageForPath,
 	findSubpathBarrelForFile,
-	isCrossPackageMove,
 	normalizePath,
 	type ResolutionContext,
 	resolveModuleSpecifier,
 } from "./resolver.ts";
 import { getDeclarationModuleSpecifier } from "./scanner.ts";
 import { createSourceFileFromText } from "./source-file.ts";
+import { chooseSpecifier, prepareMoveSpecifiers } from "./specifier-policy.ts";
 import { applyTextChanges, type TextChange } from "./text-changes.ts";
 
 // Note: We use TextChange type from shared module but implement specialized
@@ -77,14 +75,14 @@ export function updateFileReferences(
 	const errors: MoveError[] = [];
 	const importSplits: ImportSplitChange[] = [];
 
-	// Check if this is a cross-package move
-	const crossPackage = workspace
-		? isCrossPackageMove(oldPath, newPath, workspace)
-		: false;
-	const crossPackageSpecifier =
-		crossPackage && workspace
-			? findCrossPackageMoveImport(oldPath, newPath, workspace)
-			: null;
+	const move = prepareMoveSpecifiers({
+		oldPath,
+		newPath,
+		project,
+		workspace,
+		prefer,
+		extensions,
+	});
 
 	// Get the set of export names from the moved file for binding matching
 	const movedExportNames = new Set(movedFileExports?.map((e) => e.name) ?? []);
@@ -109,7 +107,7 @@ export function updateFileReferences(
 			normalizePath(specifierResolution.path) === normalizePath(oldPath);
 
 		const isBarrelReference =
-			crossPackage &&
+			move.crossPackage &&
 			movedFileExports &&
 			movedFileExports.length > 0 &&
 			effectiveTargetsMovedFile &&
@@ -152,7 +150,12 @@ export function updateFileReferences(
 
 			// If we have mixed bindings, split the import
 			if (movedBindings.length > 0 && remainingBindings.length > 0) {
-				const newSpecifier = crossPackageSpecifier ?? ref.specifier;
+				const newSpecifier = chooseSpecifier({
+					kind: "move-reference",
+					move,
+					reference: ref,
+					via: "barrel-binding",
+				});
 
 				const splitChange =
 					createSplit(
@@ -186,7 +189,12 @@ export function updateFileReferences(
 
 			// All bindings are moved, update the whole import
 			if (movedBindings.length > 0 && remainingBindings.length === 0) {
-				const newSpecifier = crossPackageSpecifier ?? ref.specifier;
+				const newSpecifier = chooseSpecifier({
+					kind: "move-reference",
+					move,
+					reference: ref,
+					via: "barrel-binding",
+				});
 
 				if (newSpecifier !== ref.specifier) {
 					const change = findSpecifierLocation(sourceFile, ref);
@@ -221,7 +229,7 @@ export function updateFileReferences(
 			ref.type === "export-from" ||
 			ref.type === "export-all-as";
 
-		if (crossPackage && isExportReference) {
+		if (move.crossPackage && isExportReference) {
 			// Remove the entire export declaration
 			const removal = findExportDeclarationRange(sourceFile, ref);
 			if (removal) {
@@ -236,33 +244,12 @@ export function updateFileReferences(
 			continue;
 		}
 
-		// Standard case: update specifier directly
-		let newSpecifier: string;
-		if (crossPackage && workspace) {
-			newSpecifier =
-				crossPackageSpecifier ??
-				calculateNewSpecifier(
-					ref.specifier,
-					ref.sourceFile,
-					oldPath,
-					newPath,
-					project,
-					prefer,
-					extensions,
-					workspace
-				);
-		} else {
-			newSpecifier = calculateNewSpecifier(
-				ref.specifier,
-				ref.sourceFile,
-				oldPath,
-				newPath,
-				project,
-				prefer,
-				extensions,
-				workspace
-			);
-		}
+		const newSpecifier = chooseSpecifier({
+			kind: "move-reference",
+			move,
+			reference: ref,
+			via: "direct",
+		});
 
 		if (newSpecifier !== ref.specifier) {
 			const change = findSpecifierLocation(sourceFile, ref);
@@ -564,10 +551,14 @@ export function updateBarrelExports(
 	const removals: { start: number; end: number }[] = [];
 	const updates: UpdatedReference[] = [];
 
-	// Check if this is a cross-package move
-	const crossPackage = workspace
-		? isCrossPackageMove(oldPath, newPath, workspace)
-		: false;
+	const move = prepareMoveSpecifiers({
+		oldPath,
+		newPath,
+		project,
+		workspace,
+		prefer,
+		extensions,
+	});
 
 	function visit(node: ts.Node) {
 		if (
@@ -600,7 +591,7 @@ export function updateBarrelExports(
 
 			// For cross-package moves, remove the re-export entirely
 			// The destination barrel will export it, consumers import from there
-			if (crossPackage) {
+			if (move.crossPackage) {
 				const { line } = sourceFile.getLineAndCharacterOfPosition(
 					node.getStart(sourceFile)
 				);
@@ -625,16 +616,12 @@ export function updateBarrelExports(
 			}
 
 			// For same-package moves, update the path
-			const newSpecifier = calculateNewSpecifier(
-				specifier,
-				sourceFile.fileName,
-				oldPath,
-				newPath,
-				project,
-				prefer,
-				extensions,
-				workspace
-			);
+			const newSpecifier = chooseSpecifier({
+				kind: "move-reference",
+				move,
+				reference: { sourceFile: sourceFile.fileName, specifier },
+				via: "direct",
+			});
 
 			if (newSpecifier !== specifier) {
 				const { line } = sourceFile.getLineAndCharacterOfPosition(

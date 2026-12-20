@@ -4,12 +4,8 @@ import {
 	compareDeclarations,
 	describeComparison,
 } from "../core/duplicate-detection.ts";
-import {
-	calculateRelativeSpecifier,
-	findCrossPackageImport,
-	isCrossPackageMove,
-} from "../core/resolver.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
+import { chooseSpecifier } from "../core/specifier-policy.ts";
 import { applyTextChanges, type TextChange } from "../core/text-changes.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
 import type { PlannedFileWrite } from "../types/commands.ts";
@@ -18,29 +14,6 @@ import {
 	type FunctionNode,
 	getModuleScopeBindings,
 } from "./extract-common-select.ts";
-
-function computeSpecifier(
-	filePath: string,
-	importTarget: string,
-	ws?: WorkspaceInfo,
-	keepExtension = false
-): string {
-	if (ws && isCrossPackageMove(filePath, importTarget, ws)) {
-		// Extraction changes declarations and consumers, but does not add barrel exports.
-		const pkgImport = findCrossPackageImport(importTarget, ws, false);
-		if (pkgImport) {
-			return pkgImport;
-		}
-	}
-	const spec = calculateRelativeSpecifier(filePath, importTarget);
-	if (keepExtension) {
-		const ext = path.extname(importTarget);
-		if (ext && !spec.endsWith(ext)) {
-			return `${spec}${ext}`;
-		}
-	}
-	return spec;
-}
 
 /** Pending changes to apply to a single file */
 export interface FileUpdate {
@@ -126,12 +99,14 @@ export function collectPlanUpdates(
 			continue;
 		}
 
-		const specifier = computeSpecifier(
-			dup.info.file,
-			canonicalFile,
-			ws,
-			keepExtension
-		);
+		const specifier = chooseSpecifier({
+			kind: "extraction",
+			fromFile: dup.info.file,
+			target: canonicalFile,
+			workspace: ws,
+			addingToBarrel: false,
+			keepExtension,
+		});
 		getOrCreateUpdate(updates, dup.info.file).imports.push(
 			buildImportStatement(dup, canonicalName, specifier)
 		);
@@ -165,12 +140,14 @@ export function collectPlanToOutputUpdates(
 			continue;
 		}
 
-		const specifier = computeSpecifier(
-			node.info.file,
-			absOutput,
-			ws,
-			keepExtension
-		);
+		const specifier = chooseSpecifier({
+			kind: "extraction",
+			fromFile: node.info.file,
+			target: absOutput,
+			workspace: ws,
+			addingToBarrel: false,
+			keepExtension,
+		});
 		getOrCreateUpdate(updates, node.info.file).imports.push(
 			buildImportStatement(node, canonicalName, specifier)
 		);
