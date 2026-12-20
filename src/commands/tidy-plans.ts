@@ -556,53 +556,62 @@ function relativeStructuredEdit(
 	return relativeEdit as StructuredEdit;
 }
 
+interface TidyTextFile {
+	file: string;
+	before: string;
+	after: string;
+}
+
+/** Preview and apply use the same file grouping, offsets and bounded reads. */
+export async function mapTidyTextFiles<T>(
+	planned: readonly PlannedTidyChange[],
+	visit: (
+		file: TidyTextFile,
+		changes: readonly PlannedTextChange[]
+	) => T | Promise<T>
+): Promise<T[]> {
+	const byFile = new Map<string, PlannedTextChange[]>();
+	for (const change of planned) {
+		if (change.kind === "text") {
+			const changes = byFile.get(change.file) ?? [];
+			changes.push(change);
+			byFile.set(change.file, changes);
+		}
+	}
+	return mapConcurrent(
+		Array.from(byFile),
+		async ([file, changes]) => {
+			const before = await Bun.file(file).text();
+			const edits = deduplicateChanges(
+				changes.flatMap((change) => change.changes)
+			);
+			return visit(
+				{ file, before, after: applyTextChanges(before, edits) },
+				changes
+			);
+		},
+		{ concurrency: FIX_WRITE_CONCURRENCY }
+	);
+}
+
 export async function previewPlannedTidyEdits(
 	planned: readonly PlannedTidyChange[],
 	reportDirectory: string,
 	project: ProjectConfig
 ): Promise<StructuredEdit[]> {
-	const byFile = new Map<string, PlannedTextChange[]>();
-	const moves: PlannedMoveChange[] = [];
-	for (const change of planned) {
-		if (change.kind === "move") {
-			moves.push(change);
-			continue;
-		}
-		const changes = byFile.get(change.file) ?? [];
-		changes.push(change);
-		byFile.set(change.file, changes);
+	const moves = planned.filter((change) => change.kind === "move");
+	if (moves.length) {
+		const files = await mapTidyTextFiles(planned, (file) => file);
+		const edits = await MoveSession.previewEdits(project, moves, files);
+		return edits.map((edit) => relativeStructuredEdit(edit, reportDirectory));
 	}
 
-	const textEdits = await mapConcurrent(
-		Array.from(byFile.entries()),
-		async ([file, changes]) => {
-			const content = await Bun.file(file).text();
-			const textChanges = deduplicateChanges(
-				changes.flatMap((change) => change.changes)
-			);
-			return createStructuredEdit(
-				file,
-				content,
-				applyTextChanges(content, textChanges)
-			);
-		},
-		{ concurrency: FIX_WRITE_CONCURRENCY }
+	const edits = await mapTidyTextFiles(planned, ({ file, before, after }) =>
+		createStructuredEdit(file, before, after)
 	);
-
-	const edits = textEdits.filter(
-		(edit): edit is StructuredEdit => edit !== undefined
-	);
-	if (moves.length > 0) {
-		const session = await MoveSession.create(project, true);
-		for (const move of moves) {
-			const result = await session.move(move.source, move.target);
-			if (result.success) {
-				edits.push(...result.edits);
-			}
-		}
-	}
-
-	return edits.map((edit) => relativeStructuredEdit(edit, reportDirectory));
+	return edits
+		.filter((edit) => edit !== undefined)
+		.map((edit) => relativeStructuredEdit(edit, reportDirectory));
 }
 
 export async function previewTidyFixes(

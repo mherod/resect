@@ -4,6 +4,7 @@ import {
 	type ProjectFixture,
 	parseMcpTextPayload,
 } from "../commands/__test-helpers.ts";
+import type { SerializedEdit } from "../core/text-changes.ts";
 import { analyzeTool } from "./analysis.ts";
 import {
 	mockCleanupTool,
@@ -260,6 +261,10 @@ test.each([
 	false,
 	true,
 ])("all six tidy planners share a single selection and report graph set (workspace=%s)", async (expanded) => {
+	const mock =
+		'declare const vi:any; vi.mock("./misc/helper",()=>({helper:2,missing:3}));';
+	const consumer =
+		'import {helper} from "../misc/helper";export const val=helper(2);';
 	const f = await makeProject({
 		name: "tidy-all-planners",
 		outsideRepo: true,
@@ -273,10 +278,8 @@ test.each([
 				'{"compilerOptions":{"types":[]},"include":["src/**/*.ts"]}',
 			"packages/a/src/misc/helper.ts":
 				"export function helper(x:number){const bonus=x+3; return bonus*2;}",
-			"packages/a/src/consumers/use.ts":
-				'import {helper} from "../misc/helper";export const val=helper(2);',
-			"packages/a/src/mock.test.ts":
-				'declare const vi:any; vi.mock("./misc/helper",()=>({helper:2,missing:3}));',
+			"packages/a/src/consumers/use.ts": consumer,
+			"packages/a/src/mock.test.ts": mock,
 			"packages/b/src/other.ts":
 				"export function similar(x:number){const bonus=x+3; return bonus*2;}",
 		},
@@ -299,14 +302,28 @@ test.each([
 		const payload = parseMcpTextPayload<{
 			success: boolean;
 			report: {
-				edits: { file: string }[];
+				edits: SerializedEdit[];
 				summary: { categories: { similar: number } };
 			};
 		}>(result);
 		expect(payload.success).toBe(true);
-		expect(payload.report.edits.map((e) => e.file)).toContain(
-			"src/mock.test.ts"
-		);
+		expect(payload.report.edits).toEqual([
+			{
+				file: "src/misc/__tests__/helper.test.ts",
+				start: 0,
+				end: mock.length,
+				oldText: mock,
+				newText:
+					'declare const vi:any; vi.mock("../../consumers/helper",()=>({ helper:2 }));',
+			},
+			{
+				file: "src/consumers/use.ts",
+				start: 0,
+				end: consumer.length,
+				oldText: consumer,
+				newText: consumer.replace("../misc/helper", "./helper"),
+			},
+		]);
 		expect(payload.report.summary.categories.similar).toBe(expanded ? 1 : 0);
 		const configs = expanded ? 2 : 1;
 		// The move preview owns a separate mutable graph. Planning consumes the report's graphs.

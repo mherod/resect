@@ -5,6 +5,7 @@ import { bunRuntime } from "../runtime/index.ts";
 import { buildDependencyGraph } from "./graph.ts";
 import { MoveGraphUpdater } from "./move-graph.ts";
 import { loadProject } from "./project.ts";
+import { createOverlayResolutionHost } from "./resolution-overlay.ts";
 import { createSourceFileFromText } from "./source-file.ts";
 
 const directories: string[] = [];
@@ -125,4 +126,70 @@ test("a failed rescan preserves indexes and the reusable graph cache", async () 
 	expect(await buildDependencyGraph(project, { retainProgram: false })).toBe(
 		graph
 	);
+});
+
+test("in-place preview refresh is atomic and updates only covered imports and barrels", async () => {
+	const directory = await makeFixture(
+		"move-graph-preview",
+		{
+			"src/old.ts": "export const old = 1;\n",
+			"src/keep.ts": "export const keep = 2;\n",
+			"src/use.ts": 'import { old } from "./old";\n',
+			"src/index.ts": 'export * from "./old";\n',
+			"src/other.ts": 'import { keep } from "./keep";\n',
+		},
+		{ outsideRepo: true, tsconfig: "bundler" }
+	);
+	directories.push(directory);
+	const project = loadProject(path.join(directory, "tsconfig.json"));
+	const graph = await buildDependencyGraph(project, { retainProgram: false });
+	const before = structuredClone(graph);
+	const file = (name: string) => path.join(directory, "src", name);
+	const index = file("index.ts");
+	const use = file("use.ts");
+	const keep = file("keep.ts");
+	const other = file("other.ts");
+	const unchanged = graph.imports.get(other);
+	const overlay = new Map([
+		[use, 'export * from "./keep";\n'],
+		[index, 'import { keep } from "./keep";\n'],
+		[file("uncovered.ts"), 'export * from "./old";\n'],
+	]);
+	const host = createOverlayResolutionHost(overlay);
+	const reads: string[] = [];
+	let fail = true;
+	const updater = new MoveGraphUpdater(graph, project, async (source) => {
+		reads.push(source);
+		if (fail && source === index) {
+			throw new Error("preview failed");
+		}
+		return createSourceFileFromText(source, overlay.get(source) ?? "");
+	});
+	const failure = await updater
+		.refreshSources(overlay.keys(), host)
+		.catch((error: unknown) => error);
+	expect(failure).toEqual(new Error("preview failed"));
+	expect(graph).toEqual(before);
+	expect(await buildDependencyGraph(project, { retainProgram: false })).toBe(
+		graph
+	);
+
+	fail = false;
+	await updater.refreshSources(overlay.keys(), host);
+	expect(reads).toEqual([use, index, use, index]);
+	expect(graph.program).toBeUndefined();
+	expect(graph.imports.get(other)).toBe(unchanged);
+	expect(graph.imports.has(file("uncovered.ts"))).toBe(false);
+	expect(graph.importedBy.has(file("old.ts"))).toBe(false);
+	expect(graph.importedBy.get(keep)?.map((ref) => ref.sourceFile)).toEqual(
+		[...before.imports.keys()].filter((source) =>
+			[use, index, other].includes(source)
+		)
+	);
+	expect(graph.barrelFiles).toEqual(new Set([use]));
+	expect(graph.barrelReExports).toEqual(new Map([[use, [keep]]]));
+	const fresh = await buildDependencyGraph(project, { retainProgram: false });
+	expect(fresh).not.toBe(graph);
+	expect(fresh.imports).toEqual(before.imports);
+	expect(fresh.importedBy).toEqual(before.importedBy);
 });

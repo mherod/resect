@@ -74,6 +74,31 @@ export class MoveGraphUpdater {
 				files.add(normalized === source ? target : normalized);
 			}
 		}
+		await this.refresh(files, resolutionHost, { from: source, to: target });
+	}
+
+	/** Reflect earlier in-place edits without changing the move graph's scope. */
+	async refreshSources(
+		files: Iterable<string>,
+		resolutionHost: ts.ModuleResolutionHost
+	): Promise<void> {
+		const touched = new Set<string>();
+		for (const file of files) {
+			const normalized = normalizePath(file);
+			if (this.graph.imports.has(normalized)) {
+				touched.add(normalized);
+			}
+		}
+		if (touched.size) {
+			await this.refresh(touched, resolutionHost);
+		}
+	}
+
+	private async refresh(
+		files: ReadonlySet<string>,
+		resolutionHost?: ts.ModuleResolutionHost,
+		move?: MoveResult["movedFile"]
+	): Promise<void> {
 		const updates = new Map<string, FileUpdate>();
 		const resolutions = new Map<ProjectConfig, ResolutionContext>();
 		for (const file of files) {
@@ -83,16 +108,13 @@ export class MoveGraphUpdater {
 				resolution = createResolutionContext(project, resolutionHost);
 				resolutions.set(project, resolution);
 			}
-			updates.set(
-				file,
-				await this.scan(file, source, target, project, resolution)
-			);
+			updates.set(file, await this.scan(file, project, resolution, move));
 		}
 
 		// All fallible reads finish before any graph or cache state changes.
 		detachGraphFromCache(this.project, this.graph);
 		const removed = new Map<string, Set<ModuleReference>>();
-		for (const file of new Set([source, ...files])) {
+		for (const file of move ? new Set([move.from, ...files]) : files) {
 			for (const reference of this.graph.imports.get(file) ?? []) {
 				const destination = normalizePath(reference.resolvedPath);
 				const references =
@@ -110,7 +132,9 @@ export class MoveGraphUpdater {
 				)
 			);
 		}
-		this.removeSource(source);
+		if (move) {
+			this.removeSource(move.from);
+		}
 		for (const [file, update] of updates) {
 			this.publishFile(file, update);
 			for (const reference of update.references) {
@@ -135,12 +159,11 @@ export class MoveGraphUpdater {
 
 	private async scan(
 		file: string,
-		source: string,
-		target: string,
 		project: ProjectConfig,
-		resolution: ResolutionContext
+		resolution: ResolutionContext,
+		move?: MoveResult["movedFile"]
 	): Promise<FileUpdate> {
-		const previous = file === target ? source : file;
+		const previous = move?.to === file ? move.from : file;
 		const metadata = this.graph.sourceMetadata?.get(previous);
 		const syntax = await this.getSourceFile(file);
 		if (syntax) {
@@ -162,12 +185,12 @@ export class MoveGraphUpdater {
 				...reference,
 				sourceFile: file,
 				resolvedPath:
-					normalizePath(reference.resolvedPath) === source
-						? target
+					normalizePath(reference.resolvedPath) === move?.from
+						? move.to
 						: reference.resolvedPath,
 			})),
 			barrels: (this.graph.barrelReExports.get(previous) ?? []).map(
-				(exported) => (exported === source ? target : exported)
+				(exported) => (exported === move?.from ? move.to : exported)
 			),
 			metadata,
 		};

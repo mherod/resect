@@ -1,5 +1,4 @@
 import path from "node:path";
-import { mapConcurrent } from "../core/concurrency.ts";
 import {
 	checkRollbackSafeWorktree,
 	type MoveRename,
@@ -8,7 +7,6 @@ import {
 } from "../core/git.ts";
 import { runMutation } from "../core/mutation-pipeline.ts";
 import { toRelativePath } from "../core/path-utils.ts";
-import { applyTextChanges, deduplicateChanges } from "../core/text-changes.ts";
 import type { VerificationResult } from "../core/verify.ts";
 import type {
 	TidyAppliedFix,
@@ -25,7 +23,7 @@ import {
 } from "./tidy-context.ts";
 import {
 	DEFAULT_MAX_CHANGES,
-	FIX_WRITE_CONCURRENCY,
+	mapTidyTextFiles,
 	type PlannedMoveChange,
 	type PlannedTextChange,
 	type PlannedTidyChange,
@@ -92,38 +90,24 @@ interface AppliedTidyChanges {
 }
 
 async function applyTextTidyChanges(
-	textChanges: PlannedTextChange[],
+	planned: readonly PlannedTidyChange[],
 	reportDirectory: string
 ): Promise<TidyAppliedFix[]> {
-	const byFile = new Map<string, PlannedTextChange[]>();
-	for (const change of textChanges) {
-		const changes = byFile.get(change.file) ?? [];
-		changes.push(change);
-		byFile.set(change.file, changes);
-	}
-
-	const appliedByFile = await mapConcurrent(
-		Array.from(byFile.entries()),
-		async ([file, changes]) => {
-			const content = await Bun.file(file).text();
-			const edits = deduplicateChanges(
-				changes.flatMap((change) => change.changes)
-			);
-			const next = applyTextChanges(content, edits);
-			if (next !== content) {
-				await Bun.write(file, next);
+	const appliedByFile = await mapTidyTextFiles(
+		planned,
+		async ({ file, before, after }, changes) => {
+			if (before !== after) {
+				await Bun.write(file, after);
 			}
 			return changes.map<TidyAppliedFix>((change) => ({
 				category: change.category,
-				file: toRelativePath(reportDirectory, change.file),
+				file: toRelativePath(reportDirectory, file),
 				mutationKind: mutationKindForCategory(change.category),
 				target: change.exportName,
 				wasRolledBack: false,
 			}));
-		},
-		{ concurrency: FIX_WRITE_CONCURRENCY }
+		}
 	);
-
 	return appliedByFile.flat();
 }
 
@@ -179,14 +163,11 @@ async function applyPlannedTidyFixes(
 	project: ProjectConfig,
 	progress: AppliedTidyChanges
 ): Promise<AppliedTidyChanges> {
-	const textChanges = planned.filter(
-		(change): change is PlannedTextChange => change.kind === "text"
-	);
 	const moveChanges = planned.filter(
 		(change): change is PlannedMoveChange => change.kind === "move"
 	);
 
-	const appliedText = await applyTextTidyChanges(textChanges, reportDirectory);
+	const appliedText = await applyTextTidyChanges(planned, reportDirectory);
 	progress.applied.push(...appliedText);
 	await applyMoveTidyChanges(moveChanges, reportDirectory, project, progress);
 

@@ -8,6 +8,7 @@ import { normalizePath } from "../core/resolver.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
 import {
 	applyStructuredEdits,
+	createStructuredEdit,
 	type StructuredEdit,
 } from "../core/text-changes.ts";
 import type { WorkspaceInfo } from "../core/workspace.ts";
@@ -20,6 +21,11 @@ import type { MoveModuleContext } from "./move-module-plan.ts";
 import { buildMoveGraph, createMoveProjectLookup } from "./move-workspace.ts";
 import type { ExtensionPolicy, PreferStrategy } from "./option-domains.ts";
 
+interface FileIdentity {
+	originalPath: string;
+	currentPath: string;
+}
+
 interface SessionMoveOptions {
 	verbose?: boolean;
 	workspace?: WorkspaceInfo;
@@ -28,6 +34,8 @@ interface SessionMoveOptions {
 	prefer?: PreferStrategy;
 	extensions?: ExtensionPolicy;
 	retainApplyResult?: (result: MoveResult) => void;
+	/** Collect the first bytes for each edited file during composed previews. */
+	previewOriginals?: Map<string, string>;
 }
 
 /** In-process state shared by sequential plans, applications and previews. */
@@ -38,8 +46,8 @@ export class MoveSession {
 	private readonly executeMove: typeof moveModuleWithRecovery;
 	private readonly overlay = new Map<string, string | null>();
 	private readonly virtualDirectories = new Set<string>();
-	private readonly originalPaths = new Map<string, { currentPath: string }>();
-	private readonly activePaths = new Map<string, { currentPath: string }>();
+	private readonly originalPaths = new Map<string, FileIdentity>();
+	private readonly activePaths = new Map<string, FileIdentity>();
 	private readonly graphUpdater: MoveGraphUpdater;
 
 	static async create(
@@ -47,6 +55,45 @@ export class MoveSession {
 		dryRun: boolean
 	): Promise<MoveSession> {
 		return new MoveSession(project, await buildMoveGraph(project, []), dryRun);
+	}
+
+	/** Run text edits and moves in application order, then compare at final paths. */
+	static async previewEdits(
+		project: ProjectConfig,
+		moves: readonly { source: string; target: string }[],
+		textFiles: readonly { file: string; before: string; after: string }[]
+	): Promise<StructuredEdit[]> {
+		const session = await MoveSession.create(project, true);
+		const originals = new Map<string, string>();
+		for (const { file, before, after } of textFiles) {
+			if (before !== after) {
+				const source = normalizePath(file);
+				originals.set(source, before);
+				session.overlay.set(source, after);
+			}
+		}
+		await session.graphUpdater.refreshSources(
+			originals.keys(),
+			session.resolutionHost
+		);
+
+		for (const { source, target } of moves) {
+			await session.move(source, target, { previewOriginals: originals });
+		}
+
+		const edits: StructuredEdit[] = [];
+		for (const [original, before] of originals) {
+			const file = session.translateBeforeFile(original);
+			const edit = createStructuredEdit(
+				file,
+				before,
+				await session.readFile(file)
+			);
+			if (edit) {
+				edits.push(edit);
+			}
+		}
+		return edits;
 	}
 
 	constructor(
@@ -104,7 +151,7 @@ export class MoveSession {
 			options.retainApplyResult
 		);
 		if (result.success) {
-			await this.advance(result);
+			await this.advance(result, options.previewOriginals);
 		}
 		return result;
 	}
@@ -153,7 +200,10 @@ export class MoveSession {
 			: undefined;
 	};
 
-	private async advance(result: MoveResult): Promise<void> {
+	private async advance(
+		result: MoveResult,
+		originals?: Map<string, string>
+	): Promise<void> {
 		const source = normalizePath(result.movedFile.from);
 		const target = normalizePath(result.movedFile.to);
 		const previous = new Map<string, string | null | undefined>();
@@ -162,7 +212,8 @@ export class MoveSession {
 			for (const [file, content] of await this.previewChanges(
 				result,
 				source,
-				target
+				target,
+				originals
 			)) {
 				previous.set(file, this.overlay.get(file));
 				this.overlay.set(file, content);
@@ -190,7 +241,10 @@ export class MoveSession {
 			}
 			throw error;
 		}
-		const identity = this.activePaths.get(source) ?? { currentPath: source };
+		const identity = this.activePaths.get(source) ?? {
+			originalPath: source,
+			currentPath: source,
+		};
 		identity.currentPath = target;
 		if (!this.originalPaths.has(source)) {
 			this.originalPaths.set(source, identity);
@@ -202,7 +256,8 @@ export class MoveSession {
 	private async previewChanges(
 		result: MoveResult,
 		source: string,
-		target: string
+		target: string,
+		originals?: Map<string, string>
 	): Promise<Map<string, string | null>> {
 		const changes = new Map<string, string | null>([
 			[target, await this.readFile(source)],
@@ -215,13 +270,16 @@ export class MoveSession {
 			editsByFile.set(file, edits);
 		}
 		for (const [file, edits] of editsByFile) {
-			changes.set(
-				file,
-				applyStructuredEdits(
-					changes.get(file) ?? (await this.readFile(file)),
-					edits
-				)
-			);
+			const before = changes.get(file) ?? (await this.readFile(file));
+			if (originals) {
+				// Paths still describe the state immediately before this move.
+				const prior = file === target ? source : file;
+				const original = this.activePaths.get(prior)?.originalPath ?? prior;
+				if (!originals.has(original)) {
+					originals.set(original, before);
+				}
+			}
+			changes.set(file, applyStructuredEdits(before, edits));
 		}
 		changes.set(source, null);
 		return changes;

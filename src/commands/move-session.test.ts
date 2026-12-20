@@ -2,6 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import path from "node:path";
 import { buildDependencyGraph } from "../core/graph.ts";
 import { loadProject } from "../core/project.ts";
+import { applyStructuredEdits } from "../core/text-changes.ts";
 import { discoverWorkspace } from "../core/workspace.ts";
 import { bunRuntime, setRuntime } from "../runtime/index.ts";
 import type { MoveResult } from "../types/move.ts";
@@ -426,4 +427,44 @@ test("failed application reports the partial write without advancing successful 
 	expect(await Bun.file(source).exists()).toBe(false);
 	expect(graph.imports.has(source)).toBe(true);
 	expect(session.translateBeforeFile(source)).toBe(source);
+});
+
+test("composed previews keep original bytes when a moved importer path is reused", async () => {
+	const { file, project } = await fixture(true);
+	const consumer = file("use.ts");
+	const before = await Bun.file(consumer).text();
+	let reused = false;
+	setRuntime({
+		...bunRuntime,
+		fs: {
+			...bunRuntime.fs,
+			readFile: async (path) => {
+				if (path === file("empty.ts")) {
+					reused = true;
+				}
+				if (reused && path === consumer) {
+					throw new Error("reread a vacated path");
+				}
+				return bunRuntime.fs.readFile(path);
+			},
+		},
+	});
+	const final = file("nested/use.ts");
+	const edits = await MoveSession.previewEdits(
+		project,
+		[
+			{ source: consumer, target: file("temporary.ts") },
+			{ source: file("empty.ts"), target: consumer },
+			{ source: file("value.ts"), target: file("nested/Value.ts") },
+			{ source: file("temporary.ts"), target: final },
+		],
+		[]
+	);
+	expect(reused).toBe(true);
+	expect(edits.map((edit) => edit.file)).toEqual([final]);
+	expect(applyStructuredEdits(before, edits)).toBe(
+		before.replace("./value", "./Value")
+	);
+	expect(await Bun.file(consumer).text()).toBe(before);
+	expect(await Bun.file(final).exists()).toBe(false);
 });

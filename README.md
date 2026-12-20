@@ -71,6 +71,11 @@ relocation first; an edit whose `file` is the destination then applies to the
 content moved from the source. Applying the reported relocation and edits
 verbatim produces the same file contents as the real command.
 
+For `tidy --fix`, the preview combines text changes and sequential moves into
+one edit per changed file. When a file moves, apply its edit at the final path
+using the original source content. A move with unchanged contents needs no
+text edit. `--max-changes` counts planned fixes, so two fixes can share one edit.
+
 For `move-directory`, relocate the reported `movedDirectory` first, preserving
 its relative tree, then apply the edits at their final paths. `movedFiles` lists
 every file, including files whose contents do not change.
