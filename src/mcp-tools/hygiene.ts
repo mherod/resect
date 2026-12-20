@@ -15,6 +15,7 @@ import {
 	buildTestRelocationReportWithContext,
 } from "../commands/test-relocation.ts";
 import { applyTidyFixes, previewTidyFixes } from "../commands/tidy.ts";
+import { TidyRun } from "../commands/tidy-context.ts";
 import { buildTidyReportWithContext } from "../commands/tidy-report.ts";
 import { checkRollbackSafeWorktree } from "../core/git.ts";
 import { resolveProjectGraphContext } from "../core/project-context.ts";
@@ -82,18 +83,24 @@ export async function tidyTool(
 	if (wt.blocked && !dryRun) {
 		return errorText(WORKTREE_BLOCKED_MESSAGE);
 	}
+	const selection = {
+		directory: absoluteDir,
+		project: options.project,
+		experimental: options.experimental,
+		scope: options.scope,
+		workspace: options.workspace,
+		fanOutThreshold: options.fanOutThreshold,
+		fanInThreshold: options.fanInThreshold,
+		exportThreshold: options.exportThreshold,
+	};
+	const run = new TidyRun(
+		selection,
+		{ project, reportDirectory: absoluteDir },
+		context
+	);
 	const report = await buildTidyReportWithContext(
-		{
-			directory: absoluteDir,
-			project: options.project,
-			experimental: options.experimental,
-			scope: options.scope,
-			workspace: options.workspace,
-			fanOutThreshold: options.fanOutThreshold,
-			fanInThreshold: options.fanInThreshold,
-			exportThreshold: options.exportThreshold,
-		},
-		await context.buildGraphs()
+		selection,
+		await run.sources()
 	);
 	if (options.fix === false) {
 		return tidyResponse(
@@ -112,21 +119,14 @@ export async function tidyTool(
 		const result = await previewTidyFixes(
 			report,
 			{
-				directory: absoluteDir,
-				project: options.project,
-				experimental: options.experimental,
-				scope: options.scope,
-				workspace: options.workspace,
+				...selection,
 				fix: true,
 				dryRun: true,
 				fixCategories: options.fixCategories,
 				aliasPrefer: options.aliasPrefer,
 				maxChanges: options.maxChanges,
-				fanOutThreshold: options.fanOutThreshold,
-				fanInThreshold: options.fanInThreshold,
-				exportThreshold: options.exportThreshold,
 			},
-			{ project, reportDirectory: absoluteDir }
+			run
 		);
 		return tidyResponse(
 			{
@@ -143,22 +143,15 @@ export async function tidyTool(
 	const result = await applyTidyFixes(
 		report,
 		{
-			directory: absoluteDir,
-			project: options.project,
-			experimental: options.experimental,
-			scope: options.scope,
-			workspace: options.workspace,
+			...selection,
 			fix: true,
 			fixCategories: options.fixCategories,
 			aliasPrefer: options.aliasPrefer,
 			force: options.force,
 			journal: options.journal,
 			maxChanges: options.maxChanges,
-			fanOutThreshold: options.fanOutThreshold,
-			fanInThreshold: options.fanInThreshold,
-			exportThreshold: options.exportThreshold,
 		},
-		{ project, reportDirectory: absoluteDir }
+		run
 	);
 	return tidyResponse(
 		{

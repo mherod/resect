@@ -239,7 +239,8 @@ export async function findUnusedExportsFromGraphs(
 export async function findUnusedExportsWithContext(
 	directory: string,
 	selection: ProjectGraphSelection,
-	options?: UnusedGraphOptions
+	options?: UnusedGraphOptions,
+	preparedClassifiers?: Awaited<ReturnType<typeof createSourceGraphClassifiers>>
 ) {
 	const absoluteDir = path.resolve(directory);
 	const sameDiscovery =
@@ -249,7 +250,8 @@ export async function findUnusedExportsWithContext(
 		absoluteDir,
 		selection.graphs,
 		options,
-		sameDiscovery ? selection.workspace : undefined
+		sameDiscovery ? selection.workspace : undefined,
+		preparedClassifiers
 	);
 }
 
@@ -257,21 +259,24 @@ async function collectUnusedExports(
 	directory: string,
 	graphs: ProjectGraphResult[],
 	options?: UnusedGraphOptions,
-	workspace?: ProjectGraphSelection["workspace"]
+	workspace?: ProjectGraphSelection["workspace"],
+	preparedClassifiers?: Awaited<ReturnType<typeof createSourceGraphClassifiers>>
 ): Promise<UnusedReport> {
 	const absoluteDir = path.resolve(directory);
 	// Prune non-source files from the graph, not just from the reported
 	// candidates (#202). A gitignored build file that imports a source export
 	// makes that export look consumed, so filtering only the report would leave
 	// a genuinely dead export hidden behind a file nobody edits.
-	const classifiers = await createSourceGraphClassifiers(
-		{ pairs: graphs },
-		{
-			directory: absoluteDir,
-			includeIgnored: options?.includeIgnored,
-			frameworkConfigs: graphs.map(({ tsconfigPath }) => tsconfigPath),
-		}
-	);
+	const classifiers =
+		preparedClassifiers ??
+		(await createSourceGraphClassifiers(
+			{ pairs: graphs },
+			{
+				directory: absoluteDir,
+				includeIgnored: options?.includeIgnored,
+				frameworkConfigs: graphs.map(({ tsconfigPath }) => tsconfigPath),
+			}
+		));
 	const prepared = prepareSourceGraphs(
 		{ pairs: graphs, nonSourceCoverage: "classified" },
 		classifiers

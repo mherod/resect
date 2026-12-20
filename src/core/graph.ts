@@ -32,8 +32,8 @@ import {
 	withSourceFile,
 } from "./source-file.ts";
 
-/** Read one covered file's syntax without retaining a whole-program AST. */
-export function getGraphSyntaxFile(
+/** Retrieve only syntax that the graph already owns, without a file read. */
+export function getRetainedSourceFile(
 	graph: DependencyGraph,
 	filePath: string
 ): ts.SourceFile | undefined {
@@ -46,6 +46,18 @@ export function getGraphSyntaxFile(
 		if (sourceFile) {
 			return sourceFile;
 		}
+	}
+	return undefined;
+}
+
+/** Read one covered file's syntax without retaining a whole-program AST. */
+export function getGraphSyntaxFile(
+	graph: DependencyGraph,
+	filePath: string
+): ts.SourceFile | undefined {
+	const retained = getRetainedSourceFile(graph, filePath);
+	if (retained) {
+		return retained;
 	}
 	return graph.sourceMetadata?.has(normalizePath(filePath))
 		? (parseSourceFile(filePath) ?? undefined)

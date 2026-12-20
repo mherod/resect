@@ -255,3 +255,78 @@ test("component preview preserves the located target when project analysis is un
 	expect(failure).toEqual(new Error("Could not find tsconfig.json"));
 	expect(await Bun.file(target).exists()).toBeFalse();
 });
+
+test.each([
+	false,
+	true,
+])("all six tidy planners share a single selection and report graph set (workspace=%s)", async (expanded) => {
+	const f = await makeProject({
+		name: "tidy-all-planners",
+		outsideRepo: true,
+		files: {
+			"package.json": '{"name":"demo","workspaces":["packages/*"]}',
+			"packages/a/package.json": '{"name":"a"}',
+			"packages/b/package.json": '{"name":"b"}',
+			"packages/a/tsconfig.json":
+				'{"compilerOptions":{"types":[]},"include":["src/**/*.ts"]}',
+			"packages/b/tsconfig.json":
+				'{"compilerOptions":{"types":[]},"include":["src/**/*.ts"]}',
+			"packages/a/src/misc/helper.ts":
+				"export function helper(x:number){const bonus=x+3; return bonus*2;}",
+			"packages/a/src/consumers/use.ts":
+				'import {helper} from "../misc/helper";export const val=helper(2);',
+			"packages/a/src/mock.test.ts":
+				'declare const vi:any; vi.mock("./misc/helper",()=>({helper:2,missing:3}));',
+			"packages/b/src/other.ts":
+				"export function similar(x:number){const bonus=x+3; return bonus*2;}",
+		},
+	});
+	const collection = await import("../core/similarity-collection.ts");
+	const { ALL_TIDY_FIX_CATEGORIES } = await import("../commands/tidy.ts");
+	const observed = countSetup();
+	const sets = spyOn(graphs, "buildProjectGraphs");
+	const parse = spyOn(collection, "collectFileFunctions");
+	const syntax = spyOn(collection, "collectFunctions");
+	try {
+		const result = await tidyTool(f.path("packages/a"), {
+			experimental: true,
+			workspace: expanded,
+			fix: true,
+			dryRun: true,
+			fixCategories: [...ALL_TIDY_FIX_CATEGORIES],
+			aliasPrefer: "relative",
+		});
+		const payload = parseMcpTextPayload<{
+			success: boolean;
+			report: {
+				edits: { file: string }[];
+				summary: { categories: { similar: number } };
+			};
+		}>(result);
+		expect(payload.success).toBe(true);
+		expect(payload.report.edits.map((e) => e.file)).toContain(
+			"src/mock.test.ts"
+		);
+		expect(payload.report.summary.categories.similar).toBe(expanded ? 1 : 0);
+		const configs = expanded ? 2 : 1;
+		// The move preview owns a separate mutable graph. Planning consumes the report's graphs.
+		expect(observed.stats()).toMatchObject({
+			resolves: 1,
+			loaders: 1,
+			loads: configs,
+			discoveries: configs,
+			workspaces: 1,
+			graphs: configs + 1,
+			directResolves: 0,
+			directLoads: 0,
+		});
+		expect(sets).toHaveBeenCalledTimes(configs);
+		expect(parse).not.toHaveBeenCalled();
+		expect(syntax).toHaveBeenCalledTimes(expanded ? 4 : 3);
+	} finally {
+		syntax.mockRestore();
+		parse.mockRestore();
+		sets.mockRestore();
+		observed.restore();
+	}
+});

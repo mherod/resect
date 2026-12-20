@@ -3,7 +3,7 @@ import ts from "typescript";
 import { logger } from "../cli-logger.ts";
 import { mapConcurrent } from "../core/concurrency.ts";
 import { TS_JS_VUE_EXTENSIONS } from "../core/constants.ts";
-import { buildProjectGraphs, mergeDependencyGraphs } from "../core/graph.ts";
+import { type DependencyGraph, getRetainedSourceFile } from "../core/graph.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
 import { createSourceFileFromText } from "../core/source-file.ts";
 import {
@@ -20,7 +20,14 @@ import type {
 	TidyUnusedFinding,
 } from "../types/tidy.ts";
 import type { ProjectConfig } from "../types.ts";
-import { setupCommandContext } from "./command-context.ts";
+import {
+	resolveTidyProjectContext,
+	type TidyProjectContext,
+	type TidySnapshot,
+} from "./tidy-context.ts";
+
+export type { TidyProjectContext } from "./tidy-context.ts";
+
 import { MoveSession } from "./move-session.ts";
 
 export const DEFAULT_MAX_CHANGES = 50;
@@ -74,11 +81,6 @@ export interface PlannedMoveChange {
 
 export type PlannedTidyChange = PlannedTextChange | PlannedMoveChange;
 
-export interface TidyProjectContext {
-	project: ProjectConfig;
-	reportDirectory: string;
-}
-
 export function parseTidyFixCategories(
 	values: readonly string[] | undefined
 ): TidyFixCategory[] {
@@ -101,24 +103,6 @@ export function parseTidyFixCategories(
 	}
 
 	return Array.from(new Set(requested)) as TidyFixCategory[];
-}
-
-export async function resolveTidyProjectContext(
-	options: TidyOptions
-): Promise<TidyProjectContext> {
-	const reportDirectory = path.resolve(options.directory);
-	const context = await setupCommandContext({
-		project: options.project,
-		searchPath: reportDirectory,
-		targetFile: reportDirectory,
-	});
-	if (!context) {
-		throw new Error(`Could not find tsconfig.json for ${reportDirectory}`);
-	}
-	return {
-		project: context.project,
-		reportDirectory,
-	};
 }
 
 function selectedFixCategories(options: TidyOptions): TidyFixCategory[] {
@@ -204,12 +188,19 @@ function exportModifierChange(
 	};
 }
 
+async function planningSyntax(file: string, graph: DependencyGraph) {
+	return (
+		getRetainedSourceFile(graph, file) ??
+		createSourceFileFromText(file, await Bun.file(file).text())
+	);
+}
+
 function planDeadExportChangesForFile(options: {
 	file: string;
-	content: string;
+	sourceFile: ts.SourceFile;
 	findings: TidyUnusedFinding[];
 }): PlannedTidyChange[] {
-	const sourceFile = createSourceFileFromText(options.file, options.content);
+	const { sourceFile } = options;
 	const planned: PlannedTidyChange[] = [];
 
 	for (const finding of options.findings) {
@@ -229,7 +220,7 @@ function planDeadExportChangesForFile(options: {
 			continue;
 		}
 
-		const change = exportModifierChange(options.content, statement, sourceFile);
+		const change = exportModifierChange(sourceFile.text, statement, sourceFile);
 		if (!change) {
 			continue;
 		}
@@ -248,7 +239,7 @@ function planDeadExportChangesForFile(options: {
 
 async function planDeadExportChanges(
 	report: TidyReport,
-	reportDirectory: string
+	{ reportDirectory, graph }: TidySnapshot
 ): Promise<PlannedTidyChange[]> {
 	const byFile = new Map<string, TidyUnusedFinding[]>();
 	for (const finding of report.findings.unused) {
@@ -264,12 +255,8 @@ async function planDeadExportChanges(
 	const plannedByFile = await mapConcurrent(
 		Array.from(byFile.entries()),
 		async ([file, findings]) => {
-			const content = await Bun.file(file).text();
-			return planDeadExportChangesForFile({
-				file,
-				content,
-				findings,
-			});
+			const sourceFile = await planningSyntax(file, graph);
+			return planDeadExportChangesForFile({ file, sourceFile, findings });
 		},
 		{ concurrency: FIX_WRITE_CONCURRENCY }
 	);
@@ -279,13 +266,17 @@ async function planDeadExportChanges(
 
 async function planAliasNormalisationChanges(
 	prefer: "alias" | "relative" | "shortest",
-	target: string,
-	project: ProjectConfig
+	{ targetDirectory, project, primaryGraph, localGraph }: TidySnapshot
 ): Promise<PlannedTidyChange[]> {
-	const { normalizeImports } = await import("./alias.ts");
+	const { normalizeImportsFromGraph } = await import("./alias.ts");
 	const { specifierEditsToTextChanges } = await import("../core/updater.ts");
 
-	const result = normalizeImports(target, prefer, project);
+	const result = normalizeImportsFromGraph(
+		targetDirectory,
+		prefer,
+		project,
+		primaryGraph
+	);
 	const byFile = new Map<string, typeof result.changes>();
 	for (const change of result.changes) {
 		const fileChanges = byFile.get(change.file) ?? [];
@@ -296,8 +287,7 @@ async function planAliasNormalisationChanges(
 	const plannedByFile = await mapConcurrent(
 		Array.from(byFile.entries()),
 		async ([file, fileChanges]) => {
-			const content = await Bun.file(file).text();
-			const sourceFile = createSourceFileFromText(file, content);
+			const sourceFile = await planningSyntax(file, primaryGraph ?? localGraph);
 			return specifierEditsToTextChanges(
 				sourceFile,
 				fileChanges
@@ -315,17 +305,15 @@ async function planAliasNormalisationChanges(
 	return plannedByFile.flat();
 }
 
-async function planMockCleanupChanges(
-	target: string,
-	project: ProjectConfig
-): Promise<PlannedTidyChange[]> {
-	const { computeMockCleanupChanges } = await import("./mock-cleanup.ts");
-
-	const fileChanges = await computeMockCleanupChanges(
-		target,
-		project.tsconfigPath
+async function planMockCleanupChanges({
+	targetDirectory,
+	localGraph,
+}: TidySnapshot): Promise<PlannedTidyChange[]> {
+	const { computeMockCleanupFromGraph } = await import("./mock-cleanup.ts");
+	const fileChanges = await computeMockCleanupFromGraph(
+		targetDirectory,
+		localGraph
 	);
-
 	return fileChanges.map<PlannedTidyChange>(
 		({ file, orphanKeys, changes }) => ({
 			kind: "text",
@@ -344,19 +332,27 @@ async function planMockCleanupChanges(
  * directory, mirroring `applyNamingFix`'s rename computation.
  */
 async function planCaseRenameChanges(
-	options: TidyOptions,
-	reportDirectory: string
+	snapshot: TidySnapshot
 ): Promise<PlannedTidyChange[]> {
-	const { buildNamingReport } = await import("./naming.ts");
-	const namingDir = options.scope
-		? path.resolve(options.scope)
-		: reportDirectory;
-	const report = await buildNamingReport({
-		directory: namingDir,
-		project: options.project,
-		workspace: options.workspace,
-	});
-
+	const { buildNamingReportWithContext } = await import("./naming.ts");
+	const {
+		targetDirectory: namingDir,
+		selection,
+		graph,
+		classifiers,
+		scanDirectory,
+	} = snapshot;
+	const report = await buildNamingReportWithContext(
+		{ directory: namingDir },
+		selection,
+		{
+			graph,
+			classifiers:
+				namingDir === scanDirectory
+					? classifiers
+					: { framework: classifiers.framework },
+		}
+	);
 	return report.findings.map<PlannedTidyChange>((violation) => {
 		const source = path.resolve(namingDir, violation.file);
 		return {
@@ -375,14 +371,10 @@ async function planCaseRenameChanges(
  * only consumer. Barrel files and files that are part of a barrel's re-export
  * surface are excluded (they are API boundaries, not implementation details).
  */
-async function planFileMoveChanges(
-	scanDir: string,
-	project: ProjectConfig,
-	onProgress?: TidyOptions["onProgress"]
-): Promise<PlannedTidyChange[]> {
-	const graphs = await buildProjectGraphs(project.tsconfigPath, { onProgress });
-	const graph = mergeDependencyGraphs(graphs.map(({ graph: g }) => g));
-
+function planFileMoveChanges({
+	targetDirectory: scanDir,
+	localGraph: graph,
+}: TidySnapshot): PlannedTidyChange[] {
 	const barrelReExported = new Set<string>();
 	for (const files of graph.barrelReExports.values()) {
 		for (const f of files) {
@@ -444,25 +436,22 @@ async function planFileMoveChanges(
  * detection. Unlike `planFileMoveChanges` (single-importer only), this covers
  * multi-importer misplacement and stranded tests.
  */
-async function planLayoutRelocationChanges(
-	options: TidyOptions,
-	reportDirectory: string,
-	project: ProjectConfig
-): Promise<PlannedTidyChange[]> {
-	const { buildOrganiseReport } = await import("./organise.ts");
+async function planLayoutRelocationChanges({
+	targetDirectory: scopeDir,
+	localGraph: graph,
+	selection,
+}: TidySnapshot): Promise<PlannedTidyChange[]> {
+	const { buildOrganiseReportWithContext } = await import("./organise.ts");
 	const { findTestRelocations } = await import("./test-relocation.ts");
-
-	const scopeDir = options.scope
-		? path.resolve(options.scope)
-		: reportDirectory;
 	const planned: PlannedTidyChange[] = [];
 	const seenSources = new Set<string>();
 
 	// Source 1: organise LCA-based misplaced non-test files.
-	const organiseReport = await buildOrganiseReport({
-		directory: scopeDir,
-		project: options.project,
-	});
+	const organiseReport = buildOrganiseReportWithContext(
+		{ directory: scopeDir },
+		{ graphs: selection.baseGraphs, workspaceRoot: null },
+		graph
+	);
 	for (const misplaced of organiseReport.misplacedFiles) {
 		planned.push({
 			kind: "move",
@@ -475,10 +464,6 @@ async function planLayoutRelocationChanges(
 	}
 
 	// Source 2: test-relocation stranded tests (not colocated with their subject).
-	const graphs = await buildProjectGraphs(project.tsconfigPath, {
-		onProgress: options.onProgress,
-	});
-	const graph = mergeDependencyGraphs(graphs.map(({ graph: g }) => g));
 	const relocations = findTestRelocations(graph, { directory: scopeDir });
 	for (const relocation of relocations) {
 		const source = path.resolve(scopeDir, relocation.currentLocation);
@@ -500,27 +485,19 @@ async function planLayoutRelocationChanges(
 export async function planTidyFixes(
 	report: TidyReport,
 	options: TidyOptions,
-	reportDirectory: string,
-	project: ProjectConfig
+	snapshot: TidySnapshot
 ): Promise<PlannedTidyChange[]> {
 	const categories = new Set(selectedFixCategories(options));
 	const planned: PlannedTidyChange[] = [];
 
 	if (categories.has("dead-exports")) {
-		planned.push(...(await planDeadExportChanges(report, reportDirectory)));
+		planned.push(...(await planDeadExportChanges(report, snapshot)));
 	}
 
 	if (categories.has("alias-normalisation")) {
 		if (options.aliasPrefer) {
-			const target = options.scope
-				? path.resolve(options.scope)
-				: reportDirectory;
 			planned.push(
-				...(await planAliasNormalisationChanges(
-					options.aliasPrefer,
-					target,
-					project
-				))
+				...(await planAliasNormalisationChanges(options.aliasPrefer, snapshot))
 			);
 		} else {
 			logger.warn(
@@ -533,16 +510,13 @@ export async function planTidyFixes(
 	// it only runs when explicitly selected via --fix=mock-cleanup, never under
 	// bare --fix.
 	if (categories.has("mock-cleanup")) {
-		const target = options.scope
-			? path.resolve(options.scope)
-			: reportDirectory;
-		planned.push(...(await planMockCleanupChanges(target, project)));
+		planned.push(...(await planMockCleanupChanges(snapshot)));
 	}
 
 	// case-renames is an aggressive move-variant category: not in
 	// SAFE_TIDY_FIX_CATEGORIES, so it only runs under explicit --fix=case-renames.
 	if (categories.has("case-renames")) {
-		planned.push(...(await planCaseRenameChanges(options, reportDirectory)));
+		planned.push(...(await planCaseRenameChanges(snapshot)));
 	}
 
 	// file-moves is an aggressive move-variant category: not in
@@ -550,12 +524,7 @@ export async function planTidyFixes(
 	// Uses the colocation heuristic: files with exactly one unique importer in a
 	// different directory are moved next to that importer.
 	if (categories.has("file-moves")) {
-		const target = options.scope
-			? path.resolve(options.scope)
-			: reportDirectory;
-		planned.push(
-			...(await planFileMoveChanges(target, project, options.onProgress))
-		);
+		planned.push(...planFileMoveChanges(snapshot));
 	}
 
 	// layout-relocations is an aggressive move-variant category: not in
@@ -563,9 +532,7 @@ export async function planTidyFixes(
 	// --fix=layout-relocations. Sources moves from organise (LCA-based
 	// multi-importer misplacement) and test-relocation (stranded tests).
 	if (categories.has("layout-relocations")) {
-		planned.push(
-			...(await planLayoutRelocationChanges(options, reportDirectory, project))
-		);
+		planned.push(...(await planLayoutRelocationChanges(snapshot)));
 	}
 
 	return planned;
@@ -643,13 +610,8 @@ export async function previewTidyFixes(
 	options: TidyOptions,
 	providedContext?: TidyProjectContext
 ): Promise<TidyApplyResult> {
-	const context = providedContext ?? (await resolveTidyProjectContext(options));
-	const planned = await planTidyFixes(
-		report,
-		options,
-		context.reportDirectory,
-		context.project
-	);
+	const context = resolveTidyProjectContext(options, providedContext);
+	const planned = await planTidyFixes(report, options, await context.sources());
 	const maxChanges = options.maxChanges ?? DEFAULT_MAX_CHANGES;
 	const edits = await previewPlannedTidyEdits(
 		planned,

@@ -411,13 +411,14 @@ export const buildOrganiseReport = createWorkspaceReportBuilder(
 /** Internal composition seam; the caller owns project and graph preparation. */
 export function buildOrganiseReportWithContext(
 	options: OrganiseOptions,
-	context: ProjectGraphContext | WorkspaceReportContext
+	context: ProjectGraphContext | WorkspaceReportContext,
+	merged?: ReturnType<typeof mergeDependencyGraphs>
 ): OrganiseReport {
 	const { graphs } = context;
 	const workspace = "coverage" in context ? context : undefined;
 	const absoluteDir =
 		workspace?.coverage.reportRoot ?? path.resolve(options.directory);
-	const graph = mergeDependencyGraphs(graphs.map((g) => g.graph));
+	const graph = merged ?? mergeDependencyGraphs(graphs.map((g) => g.graph));
 
 	const ignorePattern = options.ignore ? new Bun.Glob(options.ignore) : null;
 

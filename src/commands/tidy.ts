@@ -2,8 +2,9 @@ import path from "node:path";
 import { logger } from "../cli-logger.ts";
 import type { TidyOptions } from "../types/tidy.ts";
 import { applyTidyFixes } from "./tidy-apply.ts";
+import { TidyRun } from "./tidy-context.ts";
 import { previewTidyFixes, type TidyApplyResult } from "./tidy-plans.ts";
-import { buildTidyReport, formatTidyReport } from "./tidy-report.ts";
+import { buildTidyReportWithContext, formatTidyReport } from "./tidy-report.ts";
 
 export { applyTidyFixes } from "./tidy-apply.ts";
 export {
@@ -28,12 +29,16 @@ export async function tidyCommand(options: TidyOptions): Promise<void> {
 		options.onProgress ??
 		logger.createFileScanProgress({ enabled: !options.json });
 	const executionOptions = { ...options, onProgress };
-	const report = await buildTidyReport(executionOptions);
+	const run = new TidyRun(executionOptions);
+	const report = await buildTidyReportWithContext(
+		executionOptions,
+		await run.sources()
+	);
 	let result: TidyApplyResult;
 	if (options.fix) {
 		result = options.dryRun
-			? await previewTidyFixes(report, executionOptions)
-			: await applyTidyFixes(report, executionOptions);
+			? await previewTidyFixes(report, executionOptions, run)
+			: await applyTidyFixes(report, executionOptions, run);
 	} else {
 		result = {
 			report,

@@ -1,15 +1,15 @@
-import path from "node:path";
 import { TS_JS_VUE_EXTENSIONS } from "../core/constants.ts";
-import { type DependencyGraph, mergeDependencyGraphs } from "../core/graph.ts";
+import { type DependencyGraph, getRetainedSourceFile } from "../core/graph.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import type { ProjectGraphContext } from "../core/project-context.ts";
 import {
+	collectFunctions,
 	collectFunctionsFromFiles,
 	findSimilarGroups,
 	type SimilarityFilterOptions,
 } from "../core/similarity.ts";
 import { formatUnifiedDiff } from "../core/text-changes.ts";
-import { filterToWorkspaceBoundary } from "../core/workspace.ts";
+import type { FunctionInfo } from "../types/similar.ts";
+
 import type {
 	TidyAuditFinding,
 	TidyOptions,
@@ -19,12 +19,9 @@ import type {
 	TidyUnusedFinding,
 } from "../types/tidy.ts";
 import { buildAuditReport, type FileMetrics } from "./audit.ts";
-import { requireProjectGraphContext } from "./command-context.ts";
 import { AUDIT_OPTION_DEFAULTS } from "./command-descriptor.ts";
-import {
-	findUnusedExportsFromGraphs,
-	type ProjectGraphResult,
-} from "./unused.ts";
+import { TidyRun, type TidySnapshot } from "./tidy-context.ts";
+import { findUnusedExportsWithContext } from "./unused.ts";
 
 const TIDY_SCHEMA_VERSION = "1-experimental" as const;
 const DEFAULT_SIMILARITY_THRESHOLD = 0.8;
@@ -36,41 +33,28 @@ function firstScopedFile(
 	return files.find((file) => isWithinPath(scopeDir, file));
 }
 
-function buildMergedGraph(graphs: ProjectGraphResult[]): DependencyGraph {
-	return mergeDependencyGraphs(graphs.map(({ graph }) => graph));
-}
-
-function tidyScanDirectory(
-	reportDirectory: string,
-	workspaceRoot: string | null
-): string {
-	if (workspaceRoot === null) {
-		return reportDirectory;
-	}
-	// tidy mutates, so a request from outside the workspace it just widened to
-	// is refused rather than silently rescoped.
-	if (
-		filterToWorkspaceBoundary([reportDirectory], workspaceRoot).length === 0
-	) {
-		throw new Error(`Directory is outside workspace root: ${workspaceRoot}`);
-	}
-
-	return workspaceRoot;
-}
-
 function graphFiles(graph: DependencyGraph, directory: string): string[] {
 	return Array.from(graph.imports.keys()).filter(
 		(file) => TS_JS_VUE_EXTENSIONS.test(file) && isWithinPath(directory, file)
 	);
 }
 
-async function mapUnusedFindings(
-	graphs: ProjectGraphResult[],
-	scanDirectory: string,
-	reportDirectory: string,
-	scopeDir: string
-): Promise<{ findings: TidyUnusedFinding[]; totalFiles: number }> {
-	const report = await findUnusedExportsFromGraphs(scanDirectory, graphs);
+async function mapUnusedFindings({
+	selection,
+	scanDirectory,
+	reportDirectory,
+	scopeDir,
+	classifiers,
+}: TidySnapshot): Promise<{
+	findings: TidyUnusedFinding[];
+	totalFiles: number;
+}> {
+	const report = await findUnusedExportsWithContext(
+		scanDirectory,
+		selection,
+		undefined,
+		classifiers
+	);
 	return {
 		totalFiles: report.totalFiles,
 		findings: report.unused
@@ -88,6 +72,45 @@ async function mapUnusedFindings(
 	};
 }
 
+/** Reassemble mixed program and worker results in the graph's original file order. */
+export async function collectTidyFunctions(
+	graph: DependencyGraph,
+	files: string[]
+) {
+	const byFile = new Map<string, FunctionInfo[]>();
+	const remaining: string[] = [];
+	for (const file of files) {
+		const source = file.endsWith(".vue")
+			? undefined
+			: getRetainedSourceFile(graph, file);
+		if (!source) {
+			remaining.push(file);
+			continue;
+		}
+		try {
+			byFile.set(file, collectFunctions(source, file));
+		} catch {
+			// Match the declaration collector's unreadable-file policy.
+			byFile.set(file, []);
+		}
+	}
+	if (remaining.length === files.length) {
+		return collectFunctionsFromFiles(files);
+	}
+	if (remaining.length) {
+		const fallback = await collectFunctionsFromFiles(remaining);
+		for (const info of fallback.functions) {
+			const records = byFile.get(info.file) ?? [];
+			records.push(info);
+			byFile.set(info.file, records);
+		}
+	}
+	return {
+		functions: files.flatMap((file) => byFile.get(file) ?? []),
+		totalFiles: files.length,
+	};
+}
+
 async function mapSimilarFindings(options: {
 	graph: DependencyGraph;
 	scanDirectory: string;
@@ -95,7 +118,10 @@ async function mapSimilarFindings(options: {
 	scopeDir: string;
 }): Promise<{ findings: TidySimilarFinding[]; totalFiles: number }> {
 	const files = graphFiles(options.graph, options.scanDirectory);
-	const { functions, totalFiles } = await collectFunctionsFromFiles(files);
+	const { functions, totalFiles } = await collectTidyFunctions(
+		options.graph,
+		files
+	);
 	const filterOptions: SimilarityFilterOptions = {
 		threshold: DEFAULT_SIMILARITY_THRESHOLD,
 	};
@@ -226,29 +252,18 @@ function mapAuditFindings(options: {
 export async function buildTidyReport(
 	options: TidyOptions
 ): Promise<TidyReport> {
-	const reportDirectory = path.resolve(options.directory);
-	const context = requireProjectGraphContext({
-		project: options.project,
-		searchPath: reportDirectory,
-		workspace: options.workspace,
-		onProgress: options.onProgress,
-	});
-	// Validate the selected project before widening to sibling configurations.
-	context.loadProject(reportDirectory);
-	return buildTidyReportWithContext(options, await context.buildGraphs());
+	const run = new TidyRun(options);
+	return buildTidyReportWithContext(options, await run.sources());
 }
 
 export async function buildTidyReportWithContext(
 	options: TidyOptions,
-	{ graphs, workspaceRoot }: ProjectGraphContext
+	snapshot: TidySnapshot
 ): Promise<TidyReport> {
-	const reportDirectory = path.resolve(options.directory);
-	const scanDirectory = tidyScanDirectory(reportDirectory, workspaceRoot);
-	const scopeDir = options.scope ? path.resolve(options.scope) : scanDirectory;
-	const graph = buildMergedGraph(graphs);
+	const { reportDirectory, scopeDir, graph } = snapshot;
 	const [unused, similar] = await Promise.all([
-		mapUnusedFindings(graphs, scanDirectory, reportDirectory, scopeDir),
-		mapSimilarFindings({ graph, scanDirectory, reportDirectory, scopeDir }),
+		mapUnusedFindings(snapshot),
+		mapSimilarFindings(snapshot),
 	]);
 	const audit = mapAuditFindings({
 		graph,

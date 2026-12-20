@@ -6,6 +6,7 @@ import {
 	checkRollbackSafeWorktree,
 	type WorktreeGuardOutcome,
 } from "../core/git.ts";
+import type { DependencyGraph } from "../core/graph.ts";
 import {
 	type MutationOutcome,
 	runMutation,
@@ -702,14 +703,33 @@ export function normalizeImports(
 	project: ProjectConfig,
 	extensions?: ExtensionPolicy
 ): AliasResult {
+	return normalizeImportsFromGraph(
+		target,
+		prefer,
+		project,
+		undefined,
+		extensions
+	);
+}
+
+/** A prepared primary graph carries the same resolved references. Never substitute a sibling config. */
+export function normalizeImportsFromGraph(
+	target: string,
+	prefer: "alias" | "relative" | "shortest",
+	project: ProjectConfig,
+	graph?: DependencyGraph,
+	extensions?: ExtensionPolicy
+): AliasResult {
 	const changes: AliasChange[] = [];
 	const skipped: AliasChange[] = [];
 	const filesToProcess = getFilesToProcess(target, project);
-	const program = createProgram(project, filesToProcess);
-
+	let program: ts.Program | undefined;
 	for (const file of filesToProcess) {
-		const references = getFileReferences(file, program, project);
-
+		let references = graph?.imports.get(normalizePath(file));
+		if (!references) {
+			program ??= createProgram(project, filesToProcess);
+			references = getFileReferences(file, program, project);
+		}
 		// Build a set of existing specifiers and their bindings in this file
 		const existingSpecifiers = buildSpecifierBindingMap(references);
 

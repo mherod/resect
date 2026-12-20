@@ -344,7 +344,24 @@ export async function computeMockCleanupChanges(
 	directory: string,
 	project?: string
 ): Promise<{ file: string; orphanKeys: string[]; changes: TextChange[] }[]> {
-	const report = await buildMockCleanupReport({ directory, project });
+	return planMockCleanupChanges(
+		await buildMockCleanupReport({ directory, project })
+	);
+}
+
+/** Use tidy's local graph; cross-package cleanup has its own opt-in verification contract. */
+export async function computeMockCleanupFromGraph(
+	directory: string,
+	graph: DependencyGraph
+) {
+	return planMockCleanupChanges(
+		collectMockCleanupFindings(graph, { directory })
+	);
+}
+
+async function planMockCleanupChanges(
+	report: Pick<MockCleanupReport, "orphans">
+) {
 	const results: {
 		file: string;
 		orphanKeys: string[];

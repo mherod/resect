@@ -20,6 +20,10 @@ import type {
 import type { ProjectConfig } from "../types.ts";
 import { MoveSession } from "./move-session.ts";
 import {
+	resolveTidyProjectContext,
+	type TidyProjectContext,
+} from "./tidy-context.ts";
+import {
 	DEFAULT_MAX_CHANGES,
 	FIX_WRITE_CONCURRENCY,
 	type PlannedMoveChange,
@@ -27,9 +31,7 @@ import {
 	type PlannedTidyChange,
 	planTidyFixes,
 	previewPlannedTidyEdits,
-	resolveTidyProjectContext,
 	type TidyApplyResult,
-	type TidyProjectContext,
 } from "./tidy-plans.ts";
 
 /** Adapt the pipeline's generic VerificationResult into tidy's own report shape. */
@@ -243,7 +245,7 @@ export async function applyTidyFixes(
 	options: TidyOptions,
 	providedContext?: TidyProjectContext
 ): Promise<TidyApplyResult> {
-	const context = providedContext ?? (await resolveTidyProjectContext(options));
+	const context = resolveTidyProjectContext(options, providedContext);
 	const maxChanges = options.maxChanges ?? DEFAULT_MAX_CHANGES;
 
 	// applyTidyFixes is only ever called for a real apply — dry-run preview is
@@ -263,12 +265,7 @@ export async function applyTidyFixes(
 		};
 	}
 
-	const planned = await planTidyFixes(
-		report,
-		options,
-		context.reportDirectory,
-		context.project
-	);
+	const planned = await planTidyFixes(report, options, await context.sources());
 	const edits = await previewPlannedTidyEdits(
 		planned,
 		context.reportDirectory,

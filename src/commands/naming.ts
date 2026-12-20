@@ -19,7 +19,10 @@ import {
 	nonSourceWarning,
 } from "../core/non-source-files.ts";
 import { isWithinPath, toRelativePath } from "../core/path-utils.ts";
-import { prepareSourceGraphs } from "../core/prepared-source-graphs.ts";
+import {
+	type createSourceGraphClassifiers,
+	prepareSourceGraphs,
+} from "../core/prepared-source-graphs.ts";
 import type { ProjectGraphContext } from "../core/project-context.ts";
 import { isTestFile } from "../core/test-files.ts";
 import type {
@@ -672,17 +675,23 @@ export const buildNamingReport = createProjectReportBuilder(
 /** Internal composition seam; keeps naming's source policies on prepared graphs. */
 export async function buildNamingReportWithContext(
 	options: NamingOptions,
-	{ graphs }: ProjectGraphContext
+	{ graphs }: ProjectGraphContext,
+	prepared?: {
+		graph: DependencyGraph;
+		classifiers: Awaited<ReturnType<typeof createSourceGraphClassifiers>>;
+	}
 ): Promise<NamingReport> {
 	const reportDirectory = path.resolve(options.directory);
-	const frameworkClassifier = await createFrameworkGeneratedArtifactClassifier(
-		graphs.map(({ tsconfigPath: configPath }) => configPath)
-	);
+	const frameworkClassifier =
+		prepared?.classifiers.framework ??
+		(await createFrameworkGeneratedArtifactClassifier(
+			graphs.map(({ tsconfigPath: configPath }) => configPath)
+		));
 	const preparedGraph = prepareSourceGraphs(
 		{
-			graph: mergeDependencyGraphs(
-				graphs.map(({ graph: itemGraph }) => itemGraph)
-			),
+			graph:
+				prepared?.graph ??
+				mergeDependencyGraphs(graphs.map(({ graph: itemGraph }) => itemGraph)),
 			nonSourceCoverage: "classified",
 		},
 		{ framework: frameworkClassifier }
@@ -695,10 +704,11 @@ export async function buildNamingReportWithContext(
 	// and its filenames would otherwise vote in the sibling majority (#202).
 	const nonSourceClassifier = options.includeIgnored
 		? undefined
-		: await createNonSourceClassifier(
+		: (prepared?.classifiers.nonSource ??
+			(await createNonSourceClassifier(
 				[...graph.imports.keys()],
 				reportDirectory
-			);
+			)));
 	const analysis = analyzeNaming(graph, {
 		directory: reportDirectory,
 		minSiblings,
