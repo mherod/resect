@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && node \"$root/.codex/format-patch.mjs\"",
+            "timeout": 15,
+            "statusMessage": "Format patched Resect TypeScript files with Biome"
+          }
+        ]
+      }
+    ]
+  }
+}
